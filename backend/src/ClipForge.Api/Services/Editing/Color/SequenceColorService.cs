@@ -91,7 +91,7 @@ public sealed class SequenceColorService(IDbContextFactory<AppDbContext> factory
     private async Task<string> SourceAsync(Guid projectId, CancellationToken ct)
     {
         await using var db = await factory.CreateDbContextAsync(ct);
-        var project = await db.Projects.AsNoTracking().SingleOrDefaultAsync(row => row.Id == projectId, ct) ?? throw new KeyNotFoundException("Projeto não encontrado.");
+        var project = await db.Projects.AsNoTracking().SingleOrDefaultAsync(row => row.Id == projectId, ct) ?? throw new KeyNotFoundException(NotFoundSentences.NoProject);
         if (!File.Exists(project.SourcePath)) throw new SequenceMediaException("A gravação original não está mais no lugar.");
         return project.SourcePath;
     }

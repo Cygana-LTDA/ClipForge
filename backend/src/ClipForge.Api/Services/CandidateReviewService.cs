@@ -29,7 +29,7 @@ public sealed class CandidateReviewService(
             .Include(item => item.AnalysisRun)
             .Include(item => item.TranscriptRevision)
             .FirstOrDefaultAsync(item => item.Id == candidateId, ct)
-            ?? throw new KeyNotFoundException("Candidato não encontrado.");
+            ?? throw new KeyNotFoundException(NotFoundSentences.NoCandidate);
         var project = await db.Projects.FindAsync([candidate.AnalysisRun.ProjectId], ct)
             ?? throw new InvalidOperationException("O projeto do candidato não existe mais.");
 
@@ -91,7 +91,7 @@ public sealed class CandidateReviewService(
             var candidate = await db.ClipCandidates
                 .Include(item => item.AnalysisRun)
                 .FirstOrDefaultAsync(item => item.Id == candidateId, ct)
-                ?? throw new KeyNotFoundException("Candidato não encontrado.");
+                ?? throw new KeyNotFoundException(NotFoundSentences.NoCandidate);
 
             if (candidate.PromotedClipId is Guid existingId)
             {

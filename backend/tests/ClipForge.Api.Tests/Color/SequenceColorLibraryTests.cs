@@ -26,7 +26,7 @@ public sealed partial class SequenceReviewTests
 
     internal static GradeDocument Table(string sha256) => new(1, 1, [new("estilo", "lut", Options: new Dictionary<string, string> { ["table"] = sha256, ["role"] = "creative" })]);
 
-    private async Task<(HttpClient Client, IAsyncDisposable App, Guid Project, Guid Revision, SequenceDocument Document, SequenceService Sequences, SequenceReviewService Reviews, Factory Factory)> LibraryAsync()
+    private async Task<(HttpClient Client, IAsyncDisposable App, Guid Project, Guid Revision, SequenceDocument Document, SequenceService Sequences, SequenceReviewService Reviews, TestDatabase Factory)> LibraryAsync()
     {
         var (project, revision, document, factory, reviews, sequences, _) = await GradedAsync(Exposure(.5));
         var app = await StartContextApiAsync(factory, new(Path.Combine(_root, "data")), sequences);

@@ -229,7 +229,7 @@ public sealed partial class SequenceService(IDbContextFactory<AppDbContext> fact
 
     internal static async Task<EditingSequenceRevision> FindRevisionAsync(AppDbContext db, Guid projectId, Guid revisionId, CancellationToken ct) =>
         await Revisions(db, projectId).SingleOrDefaultAsync(r => r.Id == revisionId, ct)
-            ?? throw new KeyNotFoundException("Versão da sequência não encontrada neste projeto.");
+            ?? throw new KeyNotFoundException(NotFoundSentences.NoSequenceRevision);
 
     internal static SequenceRevision ToRevision(EditingSequenceRevision row)
     {
@@ -257,5 +257,5 @@ public sealed partial class SequenceService(IDbContextFactory<AppDbContext> fact
         if (current != expected) throw new SequenceConflictException("A versão atual mudou. Recarregue o histórico antes de continuar.");
     }
 
-    private static KeyNotFoundException ProjectNotFound() => new("Projeto não encontrado.");
+    private static KeyNotFoundException ProjectNotFound() => new(NotFoundSentences.NoProject);
 }

@@ -269,7 +269,7 @@ public sealed partial class SequenceReviewTests
         }
     }
 
-    private SequenceReviewService LongService(Factory factory, AppPaths paths, IExternalProcessRunner runner, Func<string, long>? free = null)
+    private SequenceReviewService LongService(TestDatabase factory, AppPaths paths, IExternalProcessRunner runner, Func<string, long>? free = null)
     {
         var renderer = free is null ? new SequenceReviewRenderer(runner) { PieceFrames = 14 }
             : new SequenceReviewRenderer(runner) { PieceFrames = 14, FreeBytes = free };

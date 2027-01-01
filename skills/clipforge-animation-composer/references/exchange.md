@@ -4,7 +4,7 @@ Em vez de o agente escrever o `document.json` (passo 4 do fluxo), outro autor,
 fora do ClipForge, escreve o documento a partir de um **pacote** exportado pela
 API. A narrativa, a aprovação, a narração, o lint, a prévia, o ajuste por cena e
 o render são os mesmos; só o passo 4 muda. Especificação:
-`docs/index.html#animacao-intercambio`; rotas: [`api.md`](../../clipforge-animation-engine/references/api.md#intercâmbio-com-gptclaude-pacote-e-importação).
+`docs/index.html#animacao-intercambio`; o que o arquivo do autor precisa ter: [`api.md`](../../clipforge-animation-engine/references/api.md#intercâmbio-com-gptclaude-pacote-e-importação).
 
 ## Quando usar
 

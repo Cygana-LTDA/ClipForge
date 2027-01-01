@@ -2,7 +2,7 @@
 name: clipforge-motion-composer
 description: Cria, edita, revisa e exporta carrosséis em vídeo no ClipForge. Use para montar cards do feed (4:5 ou 1:1) ou verticais (9:16), títulos e pílulas animados com as fontes dos kits, transições e trilhas locais em um MP4 único e em um MP4 por card, com revisões imutáveis.
 metadata:
-  version: "1.11.1"
+  version: "1.11.2"
   requests: "faz um carrossel animado; transforma esses textos em cards; quero os cards do feed em vídeo; troca o texto do card 3"
   creates: "yes"
   why-own-skill: "Não é capítulo de clipforge-animation-engine: o carrossel é outro módulo, com documento, tela e saída por card próprios."
@@ -41,7 +41,7 @@ Vale para todo canal:
 ## O sistema sabe fazer
 
 Cards em 4:5, 1:1 e 9:16; imagem, SVG, vídeo, forma, texto e pílula em camadas; posição, tamanho e opacidade por quadros-chave; corte, deslize
-e fusão entre cards; trilha com recorte e fades; um MP4 único e um por card. O documento inteiro está na [API](references/motion-api.md).
+e fusão entre cards; trilha com recorte e fades; um MP4 único e um por card. O formato do documento e a ordem do trabalho pela API estão [nesta referência](references/motion-api.md).
 Não gira camada, não faz partícula nem gráfico: para isso, faça o trecho no [motor de animação](../clipforge-animation-engine/SKILL.md) e use o MP4 como camada.
 
 ### Montar o carrossel

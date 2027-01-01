@@ -2,7 +2,7 @@
 name: clipforge-animation-composer
 description: Conduz uma animação narrada do ClipForge, em pé ou deitada, do tema ao MP4 - narrativa em cenas aprovada, narração, documento, prévia, ajuste por cena e render. Use para "faça uma animação sobre X" e para vídeo narrado em pé (TikTok, Reels, Shorts); não para produção deitada com pauta e dossiê, carrossel, vídeo gravado ou template novo.
 metadata:
-  version: "0.7.2"
+  version: "0.7.3"
   requests: "faz uma animação sobre X; faz um vídeo narrado em pé sobre X; quero um vídeo narrado para o TikTok; explica esse assunto com uma animação; muda a cena tal da animação; faz um vídeo de curiosidade com mapa e gráfico"
   creates: "yes"
   why-own-skill: "Não é capítulo de clipforge-animation-engine: lá está a mecânica do motor, e aqui a condução com o usuário, do tema às aprovações."

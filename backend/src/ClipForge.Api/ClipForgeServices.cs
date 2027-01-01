@@ -83,7 +83,7 @@ internal static class ClipForgeServices
         services.AddSingleton<SequenceSourceReader>();
         services.AddSingleton<SourcePiecesWriter>();
         services.AddSingleton(sp => new JobDefinition(JobKinds.SourcePieces, JobLane.Renders, sp.GetRequiredService<SourcePiecesWriter>().ProcessAsync)
-            { Demand = new(JobWeight.Slot, "api-ffmpeg-render", "source-pieces") });
+            { Demand = new(JobWeight.Slot, "api-ffmpeg-render", "source-pieces"), ProjectsAsync = RecordedJobProjects.Find });
         services.AddSingleton<SourcePiecesService>();
         services.AddSingleton<LocalSourceImporter>();
         services.AddSingleton<SequenceService>();
@@ -131,7 +131,7 @@ internal static class ClipForgeServices
         services.AddSingleton<TimelineService>();
         services.AddSingleton(sp => new JobDefinition(JobKinds.NarrativeRender, JobLane.NarrativeRenders,
             (_, job, ct) => sp.GetRequiredService<TimelineService>().ProcessJobAsync(job.Id, ct))
-            { Demand = new(JobWeight.Slot, "api-ffmpeg-render", "narrative") });
+            { Demand = new(JobWeight.Slot, "api-ffmpeg-render", "narrative"), ProjectsAsync = TimelineService.JobProjectsAsync });
         services.AddSingleton<IApprovedTimelineOutput>(sp => sp.GetRequiredService<TimelineService>());
         services.AddProductionPublication();
         services.AddVerticalAds(configuration);
@@ -149,6 +149,7 @@ internal static class ClipForgeServices
             logger.LogInformation("Agendador da máquina em {Directory}: {Profile}", scheduler.Directory, scheduler.Profile.Describe());
             return scheduler;
         });
+        services.AddSingleton<JobList>();
         services.AddSingleton<JobQueue>();
         services.AddHostedService(sp => sp.GetRequiredService<JobQueue>());
         return services;

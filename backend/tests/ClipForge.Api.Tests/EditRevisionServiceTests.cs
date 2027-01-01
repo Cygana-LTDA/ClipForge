@@ -2,7 +2,6 @@ using System.Text.Json;
 using ClipForge.Api.Data;
 using ClipForge.Api.Models;
 using ClipForge.Api.Services;
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
 namespace ClipForge.Api.Tests;
@@ -26,14 +25,11 @@ public sealed class EditRevisionServiceTests : IAsyncLifetime
             segments = new[] { new { start = 2d, end = 8d, text = "Original immutable caption" } }
         }));
         _transcriptBefore = await File.ReadAllBytesAsync(_transcriptPath);
-        var options = new DbContextOptionsBuilder<AppDbContext>()
-            .UseSqlite($"Data Source={Path.Combine(_root, "edits.db")}").Options;
-        _factory = new EditDbFactory(options);
+        _factory = TestDatabase.New(Path.Combine(_root, "edits.db"));
         _service = new(_factory);
         var projectId = Guid.NewGuid();
         _clipId = Guid.NewGuid();
         await using var db = await _factory.CreateDbContextAsync();
-        await db.Database.MigrateAsync();
         db.Projects.Add(new Project
         {
             Id = projectId,
@@ -105,6 +101,9 @@ public sealed class EditRevisionServiceTests : IAsyncLifetime
         };
 
         await Assert.ThrowsAsync<ArgumentException>(() => _service.CreateAsync(_clipId, new(null, invalid), default));
+        // What the JSON of a request lacks comes empty, whatever the type says.
+        foreach (var incomplete in new[] { invalid with { Layout = null! }, invalid with { Audio = null! }, invalid with { Captions = null! }, invalid with { Captions = new(true, null!) }, invalid with { Captions = new(true, [null!]) } })
+            Assert.Contains("a edição inteira", (await Assert.ThrowsAsync<ArgumentException>(() => _service.CreateAsync(_clipId, new(null, incomplete), default))).Message);
         await using var db = await _factory.CreateDbContextAsync();
         Assert.Empty(await db.EditRevisions.ToListAsync());
     }
@@ -171,15 +170,7 @@ public sealed class EditRevisionServiceTests : IAsyncLifetime
 
     public Task DisposeAsync()
     {
-        SqliteConnection.ClearAllPools();
         if (Directory.Exists(_root)) Directory.Delete(_root, true);
         return Task.CompletedTask;
-    }
-
-    private sealed class EditDbFactory(DbContextOptions<AppDbContext> options) : IDbContextFactory<AppDbContext>
-    {
-        public AppDbContext CreateDbContext() => new(options);
-        public Task<AppDbContext> CreateDbContextAsync(CancellationToken cancellationToken = default) =>
-            Task.FromResult(CreateDbContext());
     }
 }

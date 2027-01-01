@@ -2,7 +2,7 @@
 name: clipforge-animation-engine
 description: Cria, valida, confere e renderiza animações verticais 1080 × 1920 e horizontais 1920 × 1080 do motor de animação do ClipForge pela API local (/api/animation). Use para escrever ou salvar um clipforge.animation-document, conferir o manifesto, ver quadros em PNG e gerar o MP4; não para carrosséis do /motion, anúncios com vídeo gravado ou edição de cortes.
 metadata:
-  version: "0.57.2"
+  version: "0.57.3"
   requests: "que modelos de animação existem?; valida esse documento de animação; cria um template novo; renderiza a revisão tal; esse erro do lint, como resolvo?"
   creates: "no: é a mecânica do motor; a história e o estilo vêm da clipforge-animation-composer"
   why-own-skill: "Não é capítulo de clipforge-animation-composer: serve também a quem só opera a API, muda o motor ou faz um trecho para outro vídeo."
@@ -19,8 +19,10 @@ API valida, guarda revisões imutáveis e controla os jobs.
 
 Referências desta Skill:
 
-- [`references/api.md`](references/api.md): rotas, corpos, respostas e erros
-  da API, com exemplos em PowerShell.
+- [Como achar uma rota](../rotas-da-api.md): para que serve cada rota da API, o
+  que recebe e o que responde.
+- [`references/api.md`](references/api.md): o que a rota não diz, como os perfis
+  do render, o ponteiro da revisão, os quadros e onde ficam os arquivos.
 - [`references/api.md`](references/api.md#intercâmbio-com-gptclaude-pacote-e-importação):
   pacote de intercâmbio para GPT/Claude (`clipforge.animation-package` →
   `clipforge.animation-import`) e o guia de marca e movimento do kit
@@ -168,8 +170,7 @@ Invoke-RestMethod "$api/environment"
 
 `ready: true` significa que manifesto, runtime, renderer, fontes, FFmpeg,
 navegador e GPU estão prontos. Cada componente com `ok: false` traz `code` e
-`hint` com o comando que resolve (veja "Erros de ambiente" em
-[`references/api.md`](references/api.md)). A validação e a gravação só
+`hint` com o comando que resolve. A validação e a gravação só
 precisam do manifesto e das fontes; quadros e vídeos precisam de tudo.
 
 ## 2. Ler o manifesto

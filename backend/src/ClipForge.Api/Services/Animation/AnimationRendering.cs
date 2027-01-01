@@ -189,9 +189,8 @@ public sealed partial class AnimationRendering(AnimationStore store, AnimationTo
         store.RenderPointer(projectId, revisionId,
             string.Create(CultureInfo.InvariantCulture, $"{AnimationRenderProfiles.Overlay}-{range.StartFrame}-{range.EndFrame}"));
 
-    /// <summary>Whether who asks for the same thing again gets this job. One that was given up stays running until its program ends, and would end cancelled.</summary>
-    private static bool Serves(Job job, string output) => job.Status == JobStatus.Queued ||
-        job.Status == JobStatus.Running && job.ErrorMessage != JobQueue.CancelRequestedMessage || job.Status == JobStatus.Completed && File.Exists(output);
+    /// <summary>Whether who asks for the same thing again gets this job.</summary>
+    private static bool Serves(Job job, string output) => job.StillServes() || job.Status == JobStatus.Completed && File.Exists(output);
 
     /// <summary>
     /// Creates (or returns) the render job of a revision and profile. Idempotent: a queued or running job, or a completed
@@ -240,6 +239,10 @@ public sealed partial class AnimationRendering(AnimationStore store, AnimationTo
         }
         finally { _requests.Release(); }
     }
+
+    internal async Task<JobProject?> ProjectOfAsync(Guid jobId, CancellationToken ct) =>
+        await AnimationStore.ReadAsync<AnimationRenderRequest>(Request(jobId), ct) is { } request && await store.ProjectNameAsync(request.ProjectId, ct) is { } name
+            ? new("animation", request.ProjectId.ToString(), name) : null;
 
     /// <summary>Runs a claimed job. Called by the queue, also after a restart (the job was re-queued as interrupted).</summary>
     internal Task ProcessAsync(Guid jobId, CancellationToken ct) => WithFailureFileAsync(jobId, () => RenderAsync(jobId, ct));

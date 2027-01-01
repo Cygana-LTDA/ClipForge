@@ -172,7 +172,7 @@ public sealed partial class SequenceMusicAssets(IDbContextFactory<AppDbContext> 
     private async Task RequireProjectAsync(Guid projectId, CancellationToken ct)
     {
         await using var db = await factory.CreateDbContextAsync(ct);
-        if (!await db.Projects.AnyAsync(project => project.Id == projectId, ct)) throw new KeyNotFoundException("Projeto não encontrado.");
+        if (!await db.Projects.AnyAsync(project => project.Id == projectId, ct)) throw new KeyNotFoundException(NotFoundSentences.NoProject);
     }
 
     private static bool ValidId(string? id) => id is { Length: 64 } && id.All(char.IsAsciiHexDigitLower);

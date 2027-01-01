@@ -53,8 +53,8 @@ public sealed partial class AnimationRendering
             await using var db = await factory.CreateDbContextAsync(ct);
             var pointer = store.RenderPointer(projectId, revisionId, AnimationRenderProfiles.Lint);
             if (await AnimationStore.ReadAsync<AnimationRenderPointer>(pointer, ct) is { } previous &&
-                await db.Jobs.AsNoTracking().FirstOrDefaultAsync(job => job.Id == previous.JobId && job.Kind == JobKinds.AnimationLint, ct) is
-                    { Status: JobStatus.Queued or JobStatus.Running } existing)
+                await db.Jobs.AsNoTracking().FirstOrDefaultAsync(job => job.Id == previous.JobId && job.Kind == JobKinds.AnimationLint, ct) is { } existing &&
+                existing.StillServes())
                 return (null, existing);
             var next = Job.Create(JobKinds.AnimationLint);
             // Same ordering as CreateAsync: files and pointer first, then the job row.

@@ -258,6 +258,16 @@ public sealed class MotionRenderingTests
         }
     }
 
+    [Theory, AsksAgain(JobKinds.MotionRender)]
+    public async Task A_video_that_was_given_up_can_be_asked_again(string kind)
+    {
+        using var sandbox = new Sandbox();
+        var store = sandbox.Store();
+        var project = (await store.CreateAsync("Desistiu", Document([], []), default)).Project;
+        var renderer = sandbox.Renderer(store);
+        await JobTestSupport.AskAgainAsync(kind, sandbox.Factory, async () => (await renderer.CreateAsync(project.Id, project.RevisionId, default)).Id);
+    }
+
     private static MotionLayer Text(string name, string? family, string text) => new(Guid.NewGuid(), name, "text", 0, 30, 900, 300,
         "#ffffff", 0, 96, text, null, 0, [new(0, 90, 300, 1, 1, "linear")], FontFamily: family);
 
@@ -294,7 +304,8 @@ public sealed class MotionRenderingTests
     {
         private readonly string folder = Directory.CreateTempSubdirectory("clipforge-motion-render-").FullName;
         private readonly ProcessRunner runner = new(NullLogger<ProcessRunner>.Instance);
-        private readonly Factory factory;
+        private readonly TestDatabase factory;
+        public IDbContextFactory<AppDbContext> Factory => factory;
         public MediaService Media { get; }
         public ProcessRunner Runner => runner;
         public string Folder => folder;
@@ -302,10 +313,7 @@ public sealed class MotionRenderingTests
         public Sandbox()
         {
             Media = new MediaService(runner);
-            factory = new(new DbContextOptionsBuilder<AppDbContext>()
-                .UseSqlite("Data Source=" + Path.Combine(folder, "test.db") + ";Pooling=False").Options);
-            using var db = factory.CreateDbContext();
-            db.Database.EnsureCreated();
+            factory = TestDatabase.New(Path.Combine(folder, "test.db"));
         }
 
         public MotionStore Store(MotionTools? tools = null) => new(new AppPaths(Path.Combine(folder, "data")), runner, tools ?? new MotionTools(Root()!));
@@ -357,11 +365,6 @@ public sealed class MotionRenderingTests
         public void Dispose()
         {
             if (Directory.Exists(folder)) Directory.Delete(folder, true);
-        }
-
-        private sealed class Factory(DbContextOptions<AppDbContext> options) : IDbContextFactory<AppDbContext>
-        {
-            public AppDbContext CreateDbContext() => new(options);
         }
     }
 }

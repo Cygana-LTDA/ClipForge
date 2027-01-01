@@ -2,7 +2,7 @@
 name: clipforge-clips-from-video
 description: Transforma um vídeo, live ou link autorizado em clipes prontos no ClipForge - baixa, transcreve, escolhe os trechos, importa candidatos, monta cortes simples ou um clipe montado, corrige e renderiza. Use para qualquer uma dessas etapas ou para o caminho inteiro; não para editar uma sequência na tela Edição nem para publicar.
 metadata:
-  version: "1.1.3"
+  version: "1.2.0"
   requests: "corta os melhores momentos desse vídeo; faz clipes dessa live; baixa esse link; baixa só o trecho de 10:00 a 12:00; escolhe os trechos desse pacote; importa esses candidatos; divide a tela com a câmera em cima; muda a legenda do corte 12"
   creates: "yes"
   why-own-skill: "Não é capítulo de clipforge-editorial-editing: aqui o trabalho começa num vídeo longo e termina em vários arquivos curtos; lá ele muda uma sequência que já existe."
@@ -45,7 +45,7 @@ O corte simples mostra a imagem inteira sobre um fundo desfocado, ou cobre a tel
 | Baixar por link: um, vários, só um trecho, só o áudio; saber se o YouTube parou; usar um arquivo do computador; liberar espaço | [baixar-por-link.md](references/baixar-por-link.md) |
 | Escolher os trechos de um pacote de análise | [selection.md](references/selection.md), com a [régua](references/editorial-rubric.md), as [duas passadas](references/two-pass-workflow.md) e os [exemplos](references/examples.md) |
 | Importar os candidatos escolhidos | [import.md](references/import.md) |
-| Criar um lote de cortes simples; campos da API; estilos de legenda | [simple-cuts.md](references/simple-cuts.md), [cuts-api.md](references/cuts-api.md), [caption-styles.md](references/caption-styles.md) |
+| Criar um lote de cortes simples, pelo programa ou pela API; estilos de legenda | [simple-cuts.md](references/simple-cuts.md), [caption-styles.md](references/caption-styles.md) |
 | Compor um clipe com enquadramento, legenda, títulos e música | [composed-clip.md](references/composed-clip.md) |
 | Entregar só um pedaço do vídeo, sem legenda, título nem barra | [baixar-por-link.md](references/baixar-por-link.md#só-o-trecho-sem-enfeite) |
 | Mudar um corte pronto: bordas, enquadramento, volume, legenda, texto, voltar uma versão | [editor-do-corte.md](references/editor-do-corte.md) |

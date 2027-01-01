@@ -6,6 +6,7 @@ namespace ClipForge.Api.Tests;
 /// The colour is a part of its own (docs/index.html#cor-codigo): every type that crosses its border is written here, both ways, as
 /// <see cref="ModuleBoundary"/> reads them.
 /// </summary>
+[Collection(ModuleBoundary.Turn)]
 public sealed class ColorBoundaryTests
 {
     private const string Editing = "Services/Editing/", Color = Editing + "Color/";
@@ -64,7 +65,7 @@ public sealed class ColorBoundaryTests
         var others = files.Where(file => !file.Name.StartsWith(Editing) && file.Text.Contains("Editing.Color")).ToList();
         Assert.True(color.Count > 10 && editing.Count > 10, "a pasta da cor mudou de lugar: atualize este teste");
 
-        var api = typeof(SequenceGrades).Assembly;
+        var api = ModuleBoundary.ApiTypes;
         const string between = "a cor e o resto da Edição";
         ModuleBoundary.Check(UsesOfTheColor, ModuleBoundary.Uses([.. editing, .. others], ModuleBoundary.Types(color), api), nameof(UsesOfTheColor), between);
         ModuleBoundary.Check(UsesOfTheEditing, ModuleBoundary.Uses(color, ModuleBoundary.Types(editing), api), nameof(UsesOfTheEditing), between);

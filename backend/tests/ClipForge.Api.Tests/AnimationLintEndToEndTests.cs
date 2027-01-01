@@ -1,7 +1,6 @@
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using ClipForge.Api.Data;
 using ClipForge.Api.Services;
 using ClipForge.Api.Services.Animation;
 using Microsoft.EntityFrameworkCore;
@@ -33,9 +32,7 @@ public sealed class AnimationLintEndToEndTests(ITestOutputHelper output)
             var runner = new ProcessRunner(NullLogger<ProcessRunner>.Instance);
             var tools = new AnimationTools(root, new AnimationToolsOptions(), runner);
             var paths = new AppPaths(Path.Combine(folder, "data"));
-            var factory = new AnimationSandbox.TestDbFactory(new DbContextOptionsBuilder<AppDbContext>()
-                .UseSqlite("Data Source=" + Path.Combine(folder, "e2e.db") + ";Pooling=False").Options);
-            await using (var db = factory.CreateDbContext()) await db.Database.EnsureCreatedAsync();
+            var factory = TestDatabase.New(Path.Combine(folder, "e2e.db"));
             var store = new AnimationStore(paths, new AnimationContextBuilder(tools, new FakeNarrationSource()));
             var renderer = new AnimationRendering(store, tools, factory, runner, new AnimationRendererProcess(NullLogger<AnimationRendererProcess>.Instance),
                 new DownloadProgressStore());
@@ -78,7 +75,6 @@ public sealed class AnimationLintEndToEndTests(ITestOutputHelper output)
         }
         finally
         {
-            Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
             await AnimationRendering.DeleteDirectoryAsync(folder);
         }
     }

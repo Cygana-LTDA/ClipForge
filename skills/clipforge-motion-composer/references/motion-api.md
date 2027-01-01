@@ -2,31 +2,22 @@
 
 Conteúdo:
 
+- [Ordem do trabalho](#ordem-do-trabalho)
 - [Documento mínimo](#documento-mínimo)
 - [Documento v2 com cenas e trilha](#documento-v2-com-cenas-e-trilha)
 - [Quadro, âncora e texto](#quadro-âncora-e-texto)
 - [Cards do carrossel](#cards-do-carrossel)
 
-A base padrão é `http://127.0.0.1:5187/api`. Os caminhos abaixo são relativos a essa base. Quando houver instâncias de teste e de trabalho abertas, confira a porta antes de editar ou criar projetos.
+As rotas do carrossel ficam em `http://127.0.0.1:5187/api/motion`. Para que serve cada uma, o que recebe e responde: [como achar uma rota](../../rotas-da-api.md), com `^/api/motion`. Este arquivo tem a ordem, as armadilhas e o formato do documento.
 
-| Operação | Requisição |
-| --- | --- |
-| Encontrar o projeto | `GET /motion/projects` |
-| Abrir projeto, documento, assets e job vigente | `GET /motion/projects/{projectId}` |
-| Criar | `POST /motion/projects` com `name` e `document`. Para usar mídia, crie o projeto primeiro. |
-| Importar mídia local | `POST /motion/projects/{projectId}/assets` multipart com o campo `file`. Use o `id` da resposta na camada visual ou na trilha. Um SVG de até 5 MB vira PNG transparente no upload, com 2048 px no lado maior, e fica como `kind: "image"`. |
-| Salvar nova revisão | `PUT /motion/projects/{projectId}` com `expectedRevisionId` e o documento completo. |
-| Enfileirar exportação | `POST /motion/projects/{projectId}/revisions/{revisionId}/render` sem corpo. Um job já ativo ou um MP4 concluído é reaproveitado para a mesma revisão. |
-| Acompanhar ou cancelar | `GET /jobs/{jobId}` ou `POST /jobs/{jobId}/cancel` para o job solicitado. |
-| Obter MP4 concluído | `GET /motion/renders/{jobId}` devolve o vídeo do carrossel inteiro. |
-| Listar os cards do carrossel | `GET /motion/renders/{jobId}/cards`. Cada item traz `index`, `sceneId`, `name`, `durationFrames`, `video` e `poster`. Exports v1 e anteriores aos cards respondem 404. |
-| Obter um card | `GET /motion/renders/{jobId}/cards/{index}` para o MP4 e `GET /motion/renders/{jobId}/cards/{index}/poster` para o PNG do último quadro. |
-| Ver um quadro sem renderizar | `GET /motion/projects/{projectId}/revisions/{revisionId}/frames/{frame}` devolve o PNG do quadro no tamanho do documento, em poucos segundos. A revisão é imutável e o PNG fica em cache. |
-| Fonte da prévia | `GET /motion/fonts/{family}` devolve o arquivo da fonte do kit, por exemplo `Exo%202`. |
+## Ordem do trabalho
 
-Antes de exportar, confira com `frames` o primeiro e o último quadro de cada cena. O MP4 de 24 s leva alguns minutos, e o PNG de um quadro leva poucos segundos.
-
-Use `project.revisionId` da resposta como `expectedRevisionId` e como referência do próximo render. Um HTTP 409 indica que outra revisão foi salva. Preserve a edição local, releia e reconcilie as alterações. Após uma interrupção, a consulta do projeto devolve `renderJobId` para a revisão vigente. Acompanhe o job existente e repita a solicitação apenas se o resultado pedido ainda estiver pendente e o job anterior tiver falhado ou não existir.
+1. **Projeto.** Procure o que já existe antes de criar. Para usar mídia, crie o projeto primeiro: o arquivo pertence a ele.
+2. **Arquivos.** Cada um vai num formulário, no campo `file`. Use o `id` da resposta em `assetId`, na camada ou na trilha. Um SVG de até 5 MB vira PNG transparente, com 2048 px no lado maior.
+3. **Documento.** Salvar envia `expectedRevisionId`, com o `project.revisionId` que você leu, e o documento completo, não só o que mudou. HTTP 409 quer dizer que outra revisão foi salva: guarde a sua edição, releia e junte as duas.
+4. **Conferência.** Tire o PNG do primeiro e do último quadro de cada cena, em `/projects/{projectId}/revisions/{revisionId}/frames/{frame}`. Leva poucos segundos e fica guardado. O MP4 de 24 s leva alguns minutos.
+5. **Exportação.** Peça o render da revisão, sem corpo, e acompanhe o job em `GET /api/jobs/{jobId}`. Depois de uma interrupção, o projeto traz `renderJobId`: siga esse job, e só peça de novo se ele falhou ou não existe.
+6. **Entrega.** Baixe o MP4 único e os cards. Um export v1, ou de antes de os cards existirem, não tem cards.
 
 ## Documento mínimo
 

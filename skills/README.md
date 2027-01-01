@@ -18,6 +18,7 @@ Base: a orientação da Anthropic para Skills
 | Programa que só outro programa chama | `skills/internas.json`, com o motivo |
 | Marca, canal ou estilo aprovado | A ficha em `canais/`, nunca uma Skill |
 | Regra igual em várias Skills | Um arquivo só, citado pelas outras |
+| Rota nova da API, com o que recebe, responde e recusa | A frase na própria rota (`.WithSummary`) e a do erro, nunca uma Skill |
 
 Na dúvida, é capítulo. Muitas Skills parecidas fazem o agente abrir a errada, e a `description` de todas é lida em toda conversa.
 
@@ -94,13 +95,21 @@ metadata:
     escolhe»** (o que está aberto, com exemplos bem diferentes entre si e chamados de exemplo). Também aponta o passo
     comum e manda procurar na [biblioteca](clipforge-asset-library/SKILL.md) antes de fazer algo novo. As outras escrevem
     `creates: "no: <motivo>"`.
-15. ✔ **Toda função que o verificador enxerga tem uma Skill que a ensina, ou uma linha em `skills/internas.json`.** Ele monta a
+15. ✔ **Toda função que o verificador enxerga tem uma Skill que a ensina, ou uma linha em `skills/internas.json`; a rota da API se explica sozinha.** Ele monta a
     lista (`scripts/skills_catalog.py`) com: programas em Python, Node e PowerShell; subcomandos, também os que saem de uma
     lista ou de uma função do próprio arquivo; comandos npm da animação; telas; e as rotas da API, com verbo e endereço,
     tiradas do registro `api-routes.txt`, que um teste da API mantém verdadeiro. Reprova o que nenhum arquivo alcançado pelos
     links de uma Skill cita com uma explicação. Citar não é ensinar: diga para que serve, quando usar e o limite.
-    - **Rota.** O endereço pode ser curto (`…/cancel`): vale para a base escrita mais perto, na mesma linha ou antes dela. O
-      verbo só é preciso quando o endereço tem mais de um e a rota muda algo. Quem ensina uma lista já ensina a ler um item dela.
+    - **Rota.** Basta a frase «para que serve» no registro, que sai da própria rota. A Skill não repete endereço, campo nem código
+      de erro: aponta [como achar uma rota](rotas-da-api.md) e diz o que a rota não diz, que é a ordem, a escolha, a aprovação, o
+      limite e a armadilha. Uma rota sem a frase reprova, a não ser que uma Skill a ensine.
+    - **Rota que não existe reprova**, em qualquer `.md` de uma Skill, com o verbo quando ele está escrito junto. O verificador só
+      fala quando tem certeza: endereço escrito desde `/api/` ou `$api`, com o verbo na frente, começado por uma palavra que só a
+      API usa (`/projects/{id}/…`), ou `…/cancel` na mesma linha de um desses. Um parâmetro pode ter qualquer nome (`{id}`, `<id>`, `$id`).
+      **Ele não vê:** endereço curto sem verbo que também pode ser página, arquivo ou campo (`/production/{id}`, `…/layers`,
+      `/profiles`); endereço curto que existe noutra área; o começo de um endereço, citado sem verbo, mesmo que sozinho não responda;
+      palavra no lugar de um parâmetro de texto livre (`/vertical-ads/{slug}`); verbo numa linha e endereço na outra; rota citada
+      dentro de um script; e nome de campo ou de código de erro.
     - **`skills/internas.json`** é para o que nenhum agente usa, com o motivo, um arquivo por linha. `*` vale por um nome só
       (`historias/*/video.py`), nunca por uma pasta inteira. Linha que sobra também reprova.
     - **O que ele não vê:** opção nova num comando (`--x`) e campo novo num corpo ou num documento; botão ou painel novo numa

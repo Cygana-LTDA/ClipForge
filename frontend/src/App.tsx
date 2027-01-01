@@ -6,7 +6,7 @@ import LocalSourceForm from './projects/LocalSourceForm'
 import ProjectFrame from './projects/ProjectFrame'
 import ProjectLibrary from './projects/ProjectLibrary'
 import { projectPath, workspacePaths } from './shared/navigation'
-import { API, formatTime, request } from './shared/projectMedia'
+import { API, formatTime, request, requestResponse } from './shared/projectMedia'
 import type { Project } from './shared/projectMedia'
 
 const LOCAL_AUTHORIZATION_TYPE = 'Uso próprio'
@@ -39,6 +39,8 @@ function App({ view }: { view: AppView }) {
   const [hasOpenedImport, setHasOpenedImport] = useState(false)
   const [importMode, setImportMode] = useState<'file' | 'links'>('links')
   const fileTab = useRef<HTMLButtonElement>(null)
+  // Kept until the project is made or another file is chosen, so sending again after a failed answer makes one project.
+  const uploadId = useRef('')
   const [deletingProject, setDeletingProject] = useState<Project | null>(null)
   const loadProjects = useCallback(async () => {
     try { setProjects(await request<Project[]>('/projects')) }
@@ -64,12 +66,19 @@ function App({ view }: { view: AppView }) {
 
   async function importProject(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setBusy(true); setError(''); setMessage('Enviando e analisando o vídeo…')
+    uploadId.current ||= crypto.randomUUID()
     try {
       const data = new FormData(event.currentTarget)
+      data.set('requestId', uploadId.current)
       data.set('authorizationConfirmed', data.get('authorizationConfirmed') === 'true' ? 'true' : 'false')
       data.set('authorizationType', LOCAL_AUTHORIZATION_TYPE)
-      const project = await request<Project>('/projects', { method: 'POST', body: data })
-      setShowImport(false); setImportedProjectId(project.id); setMessage('Projeto criado com sucesso.')
+      const response = await requestResponse('/projects', { method: 'POST', body: data })
+      const project = await response.json() as Project
+      uploadId.current = ''
+      setShowImport(false); setImportedProjectId(project.id)
+      // 201 is a new project. 200 is the one that an earlier attempt made before its answer was lost: what was typed since then is not in it.
+      setMessage(response.status === 201 ? 'Projeto criado com sucesso.'
+        : `Este vídeo já tinha chegado na tentativa anterior. O projeto “${project.name}” ficou com os dados daquela vez.`)
       await loadProjects()
     } catch (e) { setError((e as Error).message) }
     finally { setBusy(false) }
@@ -141,7 +150,7 @@ function App({ view }: { view: AppView }) {
 
       <div hidden={importMode !== 'file'}><LocalSourceForm onVideoAvailable={loadProjects} /></div>
       {importMode === 'file' ? <><p>MP4, MOV ou MKV. O arquivo será copiado para o armazenamento local do ClipForge.</p>
-        <form onSubmit={importProject}><label>Arquivo de vídeo<input name="file" type="file" accept=".mp4,.mov,.mkv,video/mp4,video/quicktime" required /></label><label>Nome do projeto<input name="name" placeholder="Opcional" /></label><label>Criador original<input name="originalCreator" placeholder="Nome ou canal" /></label><label>URL ou referência da fonte<input name="sourceReference" placeholder="https://…" /></label><label>Observações sobre a licença<textarea name="authorizationNotes" rows={3} /></label><label className="local-import-authorization"><input type="checkbox" name="authorizationConfirmed" value="true" required />Tenho autorização para usar este vídeo</label><button className="primary full" disabled={busy}>{busy ? 'Importando…' : 'Criar projeto'}</button></form>
+        <form onSubmit={importProject}><label>Arquivo de vídeo<input name="file" type="file" accept=".mp4,.mov,.mkv,video/mp4,video/quicktime" required onChange={() => { uploadId.current = '' }} /></label><label>Nome do projeto<input name="name" placeholder="Opcional" /></label><label>Criador original<input name="originalCreator" placeholder="Nome ou canal" /></label><label>URL ou referência da fonte<input name="sourceReference" placeholder="https://…" /></label><label>Observações sobre a licença<textarea name="authorizationNotes" rows={3} /></label><label className="local-import-authorization"><input type="checkbox" name="authorizationConfirmed" value="true" required />Tenho autorização para usar este vídeo</label><button className="primary full" disabled={busy}>{busy ? 'Importando…' : 'Criar projeto'}</button></form>
       </> : null}
       <div hidden={importMode !== 'links'}><DownloadBatchPanel open={showImport} onVideoAvailable={loadProjects} onImportFile={importFile} /></div>
     </div></div></div>}

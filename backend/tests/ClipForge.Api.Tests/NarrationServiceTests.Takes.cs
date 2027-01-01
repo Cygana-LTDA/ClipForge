@@ -1,5 +1,4 @@
 using System.IO;
-using ClipForge.Api.Data;
 using ClipForge.Api.Models;
 using ClipForge.Api.Services;
 using ClipForge.Api.Services.Narration;
@@ -17,7 +16,7 @@ public sealed partial class NarrationServiceTests
     [Fact]
     public async Task One_paragraph_is_said_again_with_its_seed_and_goes_back_to_the_first_take_byte_for_byte()
     {
-        using var store = new Sandbox(migrated);
+        using var store = new Sandbox();
         var (script, profile, first) = await NarrateAsync(store);
         var service = store.OpenNarration();
         var target = first.Segments[1];
@@ -48,7 +47,7 @@ public sealed partial class NarrationServiceTests
     [Fact]
     public async Task A_first_narration_takes_a_seed_for_one_paragraph()
     {
-        using var store = new Sandbox(migrated);
+        using var store = new Sandbox();
         var script = await store.SeedAsync(approve: true);
         var paragraph = script.Input.Document.Sections[2].Paragraphs[0].Id;
         var (_, _, first) = await NarrateAsync(store, script, [new(paragraph, 0)]);
@@ -59,7 +58,7 @@ public sealed partial class NarrationServiceTests
     [Fact]
     public async Task A_choice_that_does_not_fit_the_paragraph_is_refused_before_the_job()
     {
-        using var store = new Sandbox(migrated);
+        using var store = new Sandbox();
         var (script, profile, first) = await NarrateAsync(store);
         var service = store.OpenNarration();
         var (one, two) = (first.Segments[0], first.Segments[1]);
@@ -88,7 +87,7 @@ public sealed partial class NarrationServiceTests
     [Fact]
     public async Task A_chosen_take_speaks_nothing_and_its_missing_file_stops_the_job()
     {
-        using var store = new Sandbox(migrated);
+        using var store = new Sandbox();
         var (script, profile, first) = await NarrateAsync(store);
         var service = store.OpenNarration();
         var target = first.Segments[1];
@@ -107,7 +106,7 @@ public sealed partial class NarrationServiceTests
     [Fact]
     public async Task Narrations_of_an_old_database_have_takes()
     {
-        using var store = new Sandbox(migrated);
+        using var store = new Sandbox();
         var (script, profile, first) = await NarrateAsync(store);
         var target = first.Segments[1].ParagraphId;
         var second = await ChooseAsync(store, script, profile, first, "again", again: [target]);

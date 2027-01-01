@@ -46,7 +46,7 @@ public sealed class ClipProductionService(
         {
             await using (var verification = await factory.CreateDbContextAsync(ct))
                 if (!await verification.Projects.AnyAsync(item => item.Id == projectId, ct))
-                    throw new KeyNotFoundException("Projeto não encontrado.");
+                    throw new KeyNotFoundException(NotFoundSentences.NoProject);
 
             var created = new List<CreatedClip>(requests.Count);
             var failures = new List<ClipPreparationFailure>();
@@ -74,9 +74,8 @@ public sealed class ClipProductionService(
     {
         await using var db = await factory.CreateDbContextAsync(ct);
         var clip = await db.Clips.FirstOrDefaultAsync(item => item.Id == clipId, ct)
-            ?? throw new KeyNotFoundException("Corte não encontrado.");
-        var active = await db.Jobs.FirstOrDefaultAsync(item => item.ClipId == clipId && item.Kind == JobKinds.Render &&
-            (item.Status == JobStatus.Queued || item.Status == JobStatus.Running) &&
+            ?? throw new KeyNotFoundException(NotFoundSentences.NoClip);
+        var active = await db.Jobs.Where(JobRequests.Serves).FirstOrDefaultAsync(item => item.ClipId == clipId && item.Kind == JobKinds.Render &&
             item.EditRevisionId == clip.CurrentEditRevisionId, ct);
         if (active is not null) return active;
         var job = Job.Create(JobKinds.Render, clip.ProjectId, clip.Id);

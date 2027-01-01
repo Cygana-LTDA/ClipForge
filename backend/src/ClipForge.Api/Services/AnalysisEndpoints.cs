@@ -26,20 +26,21 @@ public static class AnalysisEndpoints
                 var package = await exchange.ExportPackageAsync(id, chosen, ct);
                 return Results.File(package.Content, "application/json; charset=utf-8", package.FileName);
             }
-            catch (KeyNotFoundException) { return Results.NotFound(); }
+            catch (KeyNotFoundException ex) { return ApiError.NotFound(ex, "project_not_found"); }
             catch (Exception ex) when (ex is InvalidOperationException or TranscriptValidationException)
             {
-                return Results.BadRequest(new { error = ex.Message });
+                return ApiError.Invalid(ex.Message, "analysis_package_refused");
             }
-        });
+        })
+            .WithSummary("Exporta a transcrição com as regras para um GPT ou Claude escolher os trechos.");
 
         endpoints.MapPost("/api/projects/{id:guid}/candidate-imports", async (
             Guid id, HttpRequest request, AnalysisExchangeService exchange, CancellationToken ct) =>
         {
             if (request.ContentType is null || !request.ContentType.StartsWith("application/json", StringComparison.OrdinalIgnoreCase))
-                return Results.BadRequest(new { error = "Envie o arquivo de candidatos como application/json." });
+                return ApiError.Invalid("Envie o arquivo de candidatos como application/json.", "invalid_content_type");
             if (request.ContentLength > AnalysisExchangeContract.MaximumImportCharacters * 4L)
-                return Results.BadRequest(new { error = "O arquivo de candidatos excede o limite permitido." });
+                return ApiError.Invalid("O arquivo de candidatos excede o limite permitido.", "request_too_large");
 
             using var reader = new StreamReader(request.Body, Encoding.UTF8, true, leaveOpen: true);
             var json = await reader.ReadToEndAsync(ct);
@@ -56,16 +57,17 @@ public static class AnalysisEndpoints
                     ? Results.Ok(body)
                     : Results.Created($"/api/analyses/{result.Run.Id}", body);
             }
-            catch (KeyNotFoundException) { return Results.NotFound(); }
+            catch (KeyNotFoundException ex) { return ApiError.NotFound(ex, "project_not_found"); }
             catch (CandidateImportRejectedException ex)
             {
-                return Results.UnprocessableEntity(new { error = ex.Message, errors = ex.Errors });
+                return ApiError.Result(StatusCodes.Status422UnprocessableEntity, "invalid_candidates", ex.Message, more: new { ex.Errors });
             }
             catch (Exception ex) when (ex is InvalidOperationException or TranscriptValidationException)
             {
-                return Results.BadRequest(new { error = ex.Message });
+                return ApiError.Invalid(ex.Message, "candidate_import_refused");
             }
-        });
+        })
+            .WithSummary("Importa os trechos escolhidos por um GPT ou Claude como candidatos. Não cria cortes.");
 
         endpoints.MapGet("/api/projects/{id:guid}/analyses", async (Guid id, IDbContextFactory<AppDbContext> factory, CancellationToken ct) =>
         {
@@ -74,7 +76,8 @@ public static class AnalysisEndpoints
                 .Include(run => run.Chunks).ThenInclude(chunk => chunk.InferenceAttempts)
                 .Include(run => run.Candidates).ToListAsync(ct);
             return Results.Ok(runs.OrderByDescending(run => run.CreatedAt).Select(AnalysisRunDto.From));
-        });
+        })
+            .WithSummary("Lista as análises do projeto, da mais nova para a mais antiga. Projeto inexistente devolve lista vazia.");
 
         endpoints.MapGet("/api/analyses/{id:guid}", async (Guid id, IDbContextFactory<AppDbContext> factory, CancellationToken ct) =>
         {
@@ -83,14 +86,15 @@ public static class AnalysisEndpoints
                 .Include(item => item.Chunks).ThenInclude(chunk => chunk.InferenceAttempts)
                 .Include(item => item.Candidates)
                 .FirstOrDefaultAsync(item => item.Id == id, ct);
-            return run is null ? Results.NotFound() : Results.Ok(AnalysisRunDto.From(run));
-        });
+            return run is null ? AnalysisNotFound() : Results.Ok(AnalysisRunDto.From(run));
+        })
+            .WithSummary("Lê uma análise: origem, estado, contagens e o que foi recusado na importação. Os candidatos estão em /candidates.");
 
         endpoints.MapGet("/api/analyses/{id:guid}/candidates", async (Guid id, IDbContextFactory<AppDbContext> factory, CancellationToken ct) =>
         {
             await using var db = await factory.CreateDbContextAsync(ct);
             var run = await db.AnalysisRuns.AsNoTracking().FirstOrDefaultAsync(item => item.Id == id, ct);
-            if (run is null) return Results.NotFound();
+            if (run is null) return AnalysisNotFound();
             var currentRevisionId = await db.TranscriptRevisions.Where(item => item.ProjectId == run.ProjectId && item.IsCurrent)
                 .Select(item => (Guid?)item.Id).FirstOrDefaultAsync(ct);
             var candidates = await db.ClipCandidates.AsNoTracking().Where(item => item.AnalysisRunId == id).ToListAsync(ct);
@@ -104,7 +108,8 @@ public static class AnalysisEndpoints
                 }).ThenBy(item => item.RankingPosition ?? int.MaxValue)
                 .ThenByDescending(item => item.EditorialScore).ThenBy(item => item.StartSeconds)
                 .Select(item => ClipCandidateDto.From(item, currentRevisionId)));
-        });
+        })
+            .WithSummary("Lista os candidatos de uma análise, dos escolhidos para os descartados, e diz se cada um ainda vale para a transcrição atual.");
 
         endpoints.MapPut("/api/candidates/{id:guid}/review", async (Guid id, UpdateCandidateReviewRequest input,
             CandidateReviewService reviews, ClipProductionService production, CancellationToken ct) =>
@@ -121,12 +126,13 @@ public static class AnalysisEndpoints
                 }
                 return Results.Ok(ClipCandidateDto.From(result.Candidate, result.CurrentRevisionId));
             }
-            catch (KeyNotFoundException) { return Results.NotFound(); }
+            catch (KeyNotFoundException ex) { return ApiError.NotFound(ex, "candidate_not_found"); }
             catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or TranscriptValidationException)
             {
-                return Results.BadRequest(new { error = ex.Message });
+                return ApiError.Invalid(ex.Message, ex is ArgumentException ? "invalid_request" : "candidate_refused");
             }
-        });
+        })
+            .WithSummary("Aprova, rejeita ou ajusta o início e o fim de um candidato. Aprovar já cria o corte e pede o render.");
 
         endpoints.MapPost("/api/candidates/{id:guid}/promote", async (Guid id, PromoteCandidateRequest input,
             CandidateReviewService reviews, ClipProductionService production, CancellationToken ct) =>
@@ -139,13 +145,16 @@ public static class AnalysisEndpoints
                     ? Results.Ok(ClipDto.From(result.Clip))
                     : Results.Created($"/api/clips/{result.Clip.Id}", ClipDto.From(result.Clip));
             }
-            catch (KeyNotFoundException) { return Results.NotFound(); }
+            catch (KeyNotFoundException ex) { return ApiError.NotFound(ex, "candidate_not_found"); }
             catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
             {
-                return Results.BadRequest(new { error = ex.Message });
+                return ApiError.Invalid(ex.Message, ex is ArgumentException ? "invalid_request" : "candidate_refused");
             }
-        });
+        })
+            .WithSummary("Transforma um candidato aprovado em corte e já pede o render. Repetir devolve o mesmo corte e pede o render de novo, se não houver um em andamento.");
 
         return endpoints;
     }
+
+    private static IResult AnalysisNotFound() => ApiError.NotFound("analysis_not_found", "Análise não encontrada.");
 }

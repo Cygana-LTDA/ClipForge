@@ -1,45 +1,55 @@
 /api/analyses/{id:guid} GET
+  para que serve: Lê uma análise: origem, estado, contagens e o que foi recusado na importação. Os candidatos estão em /candidates.
   endereço id: Guid
-  responde NotFound
+  usa ApiError.Result
   responde Ok AnalysisRunDto
 
 /api/analyses/{id:guid}/candidates GET
+  para que serve: Lista os candidatos de uma análise, dos escolhidos para os descartados, e diz se cada um ainda vale para a transcrição atual.
   endereço id: Guid
-  responde NotFound
+  usa ApiError.Result
   responde Ok ClipCandidateDto[]
 
 /api/animation/brands/{brand}/guide GET
+  para que serve: Lê o guia de uma marca para as animações: cores, fontes e regras de movimento.
   endereço brand: string
   usa AnimationEndpoints.Handle
   responde Json JsonObject
 
 /api/animation/environment GET
+  para que serve: Diz se esta máquina está pronta para renderizar animações e, quando não está, o que falta.
   responde Ok AnimationEnvironmentReport
 
 /api/animation/manifest GET
+  para que serve: Lê o catálogo do motor de animação: marcas, modelos de cena, elementos e os campos que cada um aceita.
   usa AnimationEndpoints.Handle
   responde Bytes
 
 /api/animation/projects GET
+  para que serve: Lista os projetos de animação. Não inclui vídeos, carrosséis nem produções narrativas.
   responde Ok AnimationProject[]
 
 /api/animation/projects POST
+  para que serve: Cria um projeto de animação só com o nome. O documento entra depois, como revisão.
   usa AnimationEndpoints.Handle
   lê CreateProject
   responde Created AnimationProject
 
 /api/animation/projects/{project:guid} GET
+  para que serve: Lê um projeto de animação: nome, formato, revisão atual e histórico.
   endereço project: Guid
   usa AnimationEndpoints.Handle
   responde Ok AnimationProjectDetail
 
 /api/animation/projects/{project:guid}/assets GET
+  para que serve: Lista os arquivos importados para um projeto de animação.
   endereço project: Guid
   usa AnimationEndpoints.Handle
   monta { assetId: Guid; projectId: Guid; kind: string?; fileName: string?; mediaType: string?; bytes: long; sha256: string?; createdAt: DateTimeOffset; video: AnimationAssetVideo?; lottie: AnimationLottieInfo?; url: string? }
   responde Ok object[]
 
 /api/animation/projects/{project:guid}/assets POST
+  para que serve: Importa uma imagem, vídeo, áudio ou Lottie para o projeto de animação. O corpo é o próprio arquivo, com o nome em fileName.
   endereço project: Guid
   consulta fileName: string?
   usa AnimationEndpoints.Handle
@@ -48,6 +58,7 @@
   responde Ok { asset: object?; created: bool }
 
 /api/animation/projects/{project:guid}/assets/{asset:guid} GET
+  para que serve: Lê os dados de um arquivo do projeto de animação. Não devolve o arquivo.
   endereço project: Guid
   endereço asset: Guid
   usa AnimationEndpoints.Handle
@@ -55,12 +66,14 @@
   responde Ok
 
 /api/animation/projects/{project:guid}/assets/{asset:guid}/content GET
+  para que serve: Devolve o arquivo importado para o projeto de animação.
   endereço project: Guid
   endereço asset: Guid
   usa AnimationEndpoints.Handle
   responde File
 
 /api/animation/projects/{project:guid}/assets/{asset:guid}/frames/{name} GET
+  para que serve: Devolve um quadro JPEG, já extraído, de um vídeo do projeto de animação. Quem extrai é player-assets.
   endereço project: Guid
   endereço asset: Guid
   endereço name: string
@@ -69,11 +82,13 @@
   responde File
 
 /api/animation/projects/{project:guid}/current PUT
+  para que serve: Torna atual uma revisão que já existe, para voltar a uma versão anterior. Não cria revisão.
   endereço project: Guid
   usa AnimationEndpoints.Handle
   responde Ok AnimationProject
 
 /api/animation/projects/{project:guid}/imports/apply POST
+  para que serve: Grava o documento escrito por um GPT ou Claude como revisão nova e atual. Repetir o mesmo arquivo devolve a mesma revisão.
   endereço project: Guid
   usa AnimationEndpoints.Handle
   usa AnimationEndpoints.Summary
@@ -82,28 +97,33 @@
   responde Ok { project: AnimationProject?; revision: AnimationRevision?; created: bool; replayed: bool; summary: object?; links: object? }
 
 /api/animation/projects/{project:guid}/imports/preview POST
+  para que serve: Confere um documento escrito por um GPT ou Claude antes de importar. Não grava nada.
   endereço project: Guid
   usa AnimationEndpoints.Handle
   usa AnimationEndpoints.Summary
   responde Ok { valid: bool; stale: bool; alreadyApplied: bool; importSha256: string?; documentSha256: string?; manifestSha256: string?; currentRevisionId: Guid?; nextRevisionNumber: int; issues: AnimationIssue[]?; summary: object? }
 
 /api/animation/projects/{project:guid}/package POST
+  para que serve: Exporta o pacote com tudo o que um GPT ou Claude precisa para escrever a animação. Não muda o projeto.
   endereço project: Guid
   usa AnimationEndpoints.Handle
   lê AnimationPackageRequest
   responde File
 
 /api/animation/projects/{project:guid}/player-assets POST
+  para que serve: Prepara os arquivos e os quadros de vídeo que a prévia da tela usa para mostrar um documento, salvo ou não.
   endereço project: Guid
   usa AnimationEndpoints.Handle
   responde Ok { assets: {string: AnimationPlayerAsset}?; extractedFrames: int }
 
 /api/animation/projects/{project:guid}/revisions GET
+  para que serve: Lista as revisões de um projeto de animação, sem os documentos.
   endereço project: Guid
   usa AnimationEndpoints.Handle
   responde Ok AnimationRevision[]
 
 /api/animation/projects/{project:guid}/revisions POST
+  para que serve: Valida o documento enviado no corpo e grava como revisão nova e atual. Documento inválido não é gravado.
   endereço project: Guid
   consulta expectedCurrentRevisionId: string?
   usa AnimationEndpoints.Handle
@@ -113,6 +133,7 @@
   responde Ok { project: AnimationProject?; revision: AnimationRevision?; created: bool; summary: object?; links: object? }
 
 /api/animation/projects/{project:guid}/revisions/{revision:guid} GET
+  para que serve: Lê os dados de uma revisão e os renders dela. O documento está em /document.
   endereço project: Guid
   endereço revision: Guid
   usa AnimationEndpoints.Handle
@@ -120,12 +141,14 @@
   responde Ok { revision: AnimationRevision?; current: bool; renders: {string: Guid}?; links: object? }
 
 /api/animation/projects/{project:guid}/revisions/{revision:guid}/composition GET
+  para que serve: Lê a composição que o motor calcula do documento, com os tempos de cada cena em quadros.
   endereço project: Guid
   endereço revision: Guid
   usa AnimationEndpoints.Handle
   responde Text
 
 /api/animation/projects/{project:guid}/revisions/{revision:guid}/contact-sheet GET
+  para que serve: Desenha uma folha com o meio de cada cena e outros quadros, para conferir a revisão de uma vez só.
   endereço project: Guid
   endereço revision: Guid
   consulta samples: int??
@@ -133,12 +156,14 @@
   responde File
 
 /api/animation/projects/{project:guid}/revisions/{revision:guid}/document GET
+  para que serve: Devolve o documento da revisão, exatamente como foi enviado.
   endereço project: Guid
   endereço revision: Guid
   usa AnimationEndpoints.Handle
   responde Bytes
 
 /api/animation/projects/{project:guid}/revisions/{revision:guid}/frames GET
+  para que serve: Desenha os quadros pedidos em at e devolve o endereço de cada PNG. Não devolve as imagens.
   endereço project: Guid
   endereço revision: Guid
   consulta at: string?
@@ -146,6 +171,7 @@
   responde Ok { frames: { frame: int; sha256: string?; url: string? }[]? }
 
 /api/animation/projects/{project:guid}/revisions/{revision:guid}/frames/{frame:int} GET
+  para que serve: Desenha um quadro da revisão em PNG, no tamanho final, sem renderizar o vídeo.
   endereço project: Guid
   endereço revision: Guid
   endereço frame: int
@@ -153,6 +179,7 @@
   responde File
 
 /api/animation/projects/{project:guid}/revisions/{revision:guid}/lint POST
+  para que serve: Confere o layout e o movimento da revisão. Devolve o resultado, ou o trabalho que vai produzir esse resultado.
   endereço project: Guid
   endereço revision: Guid
   usa AnimationEndpoints.Handle
@@ -162,6 +189,7 @@
   responde Ok
 
 /api/animation/projects/{project:guid}/revisions/{revision:guid}/renders POST
+  para que serve: Pede o vídeo da revisão: rascunho, entrega ou um trecho transparente para a Edição. Devolve o trabalho já existente, se houver.
   endereço project: Guid
   endereço revision: Guid
   usa AnimationEndpoints.Handle
@@ -171,34 +199,40 @@
   responde Ok
 
 /api/animation/projects/{project:guid}/revisions/{revision:guid}/tone GET
+  para que serve: Exporta em CSV a altura do som dos dados em cada quadro. Só serve para revisão com audio.sonify.
   endereço project: Guid
   endereço revision: Guid
   usa AnimationEndpoints.Handle
   responde Text
 
 /api/animation/renders/{job:guid} GET
+  para que serve: Lê o estado de um render ou de uma conferência de layout, com o resultado ou a falha e o que fazer em seguida.
   endereço job: Guid
   usa AnimationEndpoints.Handle
   usa AnimationEndpoints.StatusBody
   responde Ok
 
 /api/animation/renders/{job:guid}/cancel POST
+  para que serve: Cancela um render ou uma conferência de layout de animação.
   endereço job: Guid
   usa AnimationEndpoints.Handle
   usa AnimationEndpoints.StatusBody
   responde Accepted
 
 /api/animation/renders/{job:guid}/frame-hashes GET
+  para que serve: Devolve o hash de cada quadro do render, para provar que dois renders são iguais.
   endereço job: Guid
+  usa ApiError.Result
   responde File
-  responde Json { code: string?; error: string? }
 
 /api/animation/renders/{job:guid}/video GET
+  para que serve: Devolve o vídeo pronto do render: MP4, ou MOV quando é um trecho transparente.
   endereço job: Guid
+  usa ApiError.Result
   responde File
-  responde Json { code: string?; error: string? }
 
 /api/animation/renders/{job:guid}/wait GET
+  para que serve: Espera até 30 s o estado do render mudar e devolve o estado. Serve para acompanhar sem perguntar toda hora.
   endereço job: Guid
   consulta timeoutSeconds: int??
   usa AnimationEndpoints.Handle
@@ -206,10 +240,12 @@
   responde Ok
 
 /api/animation/tracks GET
+  para que serve: Lista as trilhas que a animação pode usar em audio.music.trackId.
   usa AnimationEndpoints.Handle
   responde Ok { tracks: AnimationMusicTrack[]?; searched: string[]?; notice: string? }
 
 /api/animation/validate POST
+  para que serve: Confere um documento de animação e lista os problemas. Não grava nada.
   consulta includeComposition: bool??
   consulta projectId: Guid??
   usa AnimationEndpoints.Handle
@@ -217,118 +253,132 @@
   responde Ok { valid: bool; documentSha256: string?; manifestSha256: string?; issues: AnimationIssue[]?; buildNotice: string?; summary: object?; composition: JsonNode? }
 
 /api/candidates/{id:guid}/promote POST
+  para que serve: Transforma um candidato aprovado em corte e já pede o render. Repetir devolve o mesmo corte e pede o render de novo, se não houver um em andamento.
   endereço id: Guid
   corpo input: PromoteCandidateRequest
   aceita application/json PromoteCandidateRequest
-  responde BadRequest { error: string? }
+  usa ApiError.Result
   responde Created ClipDto
-  responde NotFound
   responde Ok ClipDto
 
 /api/candidates/{id:guid}/quality-evaluations GET
+  para que serve: Lista as notas de qualidade que uma pessoa deu a um candidato.
   endereço id: Guid
-  responde NotFound
+  usa ApiError.Result
   responde Ok EditorialQualityEvaluationDto[]
 
 /api/candidates/{id:guid}/quality-evaluations POST
+  para que serve: Registra as notas de qualidade de um candidato. Não aprova nem rejeita.
   endereço id: Guid
   corpo input: SubmitEditorialQualityEvaluationRequest
   aceita application/json SubmitEditorialQualityEvaluationRequest
-  responde BadRequest { error: string? }
+  usa ApiError.Result
   responde Created EditorialQualityEvaluationDto
-  responde NotFound
 
 /api/candidates/{id:guid}/review PUT
+  para que serve: Aprova, rejeita ou ajusta o início e o fim de um candidato. Aprovar já cria o corte e pede o render.
   endereço id: Guid
   corpo input: UpdateCandidateReviewRequest
   aceita application/json UpdateCandidateReviewRequest
-  responde BadRequest { error: string? }
-  responde NotFound
+  usa ApiError.Result
   responde Ok ClipCandidateDto
 
 /api/clips/{id:guid}/download GET
+  para que serve: Baixa o MP4 pronto de um corte, com o título como nome do arquivo.
   endereço id: Guid
+  usa ApiError.Result
   responde File
-  responde NotFound
 
 /api/clips/{id:guid}/edit GET
+  para que serve: Lê a edição atual de um corte. Sem nenhuma salva, devolve a edição de partida.
   endereço id: Guid
-  responde BadRequest { error: string? }
-  responde NotFound
+  usa ApiError.Result
   responde Ok EditRevisionDto
 
 /api/clips/{id:guid}/edit PUT
+  para que serve: Troca a edição atual por outra já salva, para desfazer ou refazer, e pede o render. Não recebe edição nova.
   endereço id: Guid
   corpo input: SelectEditRevisionRequest
   aceita application/json SelectEditRevisionRequest
-  responde Conflict { error: string? }
-  responde NotFound
+  usa ApiError.Result
   responde Ok EditRevisionDto
 
 /api/clips/{id:guid}/edit-revisions GET
+  para que serve: Lista todas as edições salvas de um corte e diz qual é a atual.
   endereço id: Guid
-  responde NotFound
+  usa ApiError.Result
   responde Ok EditRevisionDto[]
 
 /api/clips/{id:guid}/edit-revisions POST
+  para que serve: Salva uma edição nova do corte, que passa a ser a atual, e já pede o render.
   endereço id: Guid
   corpo input: CreateEditRevisionRequest
   aceita application/json CreateEditRevisionRequest
-  responde BadRequest { error: string? }
+  usa ApiError.Result
   responde Created EditRevisionDto
-  responde NotFound
 
 /api/clips/{id:guid}/performance GET
+  para que serve: Lista as métricas de publicação importadas para um corte.
   endereço id: Guid
-  responde NotFound
+  usa ApiError.Result
   responde Ok ClipPerformanceObservationDto[]
 
 /api/clips/{id:guid}/preview GET
+  para que serve: Toca o MP4 pronto de um corte na tela. Não desenha prévia de um corte sem render.
   endereço id: Guid
+  usa ApiError.Result
   responde File
-  responde NotFound
 
 /api/clips/{id:guid}/render POST
+  para que serve: Pede o render da edição atual de um corte. Se já há um em andamento, devolve esse.
   endereço id: Guid
+  usa ApiError.Result
   responde Accepted JobDto
-  responde NotFound
 
 /api/color/luts/ GET
+  para que serve: Lista as tabelas de cor (LUT) importadas neste computador, para qualquer projeto.
   consulta retired: bool??
   usa SequenceEndpoints.RunResultAsync
   responde Ok ColorLut[]
 
 /api/color/luts/ POST
+  para que serve: Importa uma tabela de cor .cube, com licença e autorização. O mesmo arquivo de novo só corrige os dados.
   até 83951616 bytes
   usa SequenceEndpoints.RunResultAsync
   responde Ok ColorLut
 
 /api/color/luts/{sha256} DELETE
+  para que serve: Tira uma tabela de cor da lista. O arquivo continua, porque um vídeo salvo pode usar.
   endereço sha256: string
   usa SequenceEndpoints.RunResultAsync
   responde Ok ColorLut
 
 /api/color/luts/{sha256} GET
+  para que serve: Lê os dados de uma tabela de cor: origem, licença, tamanho e avisos. Não devolve o arquivo.
   endereço sha256: string
   usa SequenceEndpoints.RunResultAsync
   responde Ok ColorLut
 
 /api/color/styles/ GET
+  para que serve: Lista os estilos de cor salvos neste computador, para qualquer projeto.
   consulta retired: bool??
   usa SequenceEndpoints.RunResultAsync
   responde Ok Listed[]
 
 /api/color/styles/{id:guid} DELETE
+  para que serve: Tira um estilo de cor da lista. Salvar de novo com o mesmo id traz de volta.
   endereço id: Guid
   usa SequenceEndpoints.RunResultAsync
   responde Ok Listed
 
 /api/color/styles/{id:guid} GET
+  para que serve: Lê um estilo de cor salvo, com as camadas dele.
   endereço id: Guid
   usa SequenceEndpoints.RunResultAsync
   responde Ok Listed
 
 /api/color/styles/{id:guid} PUT
+  para que serve: Cria um estilo de cor com o id escolhido por quem pede, ou muda o nome e as camadas de um que existe.
   endereço id: Guid
   corpo body: JsonElement
   aceita application/json JsonElement
@@ -338,225 +388,271 @@
   responde Ok Listed
 
 /api/downloads POST
+  para que serve: Baixa um link autorizado como vídeo ou MP3. O vídeo vira um projeto. Devolve o trabalho para acompanhar.
   corpo input: YoutubeDownloadRequest
   aceita application/json YoutubeDownloadRequest
+  usa ApiError.Result
+  monta { projectId: Guid? }
   responde Accepted JobDto
-  responde BadRequest { error: string? }
-  responde Conflict { error: string?; projectId: Guid? }
   responde Ok JobDto
 
 /api/downloads/batches/ GET
+  para que serve: Lista os 30 lotes de downloads mais novos, só com data e número de itens.
+  usa ApiError.Result
   responde Ok DownloadBatchSummary[]
 
 /api/downloads/batches/ POST
+  para que serve: Baixa de 1 a 20 links autorizados de uma vez. Repetir o mesmo id e os mesmos links devolve o mesmo lote.
   corpo request: DownloadBatchRequest
   aceita application/json DownloadBatchRequest
   até 131072 bytes
+  usa ApiError.Result
   responde Accepted DownloadBatchDto
-  responde BadRequest { error: string? }
-  responde Conflict { error: string? }
 
 /api/downloads/batches/{id:guid} GET
+  para que serve: Lê um lote de downloads com a situação de cada link.
   endereço id: Guid
-  responde NotFound
+  usa ApiError.Result
   responde Ok DownloadBatchDto
 
 /api/downloads/batches/{id:guid}/items/{index:int}/retry POST
+  para que serve: Tenta de novo um link do lote que falhou ou foi cancelado. O primeiro item é o zero.
   endereço id: Guid
   endereço index: int
+  usa ApiError.Result
   responde Accepted
-  responde Conflict { error: string? }
-  responde NotFound
 
 /api/downloads/dependencies GET
+  para que serve: Diz se os programas usados para baixar e converter estão instalados e em dia, e como está o YouTube.
   responde Ok DependencyStatus[]
 
 /api/downloads/metadata POST
+  para que serve: Consulta título, duração e qualidades de um link. Não baixa nada.
   corpo input: YoutubeMetadataRequest
   aceita application/json YoutubeMetadataRequest
-  responde BadRequest { error: string? }
+  usa ApiError.Result
   responde Ok YoutubeVideoMetadata
 
 /api/downloads/{id:guid}/audio GET
+  para que serve: Devolve o MP3 de um download de áudio que terminou.
   endereço id: Guid
+  usa ApiError.Result
   responde File
-  responde NotFound
 
 /api/editor-activity/events POST
+  para que serve: Registra o que a pessoa fez num editor da tela, para medir o tempo de trabalho. Agente não precisa usar.
   aceita application/json EditorActivityEventsRequest
+  usa ApiError.Result
   lê EditorActivityEventsRequest
-  responde Json { code: string?; error: string? }
   responde Ok EditorActivityReceipt
 
 /api/editor-activity/report GET
+  para que serve: Mostra o tempo ativo e as correções feitas por uma pessoa num projeto, em JSON ou texto.
   consulta surface: string?
   consulta projectId: Guid
   consulta idleSeconds: int??
   consulta format: string?
-  responde Json { code: string?; error: string? }
+  usa ApiError.Result
   responde Ok EditorActivityReport
   responde Text
 
 /api/editorial-preparation/batches POST
+  para que serve: Junta num ZIP os pacotes de análise de até 20 projetos. Exige a aprovação do usuário e não cria cortes.
   corpo input: PrepareEditorialBatchRequest
   aceita application/json PrepareEditorialBatchRequest
-  responde BadRequest { error: string? }
+  usa ApiError.Result
   responde File
-  responde NotFound
 
 /api/editorial-preparation/proposals GET
+  para que serve: Lista os projetos e diz quais têm transcrição pronta para virar pacote de análise. Não prepara nada.
   responde Ok EditorialPreparationProposal[]
 
 /api/editorial-quality/cohorts GET
+  para que serve: Lista os nomes dos grupos de avaliação de qualidade que existem.
   responde Ok string[]
 
 /api/editorial-quality/cohorts/{cohort} GET
+  para que serve: Compara a qualidade dos candidatos de um grupo de avaliação, por versão da Skill.
   endereço cohort: string
-  responde BadRequest { error: string? }
+  usa ApiError.Result
   responde Ok EditorialQualityReport
 
+/api/jobs GET
+  para que serve: Diz o que está rodando e esperando agora, de qualquer tipo, com o andamento, o projeto e o motivo da espera. Só traz o que já terminou se status pedir.
+  consulta status: string[]?
+  consulta kind: string[]?
+  consulta projectId: string?
+  consulta limit: int??
+  usa ApiError.Result
+  monta { accepted: string[]? }
+  responde Ok JobDto[]
+
 /api/jobs/{id:guid} GET
+  para que serve: Lê o estado, o progresso, o projeto e a falha de um trabalho da fila e, se ele espera, por quê.
   endereço id: Guid
-  responde NotFound
+  usa ApiError.Result
   responde Ok JobDto
 
 /api/jobs/{id:guid}/cancel POST
+  para que serve: Pede o cancelamento de qualquer trabalho da fila. O estado final vem da leitura do trabalho.
   endereço id: Guid
+  usa ApiError.Result
   responde Accepted JobDto
-  responde NotFound
 
 /api/library/ GET
-  responde Json { code: string?; error: string? }
+  para que serve: Lista o acervo para reuso: personagens, lugares, peças, trilhas, vozes e marcas, com os avisos do que falta.
+  usa ApiError.Result
   responde Ok LibraryDto
 
 /api/library/picture GET
+  para que serve: Devolve a imagem de um item do acervo.
   consulta id: string?
+  usa ApiError.Result
   responde File
-  responde Json { code: string?; error: string? }
-  responde NotFound { code: string?; error: string? }
 
 /api/library/search GET
+  para que serve: Procura no acervo e devolve só os ids, do melhor para o pior.
   consulta text: string?
-  responde BadRequest { code: string?; error: string? }
-  responde Json { code: string?; error: string? }
+  usa ApiError.Result
   responde Ok LibrarySearchDto
 
 /api/motion/fonts/{family} GET
+  para que serve: Devolve o arquivo de uma fonte dos kits de marca, para a prévia do carrossel.
   endereço family: string
+  usa ApiError.Result
   responde File
-  responde NotFound
 
 /api/motion/projects GET
+  para que serve: Lista os carrosséis em vídeo. Não inclui animações nem outros vídeos.
   responde Ok MotionProject[]
 
 /api/motion/projects POST
-  usa MotionEndpoints.Handle
+  para que serve: Cria um carrossel em vídeo com nome e documento. Os arquivos entram depois.
+  usa ApiError.Result
   lê MotionCreate
   responde Created MotionWorkspace
 
 /api/motion/projects/{project:guid} GET
+  para que serve: Abre um carrossel: documento atual, arquivos e o render dessa versão, se houver.
   endereço project: Guid
-  usa MotionEndpoints.Handle
+  usa ApiError.Result
   responde Ok MotionWorkspace
 
 /api/motion/projects/{project:guid} PUT
+  para que serve: Salva o documento do carrossel como revisão nova e atual. As anteriores continuam guardadas.
   endereço project: Guid
-  usa MotionEndpoints.Handle
+  usa ApiError.Result
   lê MotionSave
   responde Ok MotionWorkspace
 
 /api/motion/projects/{project:guid}/assets POST
+  para que serve: Importa uma imagem, vídeo ou áudio local para o carrossel. Um SVG é guardado como PNG.
   endereço project: Guid
-  usa MotionEndpoints.Handle
+  usa ApiError.Result
   responde Ok MotionAsset
 
 /api/motion/projects/{project:guid}/assets/{id:guid} GET
+  para que serve: Devolve um arquivo importado para o carrossel.
   endereço project: Guid
   endereço id: Guid
-  usa MotionEndpoints.Handle
+  usa ApiError.Result
   responde File
-  responde NotFound
 
 /api/motion/projects/{project:guid}/revisions/{revision:guid}/frames/{frame:int} GET
+  para que serve: Desenha um quadro do carrossel em PNG, sem renderizar o vídeo.
   endereço project: Guid
   endereço revision: Guid
   endereço frame: int
-  usa MotionEndpoints.Handle
+  usa ApiError.Result
   responde File
 
 /api/motion/projects/{project:guid}/revisions/{revision:guid}/render POST
+  para que serve: Pede o vídeo de uma revisão do carrossel. Se já existe ou está em andamento, devolve o mesmo trabalho.
   endereço project: Guid
   endereço revision: Guid
-  usa MotionEndpoints.Handle
+  usa ApiError.Result
   responde Accepted JobDto
   responde Ok JobDto
 
 /api/motion/renders/{id:guid} GET
+  para que serve: Baixa o MP4 pronto do carrossel. O estado do trabalho está em /api/jobs/{id}.
   endereço id: Guid
+  usa ApiError.Result
   responde File
-  responde NotFound
 
 /api/motion/renders/{id:guid}/cards GET
+  para que serve: Lista os cards de um render do carrossel, com o endereço do vídeo e da capa de cada um.
   endereço id: Guid
-  responde NotFound
+  usa ApiError.Result
   responde Ok { index: int; sceneId: Guid; name: string?; durationFrames: int; video: string?; poster: string? }[]
 
 /api/motion/renders/{id:guid}/cards/{index:int} GET
+  para que serve: Baixa o MP4 mudo de um card do carrossel.
   endereço id: Guid
   endereço index: int
+  usa ApiError.Result
   responde File
-  responde NotFound
 
 /api/motion/renders/{id:guid}/cards/{index:int}/poster GET
+  para que serve: Baixa a capa de um card do carrossel: o último quadro, em PNG.
   endereço id: Guid
   endereço index: int
+  usa ApiError.Result
   responde File
-  responde NotFound
 
 /api/narration-models GET
+  para que serve: Lista os modelos de voz instalados, com vozes, idiomas e o motivo de cada voz que não pode ser usada.
   consulta wait: bool??
-  responde Json { code: string?; error: string? }
+  usa ApiError.Result
   responde Ok NarrationModel[]
 
 /api/narration-tests/ GET
-  responde Json { code: string?; error: string? }
+  para que serve: Lista os testes de voz mais novos. Não inclui a narração das produções.
+  usa ApiError.Result
   responde Ok NarrationTestDetail[]
 
 /api/narration-tests/ POST
+  para que serve: Gera um áudio curto para ouvir uma voz, sem criar produção. Devolve o teste e o trabalho.
   aceita application/json CreateNarrationTestRequest
+  usa ApiError.Result
   lê CreateNarrationTestRequest
-  responde Json { code: string?; error: string? }
   responde Ok NarrationTestDetail
 
 /api/narration-tests/{testId:guid} DELETE
+  para que serve: Apaga um teste de voz e os áudios dele. Não tem volta e não toca em narração de produção.
   endereço testId: Guid
-  responde Json { code: string?; error: string? }
+  usa ApiError.Result
   responde Ok NarrationTestDeletion
 
 /api/narration-tests/{testId:guid} GET
+  para que serve: Lê um teste de voz: pedido, estado do trabalho e áudios prontos.
   endereço testId: Guid
-  responde Json { code: string?; error: string? }
+  usa ApiError.Result
   responde Ok NarrationTestDetail
 
 /api/narration-tests/{testId:guid}/audio GET
+  para que serve: Devolve o áudio inteiro de um teste de voz.
   endereço testId: Guid
+  usa ApiError.Result
   responde File
-  responde Json { code: string?; error: string? }
   responde Ok NarrationAudioFile
 
 /api/narration-tests/{testId:guid}/segments/{number:int}/audio GET
+  para que serve: Devolve o áudio de uma só fala do teste de voz.
   endereço testId: Guid
   endereço number: int
+  usa ApiError.Result
   responde File
-  responde Json { code: string?; error: string? }
   responde Ok NarrationAudioFile
 
 /api/narration-tests/{testId:guid}/transcript GET
+  para que serve: Lê as palavras e os tempos do teste de voz, se a transcrição foi pedida ao criar.
   endereço testId: Guid
-  responde Json { code: string?; error: string? }
+  usa ApiError.Result
   responde Ok NarrationTestTranscript
 
 /api/opportunities/ GET
+  para que serve: Lista e filtra os temas guardados, do mais forte para o mais fraco.
   consulta search: string?
   consulta status: string?
   consulta source: string?
@@ -564,294 +660,339 @@
   consulta language: string?
   consulta limit: int??
   consulta offset: int??
-  usa OpportunityEndpoints.ExecuteAsync
+  usa ApiError.Result
   responde Ok OpportunityList
 
 /api/opportunities/ POST
+  para que serve: Cadastra um tema à mão, de preferência com o link da fonte e a data da consulta.
   aceita application/json ManualOpportunityInput
-  usa OpportunityEndpoints.ExecuteAsync
+  usa ApiError.Result
   lê ManualOpportunityInput
   responde Ok OpportunityDetail
 
 /api/opportunities/imports/apply POST
-  responde Json { code: string?; error: string? }
+  para que serve: Desligada: sempre recusa. Cadastre o tema à mão.
+  usa ApiError.Result
 
 /api/opportunities/imports/preview POST
-  responde Json { code: string?; error: string? }
+  para que serve: Desligada: sempre recusa. Cadastre o tema à mão.
+  usa ApiError.Result
 
 /api/opportunities/trends/collect POST
+  para que serve: Busca agora, na internet, os temas em alta de um país no Google Trends e guarda.
   aceita application/json TrendsCollectionInput
-  usa OpportunityEndpoints.ExecuteAsync
+  usa ApiError.Result
   lê TrendsCollectionInput
   responde Ok OpportunityIngestResult
 
 /api/opportunities/trends/status GET
+  para que serve: Diz se a busca automática no Google Trends está ligada, com os países e o intervalo. Não busca nada.
   responde Ok TrendsCollectionStatus
 
 /api/opportunities/{id:guid} GET
+  para que serve: Lê um tema com as fontes, as medidas e as decisões.
   endereço id: Guid
-  usa OpportunityEndpoints.ExecuteAsync
+  usa ApiError.Result
   responde Ok OpportunityDetail
 
 /api/opportunities/{id:guid}/review POST
+  para que serve: Grava a decisão de uma pessoa, aprovar ou rejeitar o tema. Agente não deve chamar: peça a decisão à pessoa.
   endereço id: Guid
   aceita application/json OpportunityReviewInput
-  usa OpportunityEndpoints.ExecuteAsync
+  usa ApiError.Result
   lê OpportunityReviewInput
   responde Ok OpportunityDetail
 
 /api/performance-imports POST
-  responde BadRequest { error: string? }
+  para que serve: Importa um arquivo de métricas dos cortes publicados. Não busca métricas nas redes.
+  usa EditorialEndpoints.InvalidMetrics
   responde Created { batchId: Guid; observationCount: int; alreadyImported: bool }
   responde Ok { batchId: Guid; observationCount: int; alreadyImported: bool }
-  responde UnprocessableEntity { error: string?; errors: CandidateValidationError[]? }
 
 /api/production-projects/ GET
+  para que serve: Lista as produções narrativas (vídeos com pauta, pesquisa e roteiro) com o estado de cada uma.
   responde Ok ProductionState[]
 
 /api/production-projects/ POST
+  para que serve: Cria uma produção narrativa a partir de um briefing. Uma pauta aprovada entra por handoff.
   aceita application/json CreateProductionRequest
   usa ProductionEndpoints.WriteAsync
   lê CreateProductionRequest
 
 /api/production-projects/{id:guid} GET
+  para que serve: Lê uma produção narrativa inteira: briefings, decisões e registro do que foi feito.
   endereço id: Guid
-  responde Json { code: string?; error: string? }
+  usa ApiError.Result
   responde Ok ProductionDetail
 
 /api/production-projects/{id:guid}/assets/ GET
+  para que serve: Lista as imagens e os vídeos da produção e o que cada cena usa.
   endereço id: Guid
-  responde Json { code: string?; error: string? }
+  usa ApiError.Result
   responde Ok VisualAssetState
 
 /api/production-projects/{id:guid}/assets/credits GET
+  para que serve: Lista autoria, fonte e licença do que as cenas da produção usam.
   endereço id: Guid
-  responde Json { code: string?; error: string? }
+  usa ApiError.Result
   responde Ok VisualAssetCredits
 
 /api/production-projects/{id:guid}/assets/imports/local POST
+  para que serve: Importa um arquivo de imagem ou vídeo para a produção, com fonte e licença. Não põe em cena nenhuma.
   endereço id: Guid
+  usa ApiError.Result
   lê LocalVisualAssetInput
-  responde Json { code: string?; error: string? }
   responde Ok VisualAssetMutation
 
 /api/production-projects/{id:guid}/assets/scenes/{sceneId:guid}/selection POST
+  para que serve: Grava a escolha de uma pessoa para a imagem de uma cena, ou tira a que está lá. Agente não deve chamar: peça a decisão à pessoa.
   endereço id: Guid
   endereço sceneId: Guid
   aceita application/json SelectVisualAssetInput
+  usa ApiError.Result
   lê SelectVisualAssetInput
-  responde Json { code: string?; error: string? }
   responde Ok VisualSelectionMutation
 
 /api/production-projects/{id:guid}/assets/{assetId:guid}/content GET
+  para que serve: Devolve um arquivo de imagem ou vídeo da produção.
   endereço id: Guid
   endereço assetId: Guid
+  usa ApiError.Result
   responde File
-  responde Json { code: string?; error: string? }
   responde Ok VisualAssetContent
 
 /api/production-projects/{id:guid}/cancel POST
+  para que serve: Encerra a produção narrativa, sem volta. Para parar só um trabalho, use /api/jobs/{id}/cancel.
   endereço id: Guid
   aceita application/json CancelProductionRequest
   usa ProductionEndpoints.WriteAsync
   lê CancelProductionRequest
 
 /api/production-projects/{id:guid}/narration/ GET
+  para que serve: Lê a narração da produção: perfis de voz, revisões, trabalhos e o que já pode ser feito.
   endereço id: Guid
-  responde Json { code: string?; error: string? }
+  usa ApiError.Result
   responde Ok NarrationState
 
 /api/production-projects/{id:guid}/narration/jobs POST
+  para que serve: Gera o áudio do roteiro aprovado, inteiro ou só alguns parágrafos. Com dryRun, só diz o que seria gerado.
   endereço id: Guid
   consulta dryRun: bool??
   aceita application/json EnqueueNarrationRequest
+  usa ApiError.Result
   lê EnqueueNarrationRequest
-  responde Json { code: string?; error: string? }
   responde Ok NarrationJobDetail
   responde Ok NarrationJobPreview
 
 /api/production-projects/{id:guid}/narration/profiles POST
+  para que serve: Guarda a voz, o idioma e a velocidade que a produção vai usar. Não gera áudio.
   endereço id: Guid
   aceita application/json CreateNarrationProfileRequest
+  usa ApiError.Result
   lê CreateNarrationProfileRequest
-  responde Json { code: string?; error: string? }
   responde Ok NarrationVoiceProfile
 
 /api/production-projects/{id:guid}/narration/revisions/{revisionId:guid} GET
+  para que serve: Lê uma revisão da narração com os trechos e as decisões.
   endereço id: Guid
   endereço revisionId: Guid
-  responde Json { code: string?; error: string? }
+  usa ApiError.Result
   responde Ok NarrationRevisionDetail
 
 /api/production-projects/{id:guid}/narration/revisions/{revisionId:guid}/audio GET
+  para que serve: Devolve o áudio inteiro de uma revisão da narração.
   endereço id: Guid
   endereço revisionId: Guid
+  usa ApiError.Result
   responde File
-  responde Json { code: string?; error: string? }
   responde Ok NarrationAudioFile
 
 /api/production-projects/{id:guid}/narration/revisions/{revisionId:guid}/review POST
+  para que serve: Grava a decisão de quem ouviu a narração inteira. Agente não deve chamar: peça a decisão à pessoa.
   endereço id: Guid
   endereço revisionId: Guid
   aceita application/json ReviewNarrationRequest
+  usa ApiError.Result
   lê ReviewNarrationRequest
-  responde Json { code: string?; error: string? }
   responde Ok NarrationState
 
 /api/production-projects/{id:guid}/narration/revisions/{revisionId:guid}/segments/{segmentId:guid}/audio GET
+  para que serve: Devolve o áudio de um trecho da narração.
   endereço id: Guid
   endereço revisionId: Guid
   endereço segmentId: Guid
+  usa ApiError.Result
   responde File
-  responde Json { code: string?; error: string? }
   responde Ok NarrationAudioFile
 
 /api/production-projects/{id:guid}/narration/revisions/{revisionId:guid}/segments/{segmentId:guid}/review POST
+  para que serve: Grava a decisão de quem ouviu um trecho da narração. Agente não deve chamar: peça a decisão à pessoa.
   endereço id: Guid
   endereço revisionId: Guid
   endereço segmentId: Guid
   aceita application/json ReviewNarrationRequest
+  usa ApiError.Result
   lê ReviewNarrationRequest
-  responde Json { code: string?; error: string? }
   responde Ok NarrationState
 
 /api/production-projects/{id:guid}/narration/revisions/{revisionId:guid}/spelling GET
+  para que serve: Compara a transcrição da narração com o roteiro e propõe as correções da legenda. Não aplica nenhuma.
   endereço id: Guid
   endereço revisionId: Guid
-  responde Json { code: string?; error: string? }
+  usa ApiError.Result
   responde Ok NarrationSpelling
 
 /api/production-projects/{id:guid}/narration/revisions/{revisionId:guid}/takes GET
+  para que serve: Lista todas as versões já gravadas de cada parágrafo, para escolher outra.
   endereço id: Guid
   endereço revisionId: Guid
-  responde Json { code: string?; error: string? }
+  usa ApiError.Result
   responde Ok NarrationParagraphTakes[]
 
 /api/production-projects/{id:guid}/narration/revisions/{revisionId:guid}/transcript GET
+  para que serve: Lê as palavras da narração com os tempos, que valem para montar o vídeo.
   endereço id: Guid
   endereço revisionId: Guid
-  responde Json { code: string?; error: string? }
+  usa ApiError.Result
   responde Ok NarrationTranscriptDetail
 
 /api/production-projects/{id:guid}/narration/revisions/{revisionId:guid}/transcription POST
+  para que serve: Pede a transcrição de uma narração que ficou sem ela. Se já existe ou está em andamento, devolve a mesma.
   endereço id: Guid
   endereço revisionId: Guid
   aceita application/json TranscribeNarrationRequest
+  usa ApiError.Result
   lê TranscribeNarrationRequest
-  responde Json { code: string?; error: string? }
   responde Ok NarrationTranscriptStatus
 
 /api/production-projects/{id:guid}/publication/ GET
+  para que serve: Lê o pacote editorial da produção: título, descrição, capítulos, decisões e o que falta. Não publica nada.
   endereço id: Guid
-  responde Json { code: string?; error: string? }
+  usa ApiError.Result
   responde Ok PublicationState
 
 /api/production-projects/{id:guid}/publication/outputs/{outputId:guid}/provenance GET
+  para que serve: Lê de onde veio tudo o que está no vídeo final aprovado: fontes, imagens, vozes e licenças.
   endereço id: Guid
   endereço outputId: Guid
-  responde Json { code: string?; error: string? }
+  usa ApiError.Result
   responde Ok PublicationProvenance
 
 /api/production-projects/{id:guid}/publication/packages POST
+  para que serve: Monta o ZIP para o usuário publicar à mão. Com dryRun, só confere. Não publica.
   endereço id: Guid
   consulta dryRun: bool??
   aceita application/json ExportPublicationPackageRequest
+  usa ApiError.Result
   lê ExportPublicationPackageRequest
-  responde Json { code: string?; error: string? }
   responde Ok PublicationPackageMutation
   responde Ok PublicationPackagePreview
 
 /api/production-projects/{id:guid}/publication/packages/{packageId:guid} GET
+  para que serve: Lê a lista do que há dentro de um pacote de publicação.
   endereço id: Guid
   endereço packageId: Guid
-  responde Json { code: string?; error: string? }
+  usa ApiError.Result
   responde Ok PublicationPackageDetail
 
 /api/production-projects/{id:guid}/publication/packages/{packageId:guid}/download GET
+  para que serve: Baixa o ZIP de um pacote de publicação.
   endereço id: Guid
   endereço packageId: Guid
+  usa ApiError.Result
   responde File
-  responde Json { code: string?; error: string? }
   responde Ok FileStream
 
 /api/production-projects/{id:guid}/publication/proposals GET
+  para que serve: Sugere textos de publicação a partir do roteiro e mostra as fontes e os créditos. Não grava.
   endereço id: Guid
-  responde Json { code: string?; error: string? }
+  usa ApiError.Result
   responde Ok PublicationProposals
 
 /api/production-projects/{id:guid}/publication/revisions POST
+  para que serve: Salva título, descrição, capítulos e capa como revisão nova. Com dryRun, só confere.
   endereço id: Guid
   consulta dryRun: bool??
   aceita application/json CreatePublicationRevisionRequest
+  usa ApiError.Result
   lê CreatePublicationRevisionRequest
-  responde Json { code: string?; error: string? }
   responde Ok PublicationRevisionMutation
   responde Ok PublicationRevisionPreview
 
 /api/production-projects/{id:guid}/publication/revisions/{revisionId:guid} GET
+  para que serve: Lê uma revisão dos textos de publicação.
   endereço id: Guid
   endereço revisionId: Guid
-  responde Json { code: string?; error: string? }
+  usa ApiError.Result
   responde Ok PublicationRevisionDetail
 
 /api/production-projects/{id:guid}/publication/revisions/{revisionId:guid}/review POST
+  para que serve: Grava a decisão de uma pessoa sobre os textos de publicação. Não publica. Agente não deve chamar: peça a decisão à pessoa.
   endereço id: Guid
   endereço revisionId: Guid
   aceita application/json ReviewPublicationRevisionRequest
+  usa ApiError.Result
   lê ReviewPublicationRevisionRequest
-  responde Json { code: string?; error: string? }
   responde Ok PublicationRevisionMutation
 
 /api/production-projects/{id:guid}/publication/revisions/{revisionId:guid}/thumbnail/{outputId:guid}.png GET
+  para que serve: Desenha a capa proposta na revisão, tirada do vídeo final aprovado.
   endereço id: Guid
   endereço revisionId: Guid
   endereço outputId: Guid
+  usa ApiError.Result
   responde File
-  responde Json { code: string?; error: string? }
   responde Ok Byte[]
 
 /api/production-projects/{id:guid}/research/ GET
+  para que serve: Lê a pesquisa da produção: dossiê atual, fontes, afirmações e decisões.
   endereço id: Guid
-  responde Json { code: string?; error: string? }
+  usa ApiError.Result
   responde Ok ResearchDossierDetail
 
 /api/production-projects/{id:guid}/research/imports POST
+  para que serve: Grava um dossiê de pesquisa como revisão nova. Com dryRun, só confere. Não pesquisa nada.
   endereço id: Guid
   consulta dryRun: bool??
   aceita application/json ImportResearchDossierRequest
+  usa ApiError.Result
   lê ImportResearchDossierRequest
-  responde Json { code: string?; error: string? }
   responde Ok ResearchDossierDetail
   responde Ok ResearchDossierPreview
 
 /api/production-projects/{id:guid}/research/package GET
+  para que serve: Exporta o briefing e o dossiê atual para um GPT ou Claude fazer a pesquisa.
   endereço id: Guid
+  usa ApiError.Result
   escreve ResearchExportPackage
   responde File
-  responde Json { code: string?; error: string? }
   responde Ok ResearchExportPackage
 
 /api/production-projects/{id:guid}/research/revisions/{revisionId:guid} GET
+  para que serve: Lê uma revisão do dossiê de pesquisa.
   endereço id: Guid
   endereço revisionId: Guid
-  responde Json { code: string?; error: string? }
+  usa ApiError.Result
   responde Ok ResearchDossierRevisionDetail
 
 /api/production-projects/{id:guid}/research/revisions/{revisionId:guid}/review POST
+  para que serve: Grava a decisão de uma pessoa sobre os fatos do dossiê. Agente não deve chamar: peça a decisão à pessoa.
   endereço id: Guid
   endereço revisionId: Guid
   aceita application/json ReviewResearchDossierRequest
+  usa ApiError.Result
   lê ReviewResearchDossierRequest
-  responde Json { code: string?; error: string? }
   responde Ok ResearchDossierDetail
 
 /api/production-projects/{id:guid}/revisions POST
+  para que serve: Grava um briefing novo na produção, que volta a esperar a decisão de uma pessoa.
   endereço id: Guid
   aceita application/json CreateProductionRevisionRequest
   usa ProductionEndpoints.WriteAsync
   lê CreateProductionRevisionRequest
 
 /api/production-projects/{id:guid}/revisions/{revisionId:guid}/review POST
+  para que serve: Grava a decisão de uma pessoa sobre o briefing. Agente não deve chamar: peça a decisão à pessoa.
   endereço id: Guid
   endereço revisionId: Guid
   aceita application/json ReviewProductionRevisionRequest
@@ -859,241 +1000,277 @@
   lê ReviewProductionRevisionRequest
 
 /api/production-projects/{id:guid}/script/ GET
+  para que serve: Lê o roteiro da produção: revisão atual, decisões e duração estimada. Serve para inglês e português.
   endereço id: Guid
-  responde Json { code: string?; error: string? }
+  usa ApiError.Result
   responde Ok EnglishScriptState
 
 /api/production-projects/{id:guid}/script/imports/apply POST
+  para que serve: Grava um roteiro escrito por um GPT ou Claude como revisão nova.
   endereço id: Guid
   aceita application/json EnglishScriptImport
+  usa ApiError.Result
   lê EnglishScriptImport
-  responde Json { code: string?; error: string? }
   responde Ok EnglishScriptMutation
 
 /api/production-projects/{id:guid}/script/imports/preview POST
+  para que serve: Confere um roteiro e estima a duração antes de importar. Não grava nada.
   endereço id: Guid
   aceita application/json EnglishScriptImport
+  usa ApiError.Result
   lê EnglishScriptImport
-  responde Json { code: string?; error: string? }
   responde Ok EnglishScriptImportPreview
 
 /api/production-projects/{id:guid}/script/package GET
+  para que serve: Exporta o briefing e a pesquisa aprovados para um GPT ou Claude escrever o roteiro.
   endereço id: Guid
+  usa ApiError.Result
   escreve EnglishScriptPackage
   responde File
-  responde Json { code: string?; error: string? }
   responde Ok EnglishScriptPackage
 
 /api/production-projects/{id:guid}/script/revisions/{revisionId:guid} GET
+  para que serve: Lê uma revisão do roteiro.
   endereço id: Guid
   endereço revisionId: Guid
-  responde Json { code: string?; error: string? }
+  usa ApiError.Result
   responde Ok EnglishScriptRevisionDetail
 
 /api/production-projects/{id:guid}/script/revisions/{revisionId:guid}/review POST
+  para que serve: Grava a decisão de uma pessoa sobre o roteiro. Agente não deve chamar: peça a decisão à pessoa.
   endereço id: Guid
   endereço revisionId: Guid
   aceita application/json ReviewEnglishScriptRequest
+  usa ApiError.Result
   lê ReviewEnglishScriptRequest
-  responde Json { code: string?; error: string? }
   responde Ok EnglishScriptMutation
 
 /api/production-projects/{id:guid}/state GET
+  para que serve: Lê só o estado atual da produção e o que já pode ser feito, sem o histórico.
   endereço id: Guid
-  responde Json { code: string?; error: string? }
+  usa ApiError.Result
   responde Ok ProductionState
 
 /api/production-projects/{id:guid}/timeline/ GET
+  para que serve: Lê a montagem da produção: revisões, trabalhos, vídeos prontos e decisões.
   endereço id: Guid
-  responde Json { code: string?; error: string? }
+  usa ApiError.Result
   responde Ok TimelineState
 
 /api/production-projects/{id:guid}/timeline/jobs POST
+  para que serve: Pede o render da montagem, como prévia ou final. Com dryRun, só confere.
   endereço id: Guid
   consulta dryRun: bool??
   aceita application/json EnqueueTimelineJobRequest
+  usa ApiError.Result
   lê EnqueueTimelineJobRequest
-  responde Json { code: string?; error: string? }
   responde Ok TimelineJobDetail
   responde Ok TimelineJobPreview
 
 /api/production-projects/{id:guid}/timeline/music POST
-  responde Json { code: string?; error: string? }
+  para que serve: Desligada: sempre recusa. A montagem narrativa não recebe mais música.
+  usa ApiError.Result
 
 /api/production-projects/{id:guid}/timeline/outputs/{outputId:guid}/review POST
+  para que serve: Grava a decisão de uma pessoa sobre o vídeo final. Não publica. Agente não deve chamar: peça a decisão à pessoa.
   endereço id: Guid
   endereço outputId: Guid
   aceita application/json ReviewTimelineOutputRequest
+  usa ApiError.Result
   lê ReviewTimelineOutputRequest
-  responde Json { code: string?; error: string? }
   responde Ok TimelineOutputDetail
 
 /api/production-projects/{id:guid}/timeline/outputs/{outputId:guid}/video GET
+  para que serve: Devolve o MP4 de uma prévia ou de um final da montagem.
   endereço id: Guid
   endereço outputId: Guid
+  usa ApiError.Result
   responde File
-  responde Json { code: string?; error: string? }
   responde Ok TimelineVideoFile
 
 /api/production-projects/{id:guid}/timeline/revisions POST
+  para que serve: Salva o documento da montagem como revisão nova e atual. Não renderiza.
   endereço id: Guid
   aceita application/json CreateTimelineRevisionRequest
+  usa ApiError.Result
   lê CreateTimelineRevisionRequest
-  responde Json { code: string?; error: string? }
   responde Ok TimelineRevisionDetail
 
 /api/production-projects/{id:guid}/timeline/revisions/{revisionId:guid} GET
+  para que serve: Lê uma revisão da montagem, com os dados e o documento.
   endereço id: Guid
   endereço revisionId: Guid
-  responde Json { code: string?; error: string? }
+  usa ApiError.Result
   responde Ok TimelineRevisionDetail
 
 /api/production-projects/{id:guid}/timeline/revisions/{revisionId:guid}/document GET
+  para que serve: Baixa só o documento da montagem, em JSON.
   endereço id: Guid
   endereço revisionId: Guid
+  usa ApiError.Result
   escreve TimelineDocument
   responde File
-  responde Json { code: string?; error: string? }
   responde Ok TimelineDocument
 
 /api/production-projects/{id:guid}/timeline/template GET
+  para que serve: Propõe uma montagem inicial com a narração e as imagens escolhidas. Não grava.
   endereço id: Guid
-  responde Json { code: string?; error: string? }
+  usa ApiError.Result
   responde Ok TimelineTemplate
 
 /api/production-projects/{id:guid}/video-plan GET
+  para que serve: Lê a pauta de onde a produção veio. Uma produção criada direto não tem.
   endereço id: Guid
-  responde Json { code: string?; error: string? }
+  usa ApiError.Result
   responde Ok VideoPlanProductionSource
 
 /api/projects GET
+  para que serve: Lista os projetos de vídeo gravado ou baixado, com os cortes. Não inclui produções, animações nem carrosséis.
   responde Ok ProjectDto[]
 
 /api/projects POST
-  responde BadRequest { error: string? }
+  para que serve: Cria um projeto com um vídeo enviado pelo navegador. Para um arquivo deste computador, use /api/projects/local, que não copia.
+  usa ApiError.Result
   responde Created ProjectDto
+  responde Ok ProjectDto
 
 /api/projects/local POST
+  para que serve: Cria um projeto com um vídeo que já está neste computador, lido onde está, sem cópia. Repetir o requestId devolve o mesmo projeto.
   corpo input: LocalSourceRequest
   aceita application/json LocalSourceRequest
-  usa SourceEndpoints.RunAsync
+  usa ApiError.Result
   responde Created ProjectDto
   responde Ok ProjectDto
 
 /api/projects/{id:guid} DELETE
+  para que serve: Apaga o projeto com cortes, renders, transcrição e o vídeo que o ClipForge guardou. Não tem volta. Um vídeo local do usuário fica.
   endereço id: Guid
-  responde Conflict { error: string? }
-  responde NotFound
+  usa ApiError.Result
   responde Ok ProjectDeletionResult
 
 /api/projects/{id:guid} GET
+  para que serve: Lê um projeto de vídeo: medidas do original, autorização, nomes para a transcrição e cortes.
   endereço id: Guid
-  responde NotFound
+  usa ApiError.Result
   responde Ok ProjectDetailsDto
 
 /api/projects/{id:guid}/analyses GET
+  para que serve: Lista as análises do projeto, da mais nova para a mais antiga. Projeto inexistente devolve lista vazia.
   endereço id: Guid
   responde Ok AnalysisRunDto[]
 
 /api/projects/{id:guid}/analysis-package GET
+  para que serve: Exporta a transcrição com as regras para um GPT ou Claude escolher os trechos.
   endereço id: Guid
   consulta minimumDurationSeconds: double??
   consulta maximumDurationSeconds: double??
   consulta minimumSpokenWordCount: int??
   consulta minimumSpeechCoverageRatio: double??
-  responde BadRequest { error: string? }
+  usa ApiError.Result
   responde File
-  responde NotFound
 
 /api/projects/{id:guid}/candidate-imports POST
+  para que serve: Importa os trechos escolhidos por um GPT ou Claude como candidatos. Não cria cortes.
   endereço id: Guid
-  responde BadRequest { error: string? }
+  usa ApiError.Result
+  monta { errors: CandidateValidationError[]? }
   responde Created { analysis: AnalysisRunDto?; errors: CandidateValidationError[]?; alreadyImported: bool }
-  responde NotFound
   responde Ok { analysis: AnalysisRunDto?; errors: CandidateValidationError[]?; alreadyImported: bool }
-  responde UnprocessableEntity { error: string?; errors: CandidateValidationError[]? }
 
 /api/projects/{id:guid}/clips GET
+  para que serve: Lista os cortes do projeto, do mais novo para o mais antigo. Projeto inexistente devolve lista vazia.
   endereço id: Guid
   responde Ok ClipDto[]
 
 /api/projects/{id:guid}/clips POST
+  para que serve: Cria um corte com início e fim escolhidos e já pede o render.
   endereço id: Guid
   corpo input: CreateClipRequest
   aceita application/json CreateClipRequest
-  responde BadRequest { error: string? }
+  usa ApiError.Result
   responde Created ClipDto
-  responde NotFound
 
 /api/projects/{id:guid}/clips/batch POST
+  para que serve: Cria de 1 a 100 cortes e pede os renders. Os que falham vêm em failures e não impedem os outros.
   endereço id: Guid
   corpo input: CreateClipBatchRequest
   aceita application/json CreateClipBatchRequest
+  usa ApiError.Result
   responde Accepted { clips: ClipDto[]?; jobs: JobDto[]?; failures: ClipPreparationFailure[]? }
-  responde BadRequest { error: string? }
-  responde NotFound
 
 /api/projects/{id:guid}/jobs/active GET
+  para que serve: Lê o trabalho mais novo do projeto que está na fila ou rodando. Sem nenhum, job vem nulo.
   endereço id: Guid
   responde Ok { job: JobDto? }
 
 /api/projects/{id:guid}/transcribe POST
+  para que serve: Pede a transcrição do vídeo inteiro ou só de alguns trechos, com os nomes que o Whisper costuma errar.
   endereço id: Guid
   corpo request: TranscribeRequest?
   aceita application/json TranscribeRequest
+  usa ApiError.Result
   responde Accepted JobDto
-  responde BadRequest { error: string? }
-  responde Conflict { error: string? }
-  responde NotFound
 
 /api/projects/{id:guid}/transcript GET
+  para que serve: Devolve a transcrição atual do projeto, em JSON.
   endereço id: Guid
+  usa ApiError.Result
   responde File
-  responde NotFound
 
 /api/projects/{id:guid}/video GET
+  para que serve: Toca o vídeo original do projeto.
   endereço id: Guid
+  usa ApiError.Result
   responde File
-  responde NotFound
 
 /api/projects/{id:guid}/waveform GET
+  para que serve: Devolve a imagem da onda do áudio do original, desenhada na primeira vez.
   endereço id: Guid
-  responde BadRequest { error: string? }
+  usa ApiError.Result
   responde File
-  responde NotFound
 
 /api/projects/{projectId:guid}/sequence/ GET
+  para que serve: Lê o histórico da sequência da Edição e diz qual versão é a atual. Não traz o documento.
   endereço projectId: Guid
   até 32768 bytes
   usa SequenceEndpoints.RunResultAsync
+  monta { refusal: EditRefusal? }
   responde Ok SequenceState
 
 /api/projects/{projectId:guid}/sequence/broll-assets/ GET
+  para que serve: Lista as imagens e os vídeos que o projeto pode pôr por cima da fala.
   endereço projectId: Guid
   até 32768 bytes
   usa SequenceEndpoints.RunResultAsync
+  monta { refusal: EditRefusal? }
   responde Ok SequenceBrollAsset[]
 
 /api/projects/{projectId:guid}/sequence/broll-assets/ POST
+  para que serve: Importa uma imagem ou vídeo para usar por cima da fala, com fonte e licença. Não põe na sequência.
   endereço projectId: Guid
   até 268500992 bytes
   usa SequenceEndpoints.RunResultAsync
   escreve Entry
+  monta { refusal: EditRefusal? }
   responde Ok SequenceBrollAsset
 
 /api/projects/{projectId:guid}/sequence/broll-assets/{assetId}/content GET
+  para que serve: Devolve o arquivo de uma imagem ou vídeo importado para a sequência.
   endereço projectId: Guid
   endereço assetId: string
   até 32768 bytes
   usa SequenceEndpoints.RunResultAsync
+  monta { refusal: EditRefusal? }
   responde File
 
 /api/projects/{projectId:guid}/sequence/capabilities GET
+  para que serve: Lista as operações, os campos e os limites da montagem. Consulte antes de escrever um lote. Não confere se o projeto existe.
   endereço projectId: Guid
   até 32768 bytes
   responde Ok
 
 /api/projects/{projectId:guid}/sequence/color/cube POST
+  para que serve: Exporta um ajuste de cor como arquivo .cube, para outros programas.
   corpo grade: JsonElement
   consulta frame: long??
   consulta size: int??
@@ -1104,6 +1281,7 @@
   responde File
 
 /api/projects/{projectId:guid}/sequence/color/notices POST
+  para que serve: Diz o que um ajuste de cor perde ao virar .cube, se a conversão combina com a gravação e o que ele custa no vídeo.
   endereço projectId: Guid
   corpo grade: JsonElement
   consulta size: int??
@@ -1113,6 +1291,7 @@
   responde Ok SequenceColorNotices
 
 /api/projects/{projectId:guid}/sequence/color/range POST
+  para que serve: Calcula a faixa de cor de um ponto da imagem, para o conta-gotas da máscara. Não grava.
   endereço projectId: Guid
   corpo input: JsonElement
   aceita application/json JsonElement
@@ -1122,6 +1301,7 @@
   responde Ok ColorRange
 
 /api/projects/{projectId:guid}/sequence/color/skin-mask POST
+  para que serve: Monta a máscara de pele a partir do tom medido. Não grava.
   corpo skin: SkinMaskRequest
   aceita application/json SkinMaskRequest
   até 196608 bytes
@@ -1129,12 +1309,14 @@
   responde Ok GradeMask
 
 /api/projects/{projectId:guid}/sequence/color/source GET
+  para que serve: Diz o que o arquivo original informa da cor e sugere a conversão quando parece HDR ou Log.
   endereço projectId: Guid
   até 32768 bytes
   usa SequenceEndpoints.RunResultAsync
   responde Ok SequenceColorSource
 
 /api/projects/{projectId:guid}/sequence/color/table POST
+  para que serve: Calcula as tabelas de cor que a tela usa para mostrar um ajuste ao vivo. Devolve bytes, não um .cube.
   endereço projectId: Guid
   corpo grade: JsonElement
   consulta frame: long??
@@ -1146,6 +1328,7 @@
   responde Bytes
 
 /api/projects/{projectId:guid}/sequence/color/white POST
+  para que serve: Calcula temperatura e matiz que deixam cinza um ponto da imagem, para o conta-gotas do branco. Não grava.
   endereço projectId: Guid
   corpo input: JsonElement
   aceita application/json JsonElement
@@ -1155,32 +1338,39 @@
   responde Ok ColorWhite
 
 /api/projects/{projectId:guid}/sequence/current PUT
+  para que serve: Torna atual uma versão da sequência que já existe, para desfazer ou refazer. Não cria versão.
   endereço projectId: Guid
   corpo input: SelectSequenceRequest
   aceita application/json SelectSequenceRequest
   até 32768 bytes
   usa SequenceEndpoints.RunResultAsync
+  monta { refusal: EditRefusal? }
   responde Ok SequenceRevision
 
 /api/projects/{projectId:guid}/sequence/montage/apply POST
+  para que serve: Monta um clipe inteiro a partir de um só documento e grava uma versão. Serve também para projeto ainda sem sequência.
   endereço projectId: Guid
   corpo input: JsonElement
   aceita application/json JsonElement
   até 262144 bytes
   usa SequenceEndpoints.RunResultAsync
   lê ClipMontage
+  monta { refusal: EditRefusal? }
   responde Ok MontageResponse
 
 /api/projects/{projectId:guid}/sequence/montage/preview POST
+  para que serve: Confere a montagem de um clipe inteiro e mostra avisos, sem gravar.
   endereço projectId: Guid
   corpo input: JsonElement
   aceita application/json JsonElement
   até 262144 bytes
   usa SequenceEndpoints.RunResultAsync
   lê ClipMontage
+  monta { refusal: EditRefusal? }
   responde Ok MontageResponse
 
 /api/projects/{projectId:guid}/sequence/montage/preview/frames POST
+  para que serve: Desenha quadros prontos de uma montagem ainda não gravada, com legenda e títulos.
   endereço projectId: Guid
   consulta frames: string
   corpo input: JsonElement
@@ -1188,46 +1378,58 @@
   até 262144 bytes
   usa SequenceEndpoints.RunResultAsync
   lê ClipMontage
+  monta { refusal: EditRefusal? }
   responde Ok { frames: { frame: long; png: Byte[]? }[]? }
 
 /api/projects/{projectId:guid}/sequence/music-assets/ GET
+  para que serve: Lista as músicas que o projeto pode usar na sequência.
   endereço projectId: Guid
   até 32768 bytes
   usa SequenceEndpoints.RunResultAsync
+  monta { refusal: EditRefusal? }
   responde Ok SequenceMusicAsset[]
 
 /api/projects/{projectId:guid}/sequence/music-assets/ POST
+  para que serve: Importa uma música local com licença e autorização. Não põe na sequência.
   endereço projectId: Guid
   até 268500992 bytes
   usa SequenceEndpoints.RunResultAsync
+  monta { refusal: EditRefusal? }
   responde Ok SequenceMusicAsset
 
 /api/projects/{projectId:guid}/sequence/music-assets/{assetId}/content GET
+  para que serve: Devolve o arquivo de uma música importada para a sequência.
   endereço projectId: Guid
   endereço assetId: string
   até 32768 bytes
   usa SequenceEndpoints.RunResultAsync
+  monta { refusal: EditRefusal? }
   responde File
 
 /api/projects/{projectId:guid}/sequence/operations/apply POST
+  para que serve: Aplica um lote de operações (cortar, legendar, cor, música) e grava uma versão só, ou nenhuma.
   endereço projectId: Guid
   corpo input: JsonElement
   aceita application/json JsonElement
   até 196608 bytes
   usa SequenceAssemblyContract.Parse
   usa SequenceEndpoints.RunResultAsync
+  monta { refusal: EditRefusal? }
   responde Ok AssemblyResult
 
 /api/projects/{projectId:guid}/sequence/operations/preview POST
+  para que serve: Simula um lote de operações e mostra o que mudaria, sem gravar.
   endereço projectId: Guid
   corpo input: JsonElement
   aceita application/json JsonElement
   até 196608 bytes
   usa SequenceAssemblyContract.Parse
   usa SequenceEndpoints.RunResultAsync
+  monta { refusal: EditRefusal? }
   responde Ok AssemblyResult
 
 /api/projects/{projectId:guid}/sequence/operations/preview/broll/{insertionId:guid} POST
+  para que serve: Desenha o começo e o fim de uma imagem por cima da fala, num lote ainda não aplicado.
   endereço projectId: Guid
   endereço insertionId: Guid
   corpo input: JsonElement
@@ -1235,9 +1437,11 @@
   até 196608 bytes
   usa SequenceAssemblyContract.Parse
   usa SequenceEndpoints.RunResultAsync
+  monta { refusal: EditRefusal? }
   responde File
 
 /api/projects/{projectId:guid}/sequence/operations/preview/caption/{operationIndex:int} POST
+  para que serve: Desenha a legenda antes e depois de uma operação do lote, sem gravar.
   endereço projectId: Guid
   endereço operationIndex: int
   consulta frame: long??
@@ -1246,9 +1450,11 @@
   até 196608 bytes
   usa SequenceAssemblyContract.Parse
   usa SequenceEndpoints.RunResultAsync
+  monta { refusal: EditRefusal? }
   responde File
 
 /api/projects/{projectId:guid}/sequence/operations/preview/graphics/{itemId:guid} POST
+  para que serve: Desenha o começo e o fim de um gráfico animado, num lote ainda não aplicado.
   endereço projectId: Guid
   endereço itemId: Guid
   corpo input: JsonElement
@@ -1256,9 +1462,11 @@
   até 196608 bytes
   usa SequenceAssemblyContract.Parse
   usa SequenceEndpoints.RunResultAsync
+  monta { refusal: EditRefusal? }
   responde File
 
 /api/projects/{projectId:guid}/sequence/operations/preview/zoom/{operationIndex:int} POST
+  para que serve: Desenha antes, durante e depois de um zoom do lote, sem gravar.
   endereço projectId: Guid
   endereço operationIndex: int
   corpo input: JsonElement
@@ -1266,24 +1474,30 @@
   até 196608 bytes
   usa SequenceAssemblyContract.Parse
   usa SequenceEndpoints.RunResultAsync
+  monta { refusal: EditRefusal? }
   responde File
 
 /api/projects/{projectId:guid}/sequence/revisions POST
+  para que serve: Cria a primeira versão da sequência ou junta cortes salvos numa versão nova. Para editar por dentro, use operations.
   endereço projectId: Guid
   corpo input: SaveSequenceRequest
   aceita application/json SaveSequenceRequest
   até 32768 bytes
   usa SequenceEndpoints.RunResultAsync
+  monta { refusal: EditRefusal? }
   responde Ok SequenceRevision
 
 /api/projects/{projectId:guid}/sequence/revisions/{revisionId:guid} GET
+  para que serve: Lê uma versão da sequência com o documento inteiro.
   endereço projectId: Guid
   endereço revisionId: Guid
   até 32768 bytes
   usa SequenceEndpoints.RunResultAsync
+  monta { refusal: EditRefusal? }
   responde Ok SequenceRevision
 
 /api/projects/{projectId:guid}/sequence/revisions/{revisionId:guid}/color/auto POST
+  para que serve: Mede trechos e propõe uma correção de cor para cada um. Não grava.
   endereço projectId: Guid
   endereço revisionId: Guid
   corpo input: JsonElement
@@ -1294,6 +1508,7 @@
   responde Ok ColorProposalList
 
 /api/projects/{projectId:guid}/sequence/revisions/{revisionId:guid}/color/match POST
+  para que serve: Propõe a cor que iguala trechos a um de referência, deste ou de outro projeto. Não grava.
   endereço projectId: Guid
   endereço revisionId: Guid
   corpo input: JsonElement
@@ -1304,6 +1519,7 @@
   responde Ok ColorProposalList
 
 /api/projects/{projectId:guid}/sequence/revisions/{revisionId:guid}/color/skin POST
+  para que serve: Propõe a correção do tom de pele de um trecho. Não grava.
   endereço projectId: Guid
   endereço revisionId: Guid
   corpo input: JsonElement
@@ -1314,13 +1530,16 @@
   responde Ok ColorProposalList
 
 /api/projects/{projectId:guid}/sequence/revisions/{revisionId:guid}/export-estimate GET
+  para que serve: Estima quanto demora a exportação e quanto o grão aumenta o arquivo. Não exporta.
   endereço projectId: Guid
   endereço revisionId: Guid
   até 32768 bytes
   usa SequenceEndpoints.RunResultAsync
+  monta { refusal: EditRefusal? }
   responde Ok SequenceExportEstimate
 
 /api/projects/{projectId:guid}/sequence/revisions/{revisionId:guid}/review-context GET
+  para que serve: Reúne num pacote pequeno a fala, os quadros, as mudanças e as conferências de uma janela, para um agente revisar.
   endereço projectId: Guid
   endereço revisionId: Guid
   consulta startFrame: long??
@@ -1330,16 +1549,20 @@
   consulta jobId: Guid??
   até 32768 bytes
   usa SequenceEndpoints.RunResultAsync
+  monta { refusal: EditRefusal? }
   responde Ok SequenceReviewContext
 
 /api/projects/{projectId:guid}/sequence/revisions/{revisionId:guid}/reviews/ GET
+  para que serve: Lista as prévias, conferências e exportações pedidas para uma versão.
   endereço projectId: Guid
   endereço revisionId: Guid
   até 32768 bytes
   usa SequenceEndpoints.RunResultAsync
+  monta { refusal: EditRefusal? }
   responde Ok SequenceReviewJob[]
 
 /api/projects/{projectId:guid}/sequence/revisions/{revisionId:guid}/reviews/ POST
+  para que serve: Pede uma prévia, uma conferência ou a exportação do MP4, conforme mode. Devolve o trabalho.
   endereço projectId: Guid
   endereço revisionId: Guid
   corpo input: JsonElement
@@ -1347,34 +1570,42 @@
   até 32768 bytes
   usa SequenceEndpoints.RunResultAsync
   lê SequenceReviewRequest
+  monta { refusal: EditRefusal? }
   responde Accepted SequenceReviewJob
 
 /api/projects/{projectId:guid}/sequence/revisions/{revisionId:guid}/reviews/{jobId:guid} GET
+  para que serve: Lê o estado e o resultado de uma prévia, conferência ou exportação. O arquivo está em /artifact.
   endereço projectId: Guid
   endereço revisionId: Guid
   endereço jobId: Guid
   até 32768 bytes
   usa SequenceEndpoints.RunResultAsync
+  monta { refusal: EditRefusal? }
   responde Ok SequenceReviewJob
 
 /api/projects/{projectId:guid}/sequence/revisions/{revisionId:guid}/reviews/{jobId:guid}/alerts/ GET
+  para que serve: Lista o que a conferência automática achou (cortes, silêncios e vazios) e a última decisão de cada alerta.
   endereço projectId: Guid
   endereço revisionId: Guid
   endereço jobId: Guid
   até 32768 bytes
   usa SequenceEndpoints.RunResultAsync
+  monta { refusal: EditRefusal? }
   responde Ok SequencePerceptionView
 
 /api/projects/{projectId:guid}/sequence/revisions/{revisionId:guid}/reviews/{jobId:guid}/alerts/{alertId} GET
+  para que serve: Lê um alerta da conferência automática com todas as decisões.
   endereço projectId: Guid
   endereço revisionId: Guid
   endereço jobId: Guid
   endereço alertId: string
   até 32768 bytes
   usa SequenceEndpoints.RunResultAsync
+  monta { refusal: EditRefusal? }
   responde Ok SequenceAlertView
 
 /api/projects/{projectId:guid}/sequence/revisions/{revisionId:guid}/reviews/{jobId:guid}/alerts/{alertId}/decisions POST
+  para que serve: Grava se um alerta foi confirmado, descartado ou ficou pendente. Não muda o vídeo.
   endereço projectId: Guid
   endereço revisionId: Guid
   endereço jobId: Guid
@@ -1384,9 +1615,11 @@
   até 32768 bytes
   usa SequenceEndpoints.RunResultAsync
   lê SequenceAlertDecisionRequest
+  monta { refusal: EditRefusal? }
   responde Ok SequenceAlertDecisionEntry
 
 /api/projects/{projectId:guid}/sequence/revisions/{revisionId:guid}/reviews/{jobId:guid}/alerts/{alertId}/frames/{frame:long} GET
+  para que serve: Devolve um quadro que mostra o motivo do alerta.
   endereço projectId: Guid
   endereço revisionId: Guid
   endereço jobId: Guid
@@ -1394,18 +1627,22 @@
   endereço frame: long
   até 32768 bytes
   usa SequenceEndpoints.RunResultAsync
+  monta { refusal: EditRefusal? }
   responde File
 
 /api/projects/{projectId:guid}/sequence/revisions/{revisionId:guid}/reviews/{jobId:guid}/artifact GET
+  para que serve: Devolve o arquivo pronto do pedido: o MP4 exportado, a prévia, a imagem ou o relatório.
   endereço projectId: Guid
   endereço revisionId: Guid
   endereço jobId: Guid
   consulta download: bool??
   até 32768 bytes
   usa SequenceEndpoints.RunResultAsync
+  monta { refusal: EditRefusal? }
   responde File
 
 /api/projects/{projectId:guid}/sequence/revisions/{revisionId:guid}/reviews/{jobId:guid}/audio-level/{side} GET
+  para que serve: Devolve um dos arquivos da comparação de volume: o som de antes, o de depois ou o MP4 ajustado.
   endereço projectId: Guid
   endereço revisionId: Guid
   endereço jobId: Guid
@@ -1413,9 +1650,11 @@
   consulta download: bool??
   até 32768 bytes
   usa SequenceEndpoints.RunResultAsync
+  monta { refusal: EditRefusal? }
   responde File
 
 /api/projects/{projectId:guid}/sequence/revisions/{revisionId:guid}/reviews/{jobId:guid}/audio-recovery/{side} GET
+  para que serve: Devolve o som de antes ou de depois da redução de ruído, para comparar.
   endereço projectId: Guid
   endereço revisionId: Guid
   endereço jobId: Guid
@@ -1423,9 +1662,11 @@
   consulta download: bool??
   até 32768 bytes
   usa SequenceEndpoints.RunResultAsync
+  monta { refusal: EditRefusal? }
   responde File
 
 /api/projects/{projectId:guid}/sequence/revisions/{revisionId:guid}/reviews/{jobId:guid}/pause-cut/{side} GET
+  para que serve: Devolve o som de antes ou de depois de encurtar uma pausa, para comparar.
   endereço projectId: Guid
   endereço revisionId: Guid
   endereço jobId: Guid
@@ -1433,9 +1674,11 @@
   consulta download: bool??
   até 32768 bytes
   usa SequenceEndpoints.RunResultAsync
+  monta { refusal: EditRefusal? }
   responde File
 
 /api/projects/{projectId:guid}/sequence/revisions/{revisionId:guid}/reviews/{jobId:guid}/reframing/frames/{frame:long}/{side} GET
+  para que serve: Devolve um quadro do reenquadramento: o original, o enquadramento atual ou o proposto.
   endereço projectId: Guid
   endereço revisionId: Guid
   endereço jobId: Guid
@@ -1443,9 +1686,11 @@
   endereço side: string
   até 32768 bytes
   usa SequenceEndpoints.RunResultAsync
+  monta { refusal: EditRefusal? }
   responde File
 
 /api/projects/{projectId:guid}/sequence/revisions/{revisionId:guid}/reviews/{jobId:guid}/voice-comparison/{side} GET
+  para que serve: Devolve o som de antes ou de depois do tratamento de voz, para comparar.
   endereço projectId: Guid
   endereço revisionId: Guid
   endereço jobId: Guid
@@ -1453,9 +1698,11 @@
   consulta download: bool??
   até 32768 bytes
   usa SequenceEndpoints.RunResultAsync
+  monta { refusal: EditRefusal? }
   responde File
 
 /api/projects/{projectId:guid}/sequence/revisions/{revisionId:guid}/reviews/{jobId:guid}/wait GET
+  para que serve: Espera até 30 s o estado do pedido mudar e devolve o estado.
   endereço projectId: Guid
   endereço revisionId: Guid
   endereço jobId: Guid
@@ -1464,17 +1711,21 @@
   consulta timeoutSeconds: int??
   até 32768 bytes
   usa SequenceEndpoints.RunResultAsync
+  monta { refusal: EditRefusal? }
   responde Ok SequenceReviewJob
 
 /api/projects/{projectId:guid}/sequence/revisions/{revisionId:guid}/segments/{segmentId:guid}/caption-background GET
+  para que serve: Mostra o que há atrás da legenda de um trecho, para escolher a cor do texto.
   endereço projectId: Guid
   endereço revisionId: Guid
   endereço segmentId: Guid
   até 32768 bytes
   usa SequenceEndpoints.RunResultAsync
+  monta { refusal: EditRefusal? }
   responde File
 
 /api/projects/{projectId:guid}/sequence/revisions/{revisionId:guid}/segments/{segmentId:guid}/color/frame GET
+  para que serve: Devolve um quadro do original de um trecho sem o ajuste de cor. Com final=true, o quadro como fica no vídeo pronto.
   endereço projectId: Guid
   endereço revisionId: Guid
   endereço segmentId: Guid
@@ -1485,6 +1736,7 @@
   responde File
 
 /api/projects/{projectId:guid}/sequence/revisions/{revisionId:guid}/segments/{segmentId:guid}/color/frame POST
+  para que serve: Desenha um quadro de um trecho com um ajuste de cor ainda não gravado.
   endereço projectId: Guid
   endereço revisionId: Guid
   endereço segmentId: Guid
@@ -1498,6 +1750,7 @@
   responde File
 
 /api/projects/{projectId:guid}/sequence/revisions/{revisionId:guid}/segments/{segmentId:guid}/color/mask POST
+  para que serve: Desenha em preto e branco onde uma camada de cor age num quadro. Não grava.
   endereço projectId: Guid
   endereço revisionId: Guid
   endereço segmentId: Guid
@@ -1511,13 +1764,16 @@
   responde File
 
 /api/projects/{projectId:guid}/sequence/revisions/{revisionId:guid}/transcripts GET
+  para que serve: Lista as transcrições que servem para os trechos desta versão.
   endereço projectId: Guid
   endereço revisionId: Guid
   até 32768 bytes
   usa SequenceEndpoints.RunResultAsync
+  monta { refusal: EditRefusal? }
   responde Ok AssemblyTranscriptInfo[]
 
 /api/projects/{projectId:guid}/sequence/revisions/{revisionId:guid}/transcripts/{transcriptId:guid}/words GET
+  para que serve: Lê as palavras de uma transcrição com índice e tempo, por partes, para montar por palavra.
   endereço projectId: Guid
   endereço revisionId: Guid
   endereço transcriptId: Guid
@@ -1525,18 +1781,22 @@
   consulta count: int??
   até 32768 bytes
   usa SequenceEndpoints.RunResultAsync
+  monta { refusal: EditRefusal? }
   responde Ok AssemblyWords
 
 /api/projects/{projectId:guid}/sequence/revisions/{revisionId:guid}/variants/ GET
+  para que serve: Lista os pacotes por conta já feitos desta versão.
   endereço projectId: Guid
   endereço revisionId: Guid
   consulta offset: int??
   consulta limit: int??
   até 32768 bytes
   usa SequenceEndpoints.RunResultAsync
+  monta { refusal: EditRefusal? }
   responde Ok SequenceVariantPage
 
 /api/projects/{projectId:guid}/sequence/revisions/{revisionId:guid}/variants/ POST
+  para que serve: Grava o pacote de uma conta (MP4, capa e textos) a partir de uma prévia confirmada. Não publica.
   endereço projectId: Guid
   endereço revisionId: Guid
   corpo input: JsonElement
@@ -1544,10 +1804,12 @@
   até 32768 bytes
   usa SequenceEndpoints.RunResultAsync
   lê SequenceVariantRequest
+  monta { refusal: EditRefusal? }
   responde Created SequenceVariantResult
   responde Ok SequenceVariantResult
 
 /api/projects/{projectId:guid}/sequence/revisions/{revisionId:guid}/variants/preview POST
+  para que serve: Confere o pacote de uma conta e dá o código para confirmar. Não grava.
   endereço projectId: Guid
   endereço revisionId: Guid
   corpo input: JsonElement
@@ -1555,17 +1817,21 @@
   até 32768 bytes
   usa SequenceEndpoints.RunResultAsync
   lê SequenceVariantRequest
+  monta { refusal: EditRefusal? }
   responde Ok SequenceVariantPreview
 
 /api/projects/{projectId:guid}/sequence/revisions/{revisionId:guid}/variants/{id:guid} GET
+  para que serve: Lê os dados de um pacote por conta.
   endereço projectId: Guid
   endereço revisionId: Guid
   endereço id: Guid
   até 32768 bytes
   usa SequenceEndpoints.RunResultAsync
+  monta { refusal: EditRefusal? }
   responde Ok SequenceVariantResult
 
 /api/projects/{projectId:guid}/sequence/revisions/{revisionId:guid}/variants/{id:guid}/files/{name} GET
+  para que serve: Devolve um arquivo do pacote por conta: o MP4, a capa ou o manifesto.
   endereço projectId: Guid
   endereço revisionId: Guid
   endereço id: Guid
@@ -1573,217 +1839,260 @@
   consulta download: bool??
   até 32768 bytes
   usa SequenceEndpoints.RunResultAsync
+  monta { refusal: EditRefusal? }
   responde File
 
 /api/projects/{projectId:guid}/source-frame GET
+  para que serve: Devolve um quadro JPEG do original num instante, para quando o navegador não toca o formato.
   endereço projectId: Guid
   consulta seconds: decimal
-  usa SourceEndpoints.RunAsync
+  usa ApiError.Result
   responde File
 
 /api/projects/{projectId:guid}/source-pieces/ GET
+  para que serve: Diz quais partes do original estão em uso e se dá para liberar o resto do espaço.
   endereço projectId: Guid
-  usa SourceEndpoints.RunAsync
+  usa ApiError.Result
   responde Ok SourcePiecesState
 
 /api/projects/{projectId:guid}/source-pieces/ POST
+  para que serve: Guarda uma cópia só das partes do original em uso. Não apaga o original.
   endereço projectId: Guid
   corpo input: KeepSourceRequest
   aceita application/json KeepSourceRequest
-  usa SourceEndpoints.RunAsync
+  usa ApiError.Result
   responde Accepted SourcePiecesState
 
 /api/projects/{projectId:guid}/source-pieces/{retentionId:guid}/release POST
+  para que serve: Passa o projeto para as partes guardadas e apaga o original, quando ele é do ClipForge. Não tem volta.
   endereço projectId: Guid
   endereço retentionId: Guid
   corpo input: ReleaseSourceRequest
   aceita application/json ReleaseSourceRequest
-  usa SourceEndpoints.RunAsync
+  usa ApiError.Result
   responde Ok SourceReleaseResult
 
 /api/projects/{projectId:guid}/source-shots GET
+  para que serve: Acha os cortes de câmera e os rostos num intervalo do original e propõe o enquadramento de cada plano. Não grava.
   endereço projectId: Guid
   consulta from: decimal
   consulta to: decimal
   consulta aspect: string?
-  usa SourceEndpoints.RunAsync
+  usa ApiError.Result
   responde Ok SourceShotMap
 
 /api/radar/ GET
+  para que serve: Lê o Radar: banco de ideias e pesquisas já importadas.
+  usa ApiError.Result
   responde Ok RadarWorkspace
 
 /api/radar/ideas/export GET
+  para que serve: Exporta o banco de ideias inteiro do Radar, em JSON.
+  usa ApiError.Result
   escreve { contract: string?; version: int; ideas: RadarIdeaEntry[]? }
   responde File
 
 /api/radar/ideas/{mode}/{key}/status PUT
+  para que serve: Muda a situação de produção de uma ideia do Radar.
   endereço mode: string
   endereço key: string
-  usa RadarEndpoints.Handle
+  usa ApiError.Result
   lê RadarStatusUpdate
   responde Ok { status: string? }
 
 /api/radar/imports/apply POST
-  usa RadarEndpoints.Handle
+  para que serve: Grava no Radar uma pesquisa pronta. Não faz a pesquisa.
+  usa ApiError.Result
   usa RadarStore.ImportAsync
   responde Ok RadarImportResult
 
 /api/radar/imports/preview POST
-  usa RadarEndpoints.Handle
+  para que serve: Confere uma pesquisa pronta e diz quais ideias são novas. Não grava.
+  usa ApiError.Result
   usa RadarStore.ImportAsync
   responde Ok RadarImportResult
 
 /api/radar/runs/{id:guid}/captures/{name} GET
+  para que serve: Baixa uma captura guardada numa pesquisa do Radar.
   endereço id: Guid
   endereço name: string
-  usa RadarEndpoints.Download
+  usa ApiError.Result
+  responde File
 
 /api/radar/runs/{id:guid}/package GET
+  para que serve: Baixa o pacote original de uma pesquisa do Radar.
   endereço id: Guid
-  usa RadarEndpoints.Download
+  usa ApiError.Result
+  responde File
 
 /api/radar/runs/{id:guid}/references/ GET
+  para que serve: Lista os links citados numa pesquisa do Radar e o que já foi baixado deles.
   endereço id: Guid
-  responde NotFound
+  usa ApiError.Result
   responde Ok RadarReferenceWorkspace
 
 /api/radar/runs/{id:guid}/references/ POST
+  para que serve: Baixa os vídeos ou áudios citados numa pesquisa, escolhidos e autorizados pelo usuário. Não cria projetos.
   endereço id: Guid
-  usa RadarEndpoints.Handle
+  usa ApiError.Result
   lê RadarReferenceRequest
   responde Accepted RadarReferenceBatchDto
 
 /api/radar/runs/{id:guid}/references/{batchId:guid}/briefing GET
+  para que serve: Baixa o resumo, em texto, de um lote de referências do Radar.
   endereço id: Guid
   endereço batchId: Guid
-  usa RadarEndpoints.Download
+  usa ApiError.Result
+  responde File
 
 /api/radar/runs/{id:guid}/references/{batchId:guid}/items/{index:int}/media GET
+  para que serve: Devolve o vídeo ou áudio baixado de uma referência. O primeiro item é o zero.
   endereço id: Guid
   endereço batchId: Guid
   endereço index: int
+  usa ApiError.Result
   responde File
-  responde NotFound
 
 /api/radar/runs/{id:guid}/references/{batchId:guid}/items/{index:int}/retry POST
+  para que serve: Tenta de novo uma referência que falhou ou foi cancelada. O primeiro item é o zero.
   endereço id: Guid
   endereço batchId: Guid
   endereço index: int
-  usa RadarEndpoints.Handle
-  responde NotFound
+  usa ApiError.Result
   responde Ok RadarReferenceBatchDto
 
 /api/radar/runs/{id:guid}/references/{batchId:guid}/manifest GET
+  para que serve: Baixa o registro, em JSON, de um lote de referências do Radar.
   endereço id: Guid
   endereço batchId: Guid
-  usa RadarEndpoints.Download
+  usa ApiError.Result
+  responde File
 
 /api/radar/runs/{id:guid}/report GET
+  para que serve: Baixa o relatório, em texto, de uma pesquisa do Radar.
   endereço id: Guid
-  usa RadarEndpoints.Download
+  usa ApiError.Result
+  responde File
 
 /api/radar/runs/{id:guid}/scripts/{key} GET
+  para que serve: Baixa o roteiro que uma pesquisa escreveu para uma ideia.
   endereço id: Guid
   endereço key: string
-  usa RadarEndpoints.Download
+  usa ApiError.Result
+  responde File
 
 /api/test-providers/sandbox/performance-imports POST
+  para que serve: Cria métricas inventadas para testar a área de desempenho. Nunca use como resultado real.
   corpo input: CreateSandboxPerformanceRequest
   aceita application/json CreateSandboxPerformanceRequest
-  responde BadRequest { error: string? }
+  usa EditorialEndpoints.InvalidMetrics
   responde Created SandboxPerformanceImportResult
   responde Ok SandboxPerformanceImportResult
-  responde UnprocessableEntity { error: string?; errors: CandidateValidationError[]? }
 
 /api/vertical-ads/ GET
-  responde Json { code: string?; error: string?; errors: VerticalAdContractError[]? }
+  para que serve: Lista os anúncios verticais que têm pasta de trabalho, com o que cada um já tem pronto.
+  usa VerticalAdModule.Error
   responde Ok VerticalAdSummary[]
 
 /api/vertical-ads/tracks GET
-  responde Json { code: string?; error: string?; errors: VerticalAdContractError[]? }
+  para que serve: Lista as trilhas do catálogo de música, com licença. Não muda o catálogo.
+  usa VerticalAdModule.Error
   responde Ok VerticalAdTrackCatalogDto
 
 /api/vertical-ads/{slug} GET
+  para que serve: Lê um anúncio vertical: fontes, trechos, trilha, tempos e fila de escuta.
   endereço slug: string
-  responde Json { code: string?; error: string?; errors: VerticalAdContractError[]? }
+  usa VerticalAdModule.Error
   responde Ok VerticalAdDetail
 
 /api/vertical-ads/{slug}/listening/{itemId}/decision POST
+  para que serve: Grava o que a pessoa decidiu ao ouvir um ponto do anúncio. Não muda o vídeo.
   endereço slug: string
   endereço itemId: string
   aceita application/json VerticalAdDecisionRequest
+  usa VerticalAdModule.Error
   lê VerticalAdDecisionRequest
-  responde Json { code: string?; error: string?; errors: VerticalAdContractError[]? }
   responde Ok VerticalAdDecisionDto
 
 /api/vertical-ads/{slug}/music-jobs GET
+  para que serve: Lista as trocas de trilha pedidas para um anúncio, com o estado de cada uma.
   endereço slug: string
-  responde Json { code: string?; error: string?; errors: VerticalAdContractError[]? }
+  usa VerticalAdModule.Error
   responde Ok VerticalAdMusicJobDto[]
 
 /api/vertical-ads/{slug}/music-jobs POST
+  para que serve: Troca a trilha de um anúncio pronto, num arquivo novo, sem redesenhar o vídeo. Com dryRun, só confere.
   endereço slug: string
   consulta dryRun: bool??
   aceita application/json VerticalAdMusicJobRequest
+  usa VerticalAdModule.Error
   lê VerticalAdMusicJobRequest
-  responde Json { code: string?; error: string?; errors: VerticalAdContractError[]? }
   responde Ok VerticalAdMusicJobDto
   responde Ok VerticalAdMusicJobPreview
 
 /api/vertical-ads/{slug}/preview GET
+  para que serve: Devolve a prancha de prévia do anúncio, em PNG, se já foi gerada.
   endereço slug: string
+  usa VerticalAdModule.Error
   responde File
-  responde Json { code: string?; error: string?; errors: VerticalAdContractError[]? }
   responde Ok string
 
 /api/vertical-ads/{slug}/speakers GET
+  para que serve: Lê o mapa de quem fala em cada momento do anúncio.
   endereço slug: string
   consulta map: string?
-  responde Json { code: string?; error: string?; errors: VerticalAdContractError[]? }
+  usa VerticalAdModule.Error
   responde Ok VerticalAdSpeakerMapDto
 
 /api/vertical-ads/{slug}/speakers/gaze GET
+  para que serve: Devolve uma tira de imagens que mostra para onde a pessoa olha.
   endereço slug: string
   consulta map: string?
   consulta path: string?
+  usa VerticalAdModule.Error
   responde File
-  responde Json { code: string?; error: string?; errors: VerticalAdContractError[]? }
   responde Ok string
 
 /api/vertical-ads/{slug}/video GET
+  para que serve: Devolve o MP4 entregue do anúncio ou, com output, o de uma troca de trilha.
   endereço slug: string
   consulta output: Guid??
+  usa VerticalAdModule.Error
   responde File
-  responde Json { code: string?; error: string?; errors: VerticalAdContractError[]? }
   responde Ok string
 
 /api/video-plans/ GET
+  para que serve: Lista e filtra as pautas do planejamento.
   consulta q: string?
   consulta status: string?
   consulta series: string?
   consulta targetFrom: DateOnly??
   consulta targetTo: DateOnly??
-  responde Json { code: string?; error: string? }
+  usa ApiError.Result
   responde Ok VideoPlanSummary[]
 
 /api/video-plans/ POST
+  para que serve: Cria uma pauta. Com dryRun, só confere. Não cria produção.
   consulta dryRun: bool??
   aceita application/json CreateVideoPlanRequest
   usa VideoPlanEndpoints.WriteOrPreviewAsync
   lê CreateVideoPlanRequest
 
 /api/video-plans/{id:guid} GET
+  para que serve: Lê uma pauta com revisões, decisões e produção ligada a ela.
   endereço id: Guid
-  responde Json { code: string?; error: string? }
+  usa ApiError.Result
   responde Ok VideoPlanDetail
 
 /api/video-plans/{id:guid}/context GET
+  para que serve: Exporta a pauta como texto, para ler ou colar numa conversa.
   endereço id: Guid
+  usa ApiError.Result
   responde File
-  responde Json { code: string?; error: string? }
   responde Ok string
 
 /api/video-plans/{id:guid}/handoff POST
+  para que serve: Transforma a pauta em produção narrativa, com a confirmação de uma pessoa. Agente não deve chamar: peça a decisão à pessoa.
   endereço id: Guid
   consulta dryRun: bool??
   aceita application/json HandoffVideoPlanRequest
@@ -1791,28 +2100,32 @@
   lê HandoffVideoPlanRequest
 
 /api/video-plans/{id:guid}/package GET
+  para que serve: Exporta a pauta em JSON para um GPT ou Claude preencher.
   endereço id: Guid
+  usa ApiError.Result
   escreve VideoPlanPackage
   responde File
-  responde Json { code: string?; error: string? }
   responde Ok VideoPlanPackage
 
 /api/video-plans/{id:guid}/package/apply POST
+  para que serve: Grava a pauta devolvida por um GPT ou Claude como revisão nova. Exige o código da prévia.
   endereço id: Guid
   aceita application/json ApplyVideoPlanPackageRequest
+  usa ApiError.Result
   lê ApplyVideoPlanPackageRequest
   responde Created VideoPlanDetail
-  responde Json { code: string?; error: string? }
   responde Ok VideoPlanDetail
 
 /api/video-plans/{id:guid}/package/preview POST
+  para que serve: Confere a pauta devolvida por um GPT ou Claude e dá o código para gravar. Não grava.
   endereço id: Guid
   aceita application/json ApplyVideoPlanPackageRequest
+  usa ApiError.Result
   lê ApplyVideoPlanPackageRequest
-  responde Json { code: string?; error: string? }
   responde Ok VideoPlanPreview
 
 /api/video-plans/{id:guid}/revisions POST
+  para que serve: Salva uma revisão nova da pauta. Com dryRun, só confere.
   endereço id: Guid
   consulta dryRun: bool??
   aceita application/json ReviseVideoPlanRequest
@@ -1820,12 +2133,14 @@
   lê ReviseVideoPlanRequest
 
 /api/video-plans/{id:guid}/revisions/{revisionId:guid} GET
+  para que serve: Lê uma revisão da pauta.
   endereço id: Guid
   endereço revisionId: Guid
-  responde Json { code: string?; error: string? }
+  usa ApiError.Result
   responde Ok VideoPlanRevisionDetail
 
 /api/video-plans/{id:guid}/theme-review POST
+  para que serve: Grava a decisão de uma pessoa sobre o tema da pauta. Agente não deve chamar: peça a decisão à pessoa.
   endereço id: Guid
   consulta dryRun: bool??
   aceita application/json ReviewVideoPlanThemeRequest
@@ -1835,15 +2150,13 @@
 ---- ajudantes ----
 
 AnimationEndpoints.Handle
-  responde Json { code: string?; error: string? }
-  responde Json { code: string?; error: string?; assetId: string? }
-  responde Json { code: string?; error: string?; expected: Guid?; actual: Guid? }
-  responde Json { code: string?; error: string?; expected: string?; actual: string? }
-  responde Json { code: string?; error: string?; expected: string?; actual: string?; issues: AnimationIssue[]? }
-  responde Json { code: string?; error: string?; failure: AnimationRenderFailure? }
-  responde Json { code: string?; error: string?; hint: string?; errors: int; warnings: int; issues: AnimationIssue[]? }
-  responde Json { code: string?; error: string?; hint: string?; issues: AnimationIssue[]? }
-  responde Json { code: string?; error: string?; issues: AnimationIssue[]? }
+  escreve object
+  monta { assetId: string? }
+  monta { errors: int; warnings: int }
+  monta { expected: Guid?; actual: Guid? }
+  monta { expected: string?; actual: string? }
+  monta { failure: AnimationRenderFailure? }
+  responde Json ApiErrorBody
 
 AnimationEndpoints.StatusBody
   monta { blocking: bool; errors: int; warnings: int; issues: AnimationIssue[]? }
@@ -1854,30 +2167,20 @@ AnimationEndpoints.Summary
   monta { durationFrames: int; durationSeconds: double; fps: int; brand: string?; documentVersion: int; narration: bool; musicTrackId: string?; sonify: bool; scenes: { index: int; id: string?; name: string?; kind: string?; template: AnimationEntryReference?; startFrame: int; endFrame: int; durationFrames: int; middleFrame: int; layers: int? }[]? }
   monta { index: int; id: string?; name: string?; kind: string?; template: AnimationEntryReference?; startFrame: int; endFrame: int; durationFrames: int; middleFrame: int; layers: int? }
 
-MotionEndpoints.Handle
-  responde BadRequest { error: string? }
-  responde Conflict { error: string? }
-  responde NotFound { error: string? }
-  responde Problem
+ApiError.Result
+  escreve object
+  responde Json ApiErrorBody
 
-OpportunityEndpoints.ExecuteAsync
-  responde BadRequest { code: string?; error: string? }
-  responde Json { code: string?; error: string? }
+EditorialEndpoints.InvalidMetrics
+  escreve object
+  monta { errors: CandidateValidationError[]? }
+  responde Json ApiErrorBody
 
 ProductionEndpoints.WriteAsync
+  escreve object
   responde Created ProductionDetail
-  responde Json { code: string?; error: string? }
+  responde Json ApiErrorBody
   responde Ok ProductionDetail
-
-RadarEndpoints.Download
-  responde File
-  responde NotFound
-
-RadarEndpoints.Handle
-  responde BadRequest { error: string? }
-  responde Conflict { error: string? }
-  responde Json { error: string? }
-  responde NotFound { error: string? }
 
 RadarStore.ImportAsync
   escreve { id: Guid; mode: string?; researchedAt: DateTimeOffset; importedAt: DateTimeOffset; sha256: string? }
@@ -1888,26 +2191,23 @@ SequenceAssemblyContract.Parse
   lê Envelope
 
 SequenceEndpoints.RunResultAsync
-  responde BadRequest Refused
-  responde BadRequest RefusedOperation
-  responde BadRequest { code: string?; error: string?; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; operationIndex: int; field: string?; reason: string?; accepts: object[]? }
-  responde BadRequest { code: string?; error: string?; problems: MontageProblem[]? }
-  responde Conflict { error: string? }
-  responde Json { code: string?; error: string? }
-  responde NotFound Refused
-  responde UnprocessableEntity Refused
-  responde UnprocessableEntity { error: string? }
+  escreve object
+  monta { field: string?; reason: string?; accepts: object[]? }
+  monta { operationIndex: int }
+  monta { operationIndex: int; field: string?; reason: string?; accepts: object[]? }
+  monta { operationIndex: int; refusal: EditRefusal? }
+  monta { problems: MontageProblem[]? }
+  responde Json ApiErrorBody
 
-SourceEndpoints.RunAsync
-  responde BadRequest { error: string? }
-  responde Conflict { error: string? }
-  responde NotFound { error: string? }
-  responde UnprocessableEntity { error: string? }
+VerticalAdModule.Error
+  escreve object
+  monta { errors: VerticalAdContractError[]? }
+  responde Json ApiErrorBody
 
 VideoPlanEndpoints.WriteOrPreviewAsync
+  escreve object
   responde Created VideoPlanDetail
-  responde Json { code: string?; error: string? }
+  responde Json ApiErrorBody
   responde Ok VideoPlanDetail
   responde Ok VideoPlanPreview
 
@@ -1933,6 +2233,7 @@ AnimationRenderFailure { code: string; message: string; exitCode: int?; detail: 
 AnimationRenderOverlay { startFrame: int; endFrame: int; frames: int às vezes só entra }
 AnimationRenderWarning { code: string; message: string }
 AnimationRevision { id: Guid; projectId: Guid; number: int; documentSha256: string; documentBytes: long; manifestSha256: string; durationFrames: int; sceneCount: int; warnings: AnimationIssue[]; createdAt: DateTimeOffset }
+ApiErrorBody { code: string; error: string; hint: string? às vezes; issues: object? às vezes; more: {string: JsonElement}? }
 ApplyVideoPlanPackageRequest { package: VideoPlanPackage?; actor: ProductionActor?; previewToken: string?; e mais nada }
 AssemblyCaptionPreview { operationIndex: int; startFrame: long; endFrame: long }
 AssemblyChangeSet<Guid> { added: Guid[]; removed: Guid[]; changed: Guid[] }
@@ -2073,7 +2374,8 @@ HandoffVideoPlanRequest { expectedRevisionId: Guid; confirmed: bool; actor: Prod
 ImportResearchDossierRequest { package: ResearchImportPackage?; actor: ProductionActor?; e mais nada }
 Input { name: string?; grade: JsonElement? }
 InsertSegment { newSegmentId: Guid; editRevisionId: Guid? obrigatório; atFrame: long obrigatório; placement: string; words: WordRange? }
-JobDto { id: Guid; kind: string; status: string; projectId: Guid?; clipId: Guid?; analysisRunId: Guid?; progress: int; errorMessage: string?; createdAt: DateTimeOffset; startedAt: DateTimeOffset?; completedAt: DateTimeOffset?; stage: string?; downloadedBytes: long?; totalBytes: long?; speedBytesPerSecond: double?; etaSeconds: int?; activityAt: DateTimeOffset?; timings: {string: PipelineStageTiming}?; waitReason: string? }
+JobDto { id: Guid; kind: string; status: string; projectId: Guid?; clipId: Guid?; analysisRunId: Guid?; progress: int; errorMessage: string?; createdAt: DateTimeOffset; startedAt: DateTimeOffset?; completedAt: DateTimeOffset?; stage: string?; downloadedBytes: long?; totalBytes: long?; speedBytesPerSecond: double?; etaSeconds: int?; activityAt: DateTimeOffset?; timings: {string: PipelineStageTiming}?; waitReason: string?; project: JobProject? }
+JobProject { type: string; id: string; name: string }
 KeepSourceRequest { requestId: Guid; marginSeconds: decimal?; extraRanges: SourceRange[]? }
 LayoutCaption { segmentId: Guid; cueId: string; text: string?; position: CaptionPosition?; clearPosition: bool }
 LibraryDto { kinds: {string: string}; items: LibraryItemDto[]; notices: string[] }
@@ -2232,8 +2534,6 @@ RadarScriptRef { key: string; title: string }
 RadarStatusUpdate { expectedStatus: string; status: string }
 RadarWorkspace { ideas: RadarIdeaEntry[]; runs: RadarRun[] }
 RedoAssembly {  }
-Refused { error: string; refusal: EditRefusal? às vezes }
-RefusedOperation { error: string; operationIndex: int; refusal: EditRefusal? às vezes; code: string }
 RefusedTranscription { model: string; sequential: bool às vezes; reason: string }
 ReleaseSourceRequest { confirm: bool; deleteOriginal: bool; sourceBytes: long }
 RenderRequest { profile: string obrigatório; startFrame: int?; endFrame: int? }

@@ -1,4 +1,3 @@
-using ClipForge.Api.Data;
 using ClipForge.Api.Models;
 using ClipForge.Api.Services;
 using Microsoft.EntityFrameworkCore;
@@ -121,11 +120,9 @@ public sealed class ClipProductionPipelineTests
         Directory.CreateDirectory(root);
         try
         {
-            var options = new DbContextOptionsBuilder<AppDbContext>()
-                .UseSqlite($"Data Source={Path.Combine(root, "pipeline.db")}").Options;
-            await using (var setup = new AppDbContext(options))
+            var factory = TestDatabase.New(Path.Combine(root, "pipeline.db"));
+            await using (var setup = factory.CreateDbContext())
             {
-                await setup.Database.EnsureCreatedAsync();
                 setup.Projects.Add(new Project
                 {
                     Id = Guid.Parse("ec40428e-5df3-46ea-8809-68602b9ff089"),
@@ -137,7 +134,6 @@ public sealed class ClipProductionPipelineTests
                 });
                 await setup.SaveChangesAsync();
             }
-            var factory = new PipelineDbFactory(options);
             var paths = new AppPaths(Path.Combine(root, "data"));
             var configuration = new ConfigurationBuilder().AddInMemoryCollection().Build();
             var runner = new FailingProcessRunner();
@@ -156,22 +152,15 @@ public sealed class ClipProductionPipelineTests
             Assert.Single(first.Created);
             Assert.Single(first.Failures);
             Assert.Equal(first.Created[0].Clip.Id, retry.Created[0].Clip.Id);
-            await using var verification = new AppDbContext(options);
+            await using var verification = factory.CreateDbContext();
             Assert.Equal(1, await verification.Clips.CountAsync());
             Assert.Equal(1, await verification.Jobs.CountAsync());
             Assert.Contains("preparation", PipelineTimings.Read((await verification.Jobs.SingleAsync()).StageTimingsJson));
         }
         finally
         {
-            Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
             if (Directory.Exists(root)) Directory.Delete(root, true);
         }
-    }
-
-    private sealed class PipelineDbFactory(DbContextOptions<AppDbContext> options) : IDbContextFactory<AppDbContext>
-    {
-        public AppDbContext CreateDbContext() => new(options);
-        public Task<AppDbContext> CreateDbContextAsync(CancellationToken cancellationToken = default) => Task.FromResult(CreateDbContext());
     }
 
     private sealed class FailingProcessRunner : IExternalProcessRunner

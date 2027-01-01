@@ -2,7 +2,7 @@
 
 Many cuts at once, each a single interval showing the whole picture, with one look for all. For split screen, a followed person or joined moments, use [composed-clip.md](composed-clip.md).
 
-Contents: [What happens by itself](#what-happens-by-itself) · [Appearance is the user's choice](#appearance-is-the-users-choice) · [Workflow](#workflow) · [Commands](#commands) · [Candidate eligibility](#candidate-eligibility) · [Rendering and outputs](#rendering-and-outputs) · [Boundaries](#boundaries)
+Contents: [What happens by itself](#what-happens-by-itself) · [Appearance is the user's choice](#appearance-is-the-users-choice) · [Workflow](#workflow) · [Commands](#commands) · [Without the helper](#without-the-helper) · [Candidate eligibility](#candidate-eligibility) · [Rendering and outputs](#rendering-and-outputs) · [Boundaries](#boundaries)
 
 Use the local API and the helper. Never reproduce the FFmpeg/ASS pipeline outside ClipForge.
 
@@ -61,6 +61,15 @@ Background, badge, title and bar, each one optional and sent only when given:
 
 The styles above are examples of syntax, not suggestions. Use `--no-subtitles` when the chosen style has no captions; it removes only the captions, never the badge, the title or the bar.
 
+## Without the helper
+
+The helper covers the normal work. To call the API yourself, or to change the helper, [look the route up](../../rotas-da-api.md) with `^/api/candidates` and `^/api/projects/.*clips`; its types give every field. What the route does not say:
+
+- Approving a candidate and creating a cut are the same mutation as `--apply`: show the plan and have the authorization first.
+- `POST /projects/{projectId}/clips/batch` takes a `requestId` of yours. Keep it and send the same one again when the answer is lost; a new one makes the cuts twice.
+- Read `failures` too: a batch is accepted even when some items failed. Follow each item of `jobs` by its ID.
+- `captionStyle` and `appearance` left out mean the old look, not «no style». Send what the user chose; the accepted values are in [caption-styles.md](caption-styles.md).
+
 ## Candidate eligibility
 
 - The default candidate set is current-transcript, deduplication-kept, ranked `selected` or `not_selected`, not human-rejected, and not already promoted.
@@ -76,7 +85,6 @@ The styles above are examples of syntax, not suggestions. Use `--no-subtitles` w
 - Downloaded source videos belong in `Clips\Originais`; treat them as inputs, never as completed clip outputs.
 - Available styles are `karaoke`, `minimal`, `tiktok`, `gaming`, `mrbeast`, `clean`, and `custom`.
 - For style behavior and customization constraints, read [caption-styles.md](caption-styles.md).
-- For endpoint contracts of simple cuts or when changing the helper, read [cuts-api.md](cuts-api.md).
 
 ## Boundaries
 

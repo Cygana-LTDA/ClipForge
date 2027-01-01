@@ -85,6 +85,11 @@ def test_every_suite_has_a_first_guess_of_its_time():
     (["backend/src/ClipForge.Api/Services/Scheduling/JobResourceTable.cs"],
      {"scheduler": suite_map.SCHEDULER_TESTS, "api": []}),
     (["backend/tests/ClipForge.Api.Tests/JobMemoryTests.cs"], {"scheduler": suite_map.SCHEDULER_TESTS, "api": [], "scripts": ["test_map_reads.py", "test_suite_map.py"]}),
+    # a word of a route changes the record, and only who reads it runs; the other files of the folder still call them all
+    (["backend/tests/ClipForge.Api.Tests/Fixtures/api-routes.txt"],
+     {"api": ["--filter", "FullyQualifiedName~RouteRecordTests|FullyQualifiedName~RouteListTests|FullyQualifiedName~ApiPipelineTests|FullyQualifiedName~ApiEmptyBodyTests"], "scripts": ["test_docs_index.py"]}),
+    (["backend/tests/ClipForge.Api.Tests/RouteRecord.cs"], {"api": [], "scripts": ["test_map_reads.py", "test_suite_map.py"]}),
+    (["backend/tests/ClipForge.Api.Tests/Fixtures/outro.txt"], {"api": []}),
     # what a test of another module reads
     (["backend/tests/ClipForge.Core.Tests/Fixtures/word-box.json"], {"core": [], "frontend": ["tests/sequenceWordBox.test.ts"]}),
     (["animation/src/lint/motion.ts"], {"animation": [], "animation-render": [], "frontend": [], "scene3d": ["test_flash.py"]}),
@@ -212,6 +217,13 @@ def test_only_the_exported_packages_at_the_root_need_no_suite(name, free):
 def test_two_contract_filters_of_one_project_are_joined():
     plan, _ = suite_map.plan_changed(["animation/fixtures/a.json", "verticalad/scripts/comum/adlib.py"])
     assert plan["core"] == ["--filter", "FullyQualifiedName~Animation|FullyQualifiedName~VerticalAdEdit"]
+
+
+def test_the_record_of_the_routes_calls_every_class_that_reads_it():
+    tests = common.ROOT / "backend" / "tests" / "ClipForge.Api.Tests"
+    readers = {path.stem for path in tests.glob("**/*.cs") if {"bin", "obj"}.isdisjoint(path.parts)
+               and re.search(r"api-routes\.txt|ApiPipelineTests\.Routes\b", path.read_text(encoding="utf-8-sig"))}
+    assert readers == set(suite_map.API_ROUTES_READERS)
 
 
 def test_the_contract_runs_every_class_that_reads_its_fixtures():

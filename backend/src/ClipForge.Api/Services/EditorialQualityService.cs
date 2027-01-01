@@ -100,7 +100,7 @@ public sealed class EditorialQualityService(IDbContextFactory<AppDbContext> fact
         var candidate = await db.ClipCandidates.AsNoTracking()
             .Include(item => item.AnalysisRun)
             .FirstOrDefaultAsync(item => item.Id == candidateId, ct)
-            ?? throw new KeyNotFoundException("Candidato não encontrado.");
+            ?? throw new KeyNotFoundException(NotFoundSentences.NoCandidate);
 
         if (request.RedundantWithCandidateId == candidateId)
             throw new ArgumentException("Um candidato não pode ser redundante consigo mesmo.", nameof(request));
@@ -143,7 +143,7 @@ public sealed class EditorialQualityService(IDbContextFactory<AppDbContext> fact
     {
         await using var db = await factory.CreateDbContextAsync(ct);
         if (!await db.ClipCandidates.AsNoTracking().AnyAsync(item => item.Id == candidateId, ct))
-            throw new KeyNotFoundException("Candidato não encontrado.");
+            throw new KeyNotFoundException(NotFoundSentences.NoCandidate);
         return (await db.EditorialQualityEvaluations.AsNoTracking()
                 .Where(item => item.ClipCandidateId == candidateId)
                 .ToListAsync(ct))

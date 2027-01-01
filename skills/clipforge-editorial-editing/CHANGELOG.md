@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.38.1 (2027-01-01)
+
+- **Cor pela API mais curta (2027-01-01).** Saiu o que a rota e a frase do erro já dizem; ficaram a ordem, as escolhas e as armadilhas. Para que serve cada rota se procura em [`rotas-da-api.md`](../rotas-da-api.md).
+
 ## 1.38.0 (2026-12-30)
 
 - **Música e legenda na linha do tempo:** arraste o meio para mudar de lugar e as bordas para mudar o começo e o fim. A legenda feita da fala para na palavra, e a tela diz qual.

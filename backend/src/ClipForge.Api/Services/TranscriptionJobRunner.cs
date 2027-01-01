@@ -13,6 +13,7 @@ public sealed class TranscriptionJobRunner(AppPaths paths, TranscriptService tra
     internal JobDefinition Definition => new(JobKinds.Transcribe, Lane, RunAsync)
     {
         Demand = new(JobWeight.Speech, "whisper-api"),
+        ProjectsAsync = RecordedJobProjects.Find,
         TurnAsync = (_, job, _) =>
         {
             var model = TranscriptionOrder.Of(job).Retake?.Model ?? TranscriptService.DefaultWhisperFrom(configuration).Model;
@@ -35,7 +36,7 @@ public sealed class TranscriptionJobRunner(AppPaths paths, TranscriptService tra
 
     private async Task RunAsync(AppDbContext db, Job job, CancellationToken ct)
     {
-        var project = await db.Projects.FindAsync([job.ProjectId!.Value], ct) ?? throw new InvalidOperationException("Projeto não encontrado.");
+        var project = await db.Projects.FindAsync([job.ProjectId!.Value], ct) ?? throw new InvalidOperationException(NotFoundSentences.NoProject);
         var revisionId = Guid.NewGuid();
         var folder = paths.Project(project.Id);
         var output = Path.Combine(folder, "transcript", "revisions", revisionId.ToString("N"));

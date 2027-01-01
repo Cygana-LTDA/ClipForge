@@ -207,7 +207,7 @@ public sealed partial class SequenceReviewTests
         finally { paused.TrySetResult(); }
     }
 
-    private async Task<Guid> SeedContextTranscriptAsync(Factory factory, Guid project, string source)
+    private async Task<Guid> SeedContextTranscriptAsync(TestDatabase factory, Guid project, string source)
     {
         var path = Path.Combine(_root, "transcript-sintetica.json");
         var words = Enumerable.Range(0, 48).Select(index => new
@@ -231,7 +231,7 @@ public sealed partial class SequenceReviewTests
         return id;
     }
 
-    private async Task<WebApplication> StartContextApiAsync(Factory factory, AppPaths paths, SequenceService sequences)
+    private async Task<WebApplication> StartContextApiAsync(TestDatabase factory, AppPaths paths, SequenceService sequences)
     {
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions { ContentRootPath = _root, EnvironmentName = "Testing" });
         builder.WebHost.UseUrls("http://127.0.0.1:0");

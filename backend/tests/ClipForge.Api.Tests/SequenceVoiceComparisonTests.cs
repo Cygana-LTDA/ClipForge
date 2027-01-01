@@ -1,4 +1,3 @@
-using ClipForge.Api.Data;
 using ClipForge.Api.Models;
 using ClipForge.Api.Services;
 using ClipForge.Api.Services.Audio;
@@ -30,11 +29,10 @@ public sealed partial class SequenceVoiceRenderTests
     {
         var source = await SourceAsync(48_000, 2);
         var paths = new AppPaths(Path.Combine(folder, "data"));
-        var factory = new Contexts(Path.Combine(paths.Root, "database", "voice.db"));
+        var factory = TestDatabase.New(Path.Combine(paths.Root, "database", "voice.db"));
         var project = Guid.NewGuid();
         await using (var db = factory.CreateDbContext())
         {
-            await db.Database.MigrateAsync();
             db.Projects.Add(new() { Id = project, Name = "Voz sintética", OriginalFileName = "fonte.mov", SourcePath = source, DurationSeconds = Seconds });
             await db.SaveChangesAsync();
         }
@@ -104,15 +102,6 @@ public sealed partial class SequenceVoiceRenderTests
         {
             var opened = await service.OpenAsync(project, revision, of.Id, default);
             await using (opened.Stream) return await DecodeAsync(opened.Stream.Name);
-        }
-    }
-
-    private sealed class Contexts(string path) : IDbContextFactory<AppDbContext>
-    {
-        public AppDbContext CreateDbContext()
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            return new(new DbContextOptionsBuilder<AppDbContext>().UseSqlite($"Data Source={path};Pooling=False").Options);
         }
     }
 }

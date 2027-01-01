@@ -3,7 +3,6 @@ using ClipForge.Api.Models;
 using ClipForge.Api.Services;
 using ClipForge.Api.Services.Planning;
 using ClipForge.Api.Services.Production;
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
 namespace ClipForge.Api.Tests;
@@ -18,7 +17,6 @@ public sealed class VideoPlanServiceTests
     public async Task Manual_plan_is_searchable_and_its_ordered_content_and_history_survive_reopening()
     {
         using var store = new PlanningSandbox();
-        await store.MigrateAsync();
         var service = store.OpenPlans();
         var initial = (await service.CreateAsync(new(Initial), "create", Ct)).Detail;
         Assert.Null(initial.OpportunityId);
@@ -67,7 +65,6 @@ public sealed class VideoPlanServiceTests
     public async Task Concurrent_edits_have_one_winner_and_retries_keep_a_single_revision()
     {
         using var store = new PlanningSandbox();
-        await store.MigrateAsync();
         var creates = await Task.WhenAll(
             Task.Run(() => store.OpenPlans().CreateAsync(new(Initial, Agent), "same-create", Ct), Ct),
             Task.Run(() => store.OpenPlans().CreateAsync(new(Initial, Agent), "same-create", Ct), Ct));
@@ -105,7 +102,6 @@ public sealed class VideoPlanServiceTests
     public async Task Package_requires_preview_for_exact_document_and_replay_survives_api_restart()
     {
         using var store = new PlanningSandbox();
-        await store.MigrateAsync();
         var service = store.OpenPlans();
         var plan = (await service.CreateAsync(new(Initial), "create", Ct)).Detail;
         var exported = await service.ExportPackageAsync(plan.Id, Ct);
@@ -147,7 +143,6 @@ public sealed class VideoPlanServiceTests
     public async Task Handoff_requires_current_human_decision_and_retains_source_of_single_production()
     {
         using var store = new PlanningSandbox();
-        await store.MigrateAsync();
         var service = store.OpenPlans();
         var ready = Initial with { Audience = "Curiosos", TargetDurationSeconds = 420, Status = "ready_for_review" };
         var initial = (await service.CreateAsync(new(ready), "create", Ct)).Detail;
@@ -200,7 +195,6 @@ public sealed class VideoPlanServiceTests
     public async Task Optional_opportunity_and_materials_are_validated_before_writing()
     {
         using var store = new PlanningSandbox();
-        await store.MigrateAsync();
         var service = store.OpenPlans();
         var opportunityId = Guid.NewGuid();
         var nonexistent = await Assert.ThrowsAsync<ProductionRequestException>(() =>
@@ -230,31 +224,18 @@ public sealed class VideoPlanServiceTests
     {
         private readonly DirectoryInfo root = Directory.CreateTempSubdirectory("clipforge-video-plans-");
         private readonly AppPaths paths;
-        private readonly SandboxFactory factory;
+        private readonly TestDatabase factory;
 
         internal PlanningSandbox()
         {
             paths = new AppPaths(Path.Combine(root.FullName, "data"));
-            var dbPath = Path.Combine(paths.Root, "database", "clipforge.db");
-            var connection = new SqliteConnectionStringBuilder { DataSource = dbPath, Pooling = false, ForeignKeys = true };
-            factory = new SandboxFactory(new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection.ToString()).Options);
+            factory = TestDatabase.New(Path.Combine(paths.Root, "database", "clipforge.db"));
         }
 
         internal AppDbContext OpenDb() => factory.CreateDbContext();
         internal ProductionProjectService OpenProduction() => new(factory, new ProductionArtifactStore(paths), TimeProvider.System);
         internal VideoPlanService OpenPlans() => new(factory, OpenProduction(), TimeProvider.System);
 
-        internal async Task MigrateAsync()
-        {
-            await using var db = OpenDb();
-            await db.Database.MigrateAsync(Ct);
-        }
-
         public void Dispose() => root.Delete(recursive: true);
-    }
-
-    private sealed class SandboxFactory(DbContextOptions<AppDbContext> options) : IDbContextFactory<AppDbContext>
-    {
-        public AppDbContext CreateDbContext() => new(options);
     }
 }

@@ -10,6 +10,7 @@ internal static class RetiredAnalysisJob
     {
         Retired = "A seleção editorial local foi removida; este job histórico não será retomado.",
         CleanupAsync = CloseRunAsync,
+        ProjectsAsync = RecordedJobProjects.Find,
     };
 
     private static async Task CloseRunAsync(AppDbContext db, Job job, string status, string error, CancellationToken ct)

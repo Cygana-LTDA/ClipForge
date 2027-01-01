@@ -25,14 +25,15 @@ public sealed record DownloadBatchSummary(Guid Id, DateTimeOffset CreatedAt, int
 
 /// <summary>Persists the authorized row requests and their job IDs so a browser can reconnect after closing the dialog.</summary>
 public sealed class DownloadBatchService(DownloadImportCoordinator imports, AppPaths paths, IDbContextFactory<AppDbContext> factory,
-    DownloadProgressStore progress, ILogger<DownloadBatchService> logger) : BackgroundService
+    DownloadProgressStore progress, ILogger<DownloadBatchService> logger, TimeProvider? clock = null) : BackgroundService
 {
     public const int MaximumItems = 20;
     private const string Pending = "pending";
     private const string Rejected = "rejected";
     private const string Submitted = "submitted";
     private const string Existing = "existing";
-    private readonly SemaphoreSlim gate = new(1);
+    private readonly FolderTurn gate = new(paths.SafeUnderRoot(Path.Combine(paths.Root, "download-batches", "writing.lock")),
+        () => new DownloadBatchConflictException("Outro ClipForge aberto está mexendo nos lotes de download. Espere alguns segundos e tente de novo. Se continuar, feche o outro.")) { Clock = clock ?? TimeProvider.System };
     private readonly Channel<Guid> intake = Channel.CreateUnbounded<Guid>(new UnboundedChannelOptions { SingleReader = true });
     private string Root => paths.SafeUnderRoot(Path.Combine(paths.Root, "download-batches"));
 
@@ -48,8 +49,7 @@ public sealed class DownloadBatchService(DownloadImportCoordinator imports, AppP
 
         var fingerprint = Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(request.Items)));
         Batch batch;
-        await gate.WaitAsync(ct);
-        try
+        using (await gate.TakeAsync(ct))
         {
             var existing = await ReadAsync(request.Id, ct);
             if (existing is not null && existing.Fingerprint != fingerprint)
@@ -58,7 +58,6 @@ public sealed class DownloadBatchService(DownloadImportCoordinator imports, AppP
             batch = existing ?? new(request.Id, DateTimeOffset.UtcNow, fingerprint, request.Items.Select(Validate).ToArray());
             if (existing is null) await WriteAsync(batch, ct);
         }
-        finally { gate.Release(); }
 
         if (batch.Items.Any(item => item.Status == Pending)) intake.Writer.TryWrite(batch.Id);
         return await ToDtoAsync(batch, ct);
@@ -83,8 +82,7 @@ public sealed class DownloadBatchService(DownloadImportCoordinator imports, AppP
 
     public async Task<bool> RetryAsync(Guid id, int index, CancellationToken ct)
     {
-        await gate.WaitAsync(ct);
-        try
+        using (await gate.TakeToReadAsync(ct))
         {
             var batch = await ReadAsync(id, ct);
             if (batch is null || index < 0 || index >= batch.Items.Length) return false;
@@ -103,7 +101,6 @@ public sealed class DownloadBatchService(DownloadImportCoordinator imports, AppP
             batch.Items[index] = item with { Status = Pending, Error = null, JobId = null, ProjectId = null };
             await WriteAsync(batch, ct);
         }
-        finally { gate.Release(); }
         intake.Writer.TryWrite(id);
         return true;
     }
@@ -115,9 +112,7 @@ public sealed class DownloadBatchService(DownloadImportCoordinator imports, AppP
         if (Directory.Exists(Root))
         {
             foreach (var path in Directory.EnumerateFiles(Root, "*.json"))
-                if (Guid.TryParseExact(Path.GetFileNameWithoutExtension(path), "N", out var id) &&
-                    await ReadSnapshotAsync(id, stoppingToken) is { } batch && batch.Items.Any(item => item.Status == Pending))
-                    intake.Writer.TryWrite(id);
+                if (Guid.TryParseExact(Path.GetFileNameWithoutExtension(path), "N", out var id)) intake.Writer.TryWrite(id);
         }
 
         await foreach (var id in intake.Reader.ReadAllAsync(stoppingToken))
@@ -132,24 +127,28 @@ public sealed class DownloadBatchService(DownloadImportCoordinator imports, AppP
 
     private async Task SubmitPendingAsync(Guid id, CancellationToken ct)
     {
-        var initial = await ReadSnapshotAsync(id, ct);
-        if (initial is null) return;
+        var initial = await ReadInTurnAsync(id, ct);
+        if (initial is null || initial.Items.All(item => item.Status != Pending)) return;
         for (var index = 0; index < initial.Items.Length; index++)
         {
-            var snapshot = await ReadSnapshotAsync(id, ct);
+            var snapshot = await ReadInTurnAsync(id, ct);
             if (snapshot?.Items[index] is not { Status: Pending } item) continue;
             var result = await SubmitItemAsync(item, ct);
 
-            await gate.WaitAsync(ct);
-            try
+            // The job already exists: giving up here would leave its row waiting until the program is opened again.
+            using (await gate.TakeHoweverLongAsync(ct))
             {
                 // Reload after resolving metadata so a simultaneous retry of another row is not overwritten.
                 var latest = await ReadAsync(id, ct) ?? throw new InvalidOperationException("Lote indisponível.");
                 latest.Items[index] = result;
                 await WriteAsync(latest, ct);
             }
-            finally { gate.Release(); }
         }
+    }
+
+    private async Task<Batch?> ReadInTurnAsync(Guid id, CancellationToken ct)
+    {
+        using (await gate.TakeHoweverLongAsync(ct)) return await ReadAsync(id, ct);
     }
 
     private async Task<Item> SubmitItemAsync(Item item, CancellationToken ct)
@@ -236,9 +235,7 @@ public sealed class DownloadBatchService(DownloadImportCoordinator imports, AppP
     {
         // On Windows a reader can keep the old file open while its receipt is replaced.
         // Serialize snapshots with writes so a concurrent status poll cannot interrupt promotion.
-        await gate.WaitAsync(ct);
-        try { return await ReadAsync(id, ct); }
-        finally { gate.Release(); }
+        using (await gate.TakeToReadAsync(ct)) return await ReadAsync(id, ct);
     }
 
     private async Task<Batch?> ReadAsync(Guid id, CancellationToken ct)
@@ -256,7 +253,7 @@ public sealed class DownloadBatchService(DownloadImportCoordinator imports, AppP
     {
         Directory.CreateDirectory(Root);
         var path = PathFor(batch.Id);
-        var pending = path + ".tmp";
+        var pending = $"{path}.{Guid.NewGuid():N}.tmp";
         try
         {
             await File.WriteAllBytesAsync(pending, JsonSerializer.SerializeToUtf8Bytes(batch), ct);

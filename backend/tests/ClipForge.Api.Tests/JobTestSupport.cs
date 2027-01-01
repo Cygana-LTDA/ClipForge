@@ -1,14 +1,31 @@
+using System.Reflection;
 using ClipForge.Api.Data;
 using ClipForge.Api.Models;
 using ClipForge.Api.Services;
 using ClipForge.Api.Services.Narration;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace ClipForge.Api.Tests;
+
+/// <summary>
+/// A theory over the kinds of job whose giving up and asking again it proves with <see cref="JobTestSupport.AskAgainAsync"/>. It is in the class that has what the
+/// kind needs, so a change in one area calls only its own, and JobDefinitionTests counts the kinds and fails when one is in none.
+/// </summary>
+[AttributeUsage(AttributeTargets.Method)]
+internal sealed class AsksAgainAttribute(params string[] kinds) : Xunit.Sdk.DataAttribute
+{
+    internal IReadOnlyList<string> Kinds => kinds;
+
+    /// <summary>One case with all the kinds, for who shares what is slow to make.</summary>
+    public bool Together { get; init; }
+
+    public override IEnumerable<object[]> GetData(MethodInfo test) => Together ? [[kinds]] : kinds.Select(kind => new object[] { kind });
+}
 
 /// <summary>What the program itself says of each kind of job, so that no test writes a lane or a weight of its own.</summary>
 internal static class JobTestSupport
@@ -31,16 +48,19 @@ internal static class JobTestSupport
     internal static T Service<T>() where T : notnull => Program.Value.GetRequiredService<T>();
 
     /// <summary>What the program says of the kind, with a work that the test chooses. Returns when the queue has let the job go.</summary>
-    internal static async Task FinishAsync(AnimationSandbox sandbox, Job job, Func<JobQueue, AppDbContext, CancellationToken, Task> work)
+    internal static Task FinishAsync(AnimationSandbox sandbox, Job job, Func<JobQueue, AppDbContext, CancellationToken, Task> work) =>
+        FinishAsync(sandbox.Factory, sandbox.Progress, job.Kind, job.Id, work);
+
+    private static async Task FinishAsync(IDbContextFactory<AppDbContext> factory, DownloadProgressStore progress, string kind, Guid jobId, Func<JobQueue, AppDbContext, CancellationToken, Task> work)
     {
         JobQueue? queue = null;
         var finished = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        // The turn reads the document of the job, which these have not.
-        var definition = ByKind.Value[job.Kind] with { TurnAsync = null, RunAsync = (db, _, ct) => work(queue!, db, ct) };
-        queue = Queue(sandbox, definition);
+        // The turn reads the document of the job, which these have not, and what comes after the work is looked for in the database of the program.
+        var definition = ByKind.Value[kind] with { TurnAsync = null, FollowUpsAsync = null, RunAsync = (db, _, ct) => work(queue!, db, ct) };
+        queue = Queue(factory, progress, definition);
         queue.StageHook = (stage, id) =>
         {
-            if (stage == JobQueueStage.Finished && id == job.Id) finished.TrySetResult();
+            if (stage == JobQueueStage.Finished && id == jobId) finished.TrySetResult();
             return Task.CompletedTask;
         };
         await queue.StartAsync(default);
@@ -51,7 +71,7 @@ internal static class JobTestSupport
     /// <summary>The user gives it up, before its turn or in the middle of the work.</summary>
     internal static async Task CancelAsync(AnimationSandbox sandbox, Job job, bool running)
     {
-        if (!running) await Queue(sandbox, ByKind.Value[job.Kind]).CancelAsync(job.Id, default);
+        if (!running) await Queue(sandbox.Factory, sandbox.Progress, ByKind.Value[job.Kind]).CancelAsync(job.Id, default);
         else await FinishAsync(sandbox, job, async (queue, _, ct) =>
         {
             await queue.CancelAsync(job.Id, default);
@@ -70,13 +90,52 @@ internal static class JobTestSupport
     /// <summary>The program opens and closes, with a work of the kind that does nothing.</summary>
     internal static async Task StartAsync(AnimationSandbox sandbox, string kind)
     {
-        var queue = Queue(sandbox, ByKind.Value[kind] with { TurnAsync = null, RunAsync = (_, _, ct) => Task.Delay(Timeout.Infinite, ct) });
+        var queue = Queue(sandbox.Factory, sandbox.Progress, ByKind.Value[kind] with { TurnAsync = null, RunAsync = (_, _, ct) => Task.Delay(Timeout.Infinite, ct) });
         await queue.StartAsync(default);
         await queue.StopAsync(default);
     }
 
-    private static JobQueue Queue(AnimationSandbox sandbox, JobDefinition definition) =>
-        new(sandbox.Factory, [definition], sandbox.Progress, new ConfigurationBuilder().Build(), NullLogger<JobQueue>.Instance);
+    /// <summary>
+    /// The user asks for something, gives it up before its turn, asks again, gives up in the middle and asks once more while that one stops. Who asks again never gets the job
+    /// that was given up, and the last one is done. Each kind has a test that calls this, marked with <see cref="AsksAgainAttribute"/>.
+    /// </summary>
+    /// <param name="ask">Asks as the program does and says which job answers. Each call is a new request.</param>
+    /// <param name="stopping">For a kind that would write the same files as the one that stops: what it says to who asks meanwhile. Null when it makes another job at once.</param>
+    /// <param name="waiting">What has to be true while the last one waits and the one before it is gone.</param>
+    internal static async Task AskAgainAsync(string kind, IDbContextFactory<AppDbContext> factory, Func<Task<Guid>> ask, string? stopping = null, Func<Task>? waiting = null)
+    {
+        var progress = new DownloadProgressStore();
+        var first = await ask();
+        await Queue(factory, progress, ByKind.Value[kind]).CancelAsync(first, default);
+        var second = await ask();
+        var (third, said) = (Guid.Empty, (string?)null);
+        await FinishAsync(factory, progress, kind, second, async (queue, _, ct) =>
+        {
+            await queue.CancelAsync(second, default);
+            try { third = await ask(); }
+            catch (Exception refused) { said = refused.Message; }
+            ct.ThrowIfCancellationRequested();
+        });
+        if (stopping is null) Assert.Null(said);
+        else Assert.Contains(stopping, said);
+        if (third == Guid.Empty) third = await ask();
+        Assert.Equal(3, new[] { first, second, third }.Distinct().Count());
+        Assert.Equal([JobStatus.Cancelled, JobStatus.Cancelled, JobStatus.Queued], [await StatusAsync(first), await StatusAsync(second), await StatusAsync(third)]);
+        if (waiting is not null) await waiting();
+        await FinishAsync(factory, progress, kind, third, (_, _, _) => Task.CompletedTask);
+        Assert.Equal(JobStatus.Completed, await StatusAsync(third));
+
+        async Task<string> StatusAsync(Guid id)
+        {
+            await using var db = await factory.CreateDbContextAsync();
+            var job = await db.Jobs.AsNoTracking().SingleAsync(job => job.Id == id);
+            Assert.Equal(kind, job.Kind);
+            return job.Status;
+        }
+    }
+
+    private static JobQueue Queue(IDbContextFactory<AppDbContext> factory, DownloadProgressStore progress, JobDefinition definition) =>
+        new(factory, [definition], progress, new ConfigurationBuilder().Build(), NullLogger<JobQueue>.Instance);
 
     internal static Task<IDisposable> AcquireAsync(this HeavyWorkGate gate, string kind, CancellationToken ct, string? description = null, JobTurn? asked = null) =>
         gate.AcquireAsync(ByKind.Value[kind].Demand, ct, description, asked);

@@ -17,8 +17,8 @@ public sealed partial class RouteRecordTests
 {
     private const string RecordVariable = "CLIPFORGE_ROUTE_RECORD_DIR";
     private const string FileName = "api-routes.txt";
-    private const string Health = "app.MapGet(\"/api/health\", () => Results.Ok(new { status = \"ok\" }));";
-    private const string OnlyInDevelopment = "if (app.Environment.IsDevelopment()) app.MapOpenApi();";
+    private const string Health = "app.MapGet(\"/api/health\", () => Results.Ok(new { status = \"ok\" }))";
+    private const string OpenApi = "app.MapOpenApi();";
     private const string Copy = $"""
           Copy-Item "$env:{RecordVariable}\{FileName}" backend\tests\ClipForge.Api.Tests\Fixtures\{FileName}
           Remove-Item Env:{RecordVariable}
@@ -42,8 +42,10 @@ public sealed partial class RouteRecordTests
         var direct = OutOfAnArea(start);
         Assert.True(direct.Length == 0, $"Rota escrita direto no Program.cs, que este registro não vê. Ponha-a no Map… da área dela:\n{string.Join('\n', direct)}");
         // The program is read, so an area it stops calling is a lost route here too.
-        foreach (var area in Areas().Matches(start).Select(match => match.Groups[1].Value)) Map(app, area);
+        foreach (var area in Areas().Matches(start).Select(match => match.Groups[1].Value).Where(area => $"app.{area}();" != OpenApi)) Map(app, area);
         var now = RouteRecord.Of(app);
+        var silent = now.Split("\n\n").Where(block => block.StartsWith("/api/", StringComparison.Ordinal) && !block.Contains($"\n  {RouteRecord.Purpose}", StringComparison.Ordinal)).Select(block => block.Split('\n')[0]).ToArray();
+        Assert.True(silent.Length == 0, $"Rota que não diz para que serve. Ponha .WithSummary(\"…\") nela: uma frase curta, em português, com o que ela faz e o que não faz quando o nome engana:\n{string.Join('\n', silent)}");
 
         if (Environment.GetEnvironmentVariable(RecordVariable) is { Length: > 0 } folder)
         {
@@ -128,7 +130,7 @@ public sealed partial class RouteRecordTests
     [Fact]
     public void A_route_out_of_an_area_is_noticed()
     {
-        Assert.Empty(OutOfAnArea($"{OnlyInDevelopment}\r\n{Health}\r\napp.MapRadar();\r\napp.Run();"));
+        Assert.Empty(OutOfAnArea($"{OpenApi}\r\n{Health}\r\napp.MapRadar();\r\napp.Run();"));
         string[] direct = ["app.MapPost(\"/api/x\", () => 1);", "app.MapRadar(); app.MapGet(\"/api/x\", () => 1);", "routes.MapGroup(\"/api\")", ".MapFallback(() => 1);", "app.MapHub<Hub>(\"/x\");"];
         Assert.Equal(direct, OutOfAnArea($"{Health}\napp.MapRadar();\n{string.Join("\n    ", direct)}"));
     }
@@ -164,9 +166,9 @@ public sealed partial class RouteRecordTests
         map.Invoke(null, [app]);
     }
 
-    /// <summary>The lines of the program that map something and are neither an area nor the two known ones.</summary>
+    /// <summary>The lines of the program that map something and are neither an area nor the known one.</summary>
     private static string[] OutOfAnArea(string program) =>
-        [.. program.Split('\n').Select(line => line.Trim()).Where(line => AnyMap().IsMatch(line) && !Areas().IsMatch(line) && line is not (Health or OnlyInDevelopment))];
+        [.. program.Split('\n').Select(line => line.Trim()).Where(line => AnyMap().IsMatch(line) && !Areas().IsMatch(line) && line != Health)];
 
     /// <summary>The lines that left and the ones that came, each with its route; a repeated line counts as many times as it is there.</summary>
     private static string[] Differences(string recorded, string now)
@@ -184,7 +186,7 @@ public sealed partial class RouteRecordTests
         return [.. Without(was, isNow).Select(line => "- " + line), .. Without(isNow, was).Select(line => "+ " + line)];
     }
 
-    [GeneratedRegex(@"^app\.(Map\w+)\(\);\r?$", RegexOptions.Multiline)]
+    [GeneratedRegex(@"^ *app\.(Map\w+)\(\);\r?$", RegexOptions.Multiline)]
     private static partial Regex Areas();
 
     [GeneratedRegex(@"\.\s*Map\w*\s*[(<]")]

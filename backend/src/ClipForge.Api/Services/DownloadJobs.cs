@@ -8,9 +8,11 @@ namespace ClipForge.Api.Services;
 public sealed class DownloadJobs(AppPaths paths, MediaService media, YoutubeDownloadService youtube, DownloadedVideoStorage downloadedVideos,
     DownloadProgressStore downloadProgress, ILogger<DownloadJobs> logger)
 {
-    internal JobDefinition Video => new(JobKinds.Download, JobLane.Downloads, RunVideoAsync) { KeepsOutcome = true, CleanupAsync = CleanupVideoAsync };
+    internal JobDefinition Video => new(JobKinds.Download, JobLane.Downloads, RunVideoAsync)
+        { KeepsOutcome = true, CleanupAsync = CleanupVideoAsync, ProjectsAsync = RecordedJobProjects.Find };
 
-    internal JobDefinition Audio => new(JobKinds.DownloadAudio, JobLane.Downloads, RunAudioAsync) { KeepsOutcome = true, CleanupAsync = CleanupAudioAsync };
+    internal JobDefinition Audio => new(JobKinds.DownloadAudio, JobLane.Downloads, RunAudioAsync)
+        { KeepsOutcome = true, CleanupAsync = CleanupAudioAsync, ProjectsAsync = JobProjects.None };
 
     private async Task RunVideoAsync(AppDbContext db, Job job, CancellationToken ct)
     {

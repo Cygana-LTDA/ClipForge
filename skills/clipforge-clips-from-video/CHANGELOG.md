@@ -1,7 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.2.0 (2027-01-01)
 
+- **O manual das rotas saiu (2027-01-01).** `references/cuts-api.md` deixou de existir. O que a rota não diz está em `references/simple-cuts.md`, «Without the helper», e para que serve cada uma se procura em [`rotas-da-api.md`](../rotas-da-api.md).
 - **Mapa de planos e texto sobre rosto (2027-01-01).** `shot_map.py` diz onde a câmera corta, onde estão os rostos e propõe a janela de cada plano, com uma folha de imagens. A simulação avisa quando um título ou a legenda cobre um rosto. `aviso volume:` diz o que resolve em cada caso. `--replace-current` só anuncia a gravação que houve, também depois de voltar a uma versão antiga.
 - **O clipe montado diz o que o programa já sabe (2027-01-01).** `aviso volume:` quando o MP4 sai fora do volume ou do pico pedidos; vários quadros desenhados numa passada; simular aceita a versão antiga e avisa; `--replace-current` grava por cima da atual só quando pedido; onde `x` e `y` apontam no título e na legenda. Repetir `--replace-current` com o mesmo documento não grava outra versão.
 - **Fala e legenda do clipe montado (2027-01-01).** Nomes do vídeo antes de transcrever, ouvir de novo só um trecho, a janela que salta junto com o corte da câmera (`curve: hold`) e onde o bloco da legenda fecha (`endAtSentence`, `breakBefore`).

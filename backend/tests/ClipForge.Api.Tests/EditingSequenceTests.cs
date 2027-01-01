@@ -1,12 +1,10 @@
 using System.Security.Cryptography;
 using System.Text.Json;
-using ClipForge.Api.Data;
 using ClipForge.Api.Models;
 using ClipForge.Api.Services;
 using ClipForge.Api.Services.Editing;
 using ClipForge.Core.Editing;
 using ClipForge.Core.Transcripts;
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
@@ -44,7 +42,7 @@ public sealed class EditingSequenceTests : IAsyncLifetime
             {"start":0.61,"end":0.75,"text":"terceira"}]}]}
             """);
         var transcriptHash = Hash(transcriptPath);
-        var factory = new Factory(Path.Combine(_root, "legacy.db"));
+        var factory = new TestDatabase(Path.Combine(_root, "legacy.db"));
         var projectId = Guid.NewGuid();
         var clipId = Guid.NewGuid();
         var transcriptId = Guid.NewGuid();
@@ -105,7 +103,7 @@ public sealed class EditingSequenceTests : IAsyncLifetime
         var clipEdits = new EditRevisionService(factory);
         var next = await clipEdits.CreateAsync(clipId, new(originalEditId,
             edit with { Captions = edit.Captions with { Cues = [new("c1", .02, .31, "Legenda nova")] } }), default);
-        var reopened = OpenService(new Factory(factory.Path));
+        var reopened = OpenService(new TestDatabase(factory.Path));
         Assert.Equal(assembled.Revision.Id, (await reopened.GetStateAsync(projectId, default)).CurrentRevisionId);
         Assert.Equal(assembled.Revision.Id, (await reopened.SaveAsync(projectId, request, default)).Revision.Id);
         await Assert.ThrowsAsync<SequenceConflictException>(() => reopened.SaveAsync(projectId, request with { Name = "Mudou" }, default));
@@ -174,7 +172,7 @@ public sealed class EditingSequenceTests : IAsyncLifetime
         Assert.Equal(trimmed.StartFrame * 1600, mapped.Start);
         Assert.Equal(6_720, mapped.End - mapped.Start);
 
-        var newService = OpenService(new Factory(factory.Path));
+        var newService = OpenService(new TestDatabase(factory.Path));
         var reread = await newService.GetRevisionAsync(projectId, applied.Revision!.Id, default);
         Assert.Equal(JsonSerializer.Serialize(applied.Document), JsonSerializer.Serialize(reread.Document));
         Assert.Equal(applied.Revision.Id, (await newService.AssembleAsync(projectId, batch, false, default)).Revision!.Id);
@@ -199,7 +197,7 @@ public sealed class EditingSequenceTests : IAsyncLifetime
         var redone = await newService.AssembleAsync(projectId, redo, false, default);
         Assert.Equal(assembled.Revision.Id, redone.Revision!.RestoredFromRevisionId);
         // Another program, opened again, still knows what there is to redo.
-        var last = await OpenService(new Factory(factory.Path)).AssembleAsync(projectId, Batch(redone.Revision.Id, new RedoAssembly()), false, default);
+        var last = await OpenService(new TestDatabase(factory.Path)).AssembleAsync(projectId, Batch(redone.Revision.Id, new RedoAssembly()), false, default);
         Assert.Equal(applied.Revision.Id, last.Revision!.RestoredFromRevisionId);
         Assert.Equal(JsonSerializer.Serialize(applied.Document), JsonSerializer.Serialize(last.Document));
         Assert.Equal(redone.Revision.Id, (await newService.AssembleAsync(projectId, redo, false, default)).Revision!.Id);
@@ -275,7 +273,7 @@ public sealed class EditingSequenceTests : IAsyncLifetime
 
     private static string Hash(string path) => Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(path)));
 
-    private SequenceService OpenService(Factory factory)
+    private SequenceService OpenService(TestDatabase factory)
     {
         var paths = new AppPaths(Path.Combine(_root, "data"));
         return new(factory, new(_runner), TimeProvider.System, new TranscriptSnapshotReader(),
@@ -292,12 +290,5 @@ public sealed class EditingSequenceTests : IAsyncLifetime
     {
         Directory.Delete(_root, recursive: true);
         return Task.CompletedTask;
-    }
-
-    private sealed class Factory(string path) : IDbContextFactory<AppDbContext>
-    {
-        public string Path => path;
-        public AppDbContext CreateDbContext() => new(new DbContextOptionsBuilder<AppDbContext>()
-            .UseSqlite(new SqliteConnectionStringBuilder { DataSource = path, Pooling = false }.ToString()).Options);
     }
 }

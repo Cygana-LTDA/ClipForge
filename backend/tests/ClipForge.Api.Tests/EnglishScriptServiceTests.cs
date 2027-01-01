@@ -1,11 +1,9 @@
 using System.Text.Json;
-using ClipForge.Api.Data;
 using ClipForge.Api.Services;
 using ClipForge.Api.Services.Planning;
 using ClipForge.Api.Services.Production;
 using ClipForge.Api.Services.Research;
 using ClipForge.Api.Services.Scriptwriting;
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
 namespace ClipForge.Api.Tests;
@@ -254,16 +252,12 @@ public sealed class EnglishScriptServiceTests
     {
         private readonly DirectoryInfo root = Directory.CreateTempSubdirectory("clipforge-english-script-");
         private readonly AppPaths paths;
-        private readonly Factory factory;
+        private readonly TestDatabase factory;
 
         public ScriptSandbox()
         {
             paths = new AppPaths(Path.Combine(root.FullName, "data"));
-            var settings = new SqliteConnectionStringBuilder
-            {
-                DataSource = Path.Combine(paths.Root, "database", "clipforge.db"), Pooling = false, ForeignKeys = true,
-            };
-            factory = new Factory(new DbContextOptionsBuilder<AppDbContext>().UseSqlite(settings.ToString()).Options);
+            factory = TestDatabase.New(Path.Combine(paths.Root, "database", "clipforge.db"));
         }
 
         public ProductionProjectService OpenProduction() => new(factory, new ProductionArtifactStore(paths), TimeProvider.System);
@@ -273,9 +267,6 @@ public sealed class EnglishScriptServiceTests
 
         public async Task<LabContext> SeedAsync(bool withPlanning = false, string language = "en")
         {
-            await using (var db = factory.CreateDbContext())
-                await db.Database.MigrateAsync(Ct);
-
             var production = OpenProduction();
             Guid projectId;
             Guid? planRevisionId = null;
@@ -313,10 +304,5 @@ public sealed class EnglishScriptServiceTests
         }
 
         public void Dispose() => root.Delete(recursive: true);
-    }
-
-    private sealed class Factory(DbContextOptions<AppDbContext> options) : IDbContextFactory<AppDbContext>
-    {
-        public AppDbContext CreateDbContext() => new(options);
     }
 }

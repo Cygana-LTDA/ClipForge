@@ -14,6 +14,7 @@ internal static class SequenceReviewQueue
         TurnAsync = async (db, job, ct) => await SequenceReviewEstimate.ReadAsync(db, job.Id, ct) is { } review ?
             new(review.Seconds, review.Preview, RamMiB: review.RamMiB, MemoryLabel: $"sequence-{review.Mode}",
                 CpuPercent: review.Mode == SequenceMaskReview.PersonMode ? SequenceReviewMemory.PersonCpuPercent : null) : new(),
+        ProjectsAsync = RecordedJobProjects.Find,
         // A failure keeps the pieces that are ready: asking again goes on from them.
         CleanupAsync = (db, job, status, _, ct) => status == JobStatus.Cancelled ? reviews.DiscardPiecesAsync(db, job, ct) : Task.CompletedTask,
     };

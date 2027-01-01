@@ -245,7 +245,7 @@ public sealed partial class NarrationService(
     {
         var script = await EnglishScriptService.RequireCurrentApprovedRevisionAsync(db, id, input.ScriptRevisionId, ct);
         var profile = await FindProfileAsync(db, id, input.ProfileId, ct);
-        if (await HasActiveJobAsync(db, id, ct))
+        if (await IsGeneratingAsync(db, id, ct))
             throw Conflict("narration_generation_in_progress", "Já existe um job de narração ativo para esta produção.");
         var previous = await CurrentRevisionAsync(db, id, ct);
         EnsureBase(previous, input.ExpectedRevisionId);

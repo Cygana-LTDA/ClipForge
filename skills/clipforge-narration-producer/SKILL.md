@@ -2,7 +2,7 @@
 name: clipforge-narration-producer
 description: Gera e retoma jobs locais de narração no ClipForge (Kokoro em inglês; Qwen3-TTS e VoxCPM2 na GPU, inclusive pt-BR). Use para criar perfis de voz, sintetizar um roteiro aprovado, regenerar parágrafos, ouvir uma voz num teste sem produção e preparar a audição humana de trechos e do áudio completo.
 metadata:
-  version: "1.14.1"
+  version: "1.14.2"
   requests: "narra esse roteiro; quero ouvir outra voz; refaz esse parágrafo da narração; que vozes a gente tem?; a voz falou essa palavra errado"
   creates: "no: lê um roteiro pronto; voz, estilo de fala e ritmo vêm da ficha do canal"
   why-own-skill: "Não é capítulo de clipforge-sound-and-music: aqui modelos de voz geram a fala, com perfis, revisões, transcrição e aceite humano."
@@ -10,7 +10,7 @@ metadata:
 
 # Produzir narração no ClipForge
 
-Use a [referência da API e do navegador](references/narration-api.md). Para gravar, medir ou trocar a referência da voz clonada, siga a [base de referência](references/voice-base.md). Fixe a instância local e o ID da produção. Consulte estado, roteiro efetivamente aprovado, catálogo, perfis, revisões e jobs. A revisão histórica de roteiro e uma aprovação factual ou editorial antiga não liberam síntese.
+Use a [referência da API e do navegador](references/narration-api.md): ordem, vozes, teste e aceite. Para que serve cada rota: [como achar uma rota](../rotas-da-api.md). Para gravar, medir ou trocar a referência da voz clonada, siga a [base de referência](references/voice-base.md). Fixe a instância local e o ID da produção. Consulte estado, roteiro efetivamente aprovado, catálogo, perfis, revisões e jobs. A revisão histórica de roteiro e uma aprovação factual ou editorial antiga não liberam síntese.
 
 Regras que não mudam (motores e voz em `docs/index.html#animacao-voz`; configuração em `docs/index.html#configuracao`):
 

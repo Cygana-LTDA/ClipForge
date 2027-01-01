@@ -40,7 +40,8 @@ public static class AnimationEndpoints
     {
         var routes = app.MapGroup("/api/animation");
 
-        routes.MapGet("/environment", async (AnimationTools tools, CancellationToken ct) => Results.Ok(await tools.ReportAsync(ct)));
+        routes.MapGet("/environment", async (AnimationTools tools, CancellationToken ct) => Results.Ok(await tools.ReportAsync(ct)))
+            .WithSummary("Diz se esta máquina está pronta para renderizar animações e, quando não está, o que falta.");
         // The manifest is served byte for byte: it is the catalog of brands, templates, elements and prop schemas.
         routes.MapGet("/manifest", (AnimationTools tools, HttpResponse response) => Handle(() =>
         {
@@ -49,14 +50,16 @@ public static class AnimationEndpoints
             // The body is the file byte for byte, so the warning goes beside it.
             if (tools.StaleBuild().Count > 0) response.Headers["X-ClipForge-Build"] = "stale";
             return Task.FromResult(Results.Bytes(manifest.Bytes, "application/json"));
-        }));
+        }))
+            .WithSummary("Lê o catálogo do motor de animação: marcas, modelos de cena, elementos e os campos que cada um aceita.");
 
         // Tracks audio.music.trackId may name. Always 200: without the catalog the list is empty and `notice` says where it was looked for.
         routes.MapGet("/tracks", (IAnimationTrackSource tracks, CancellationToken ct) => Handle(async () =>
         {
             var listing = await tracks.ListAsync(ct);
             return Results.Ok(new { Tracks = listing.Tracks.Select(item => item.Track), listing.Searched, listing.Notice });
-        }));
+        }))
+            .WithSummary("Lista as trilhas que a animação pode usar em audio.music.trackId.");
 
         // Brand and motion guide of a kit (clipforge.animation-brand-guide v1), checked against the current manifest.
         routes.MapGet("/brands/{brand}/guide", (string brand, AnimationTools tools, HttpResponse response) => Handle(() =>
@@ -65,7 +68,8 @@ public static class AnimationEndpoints
             if (!guides.Guides.TryGetValue(brand, out var guide)) return Task.FromResult(NotFound($"A marca \"{brand}\" não tem guia."));
             response.Headers.ETag = $"\"{guides.Sha256}\"";
             return Task.FromResult(Results.Json(guide));
-        }));
+        }))
+            .WithSummary("Lê o guia de uma marca para as animações: cores, fontes e regras de movimento.");
 
         // projectId (optional): asset props are checked against that project's assets, as saving does.
         routes.MapPost("/validate", (HttpRequest request, bool? includeComposition, Guid? projectId, AnimationStore store, AnimationTools tools, CancellationToken ct) => Handle(async () =>
@@ -84,22 +88,27 @@ public static class AnimationEndpoints
                 Composition = includeComposition == true && result.Composition is { } full
                     ? JsonNode.Parse(AnimationCanonicalJson.Serialize(full)) : null,
             });
-        }));
+        }))
+            .WithSummary("Confere um documento de animação e lista os problemas. Não grava nada.");
 
-        routes.MapGet("/projects", async (AnimationStore store, CancellationToken ct) => Results.Ok(await store.ListAsync(ct)));
+        routes.MapGet("/projects", async (AnimationStore store, CancellationToken ct) => Results.Ok(await store.ListAsync(ct)))
+            .WithSummary("Lista os projetos de animação. Não inclui vídeos, carrosséis nem produções narrativas.");
         routes.MapPost("/projects", (HttpRequest request, AnimationStore store, CancellationToken ct) => Handle(async () =>
         {
             var input = await ReadJsonAsync<CreateProject>(request, ct);
             var project = await store.CreateAsync(input.Name, ct);
             return Results.Created($"/api/animation/projects/{project.Id}", project);
-        }));
+        }))
+            .WithSummary("Cria um projeto de animação só com o nome. O documento entra depois, como revisão.");
         routes.MapGet("/projects/{project:guid}", (Guid project, AnimationStore store, CancellationToken ct) =>
-            Handle(async () => Results.Ok(await store.GetAsync(project, ct))));
+            Handle(async () => Results.Ok(await store.GetAsync(project, ct))))
+            .WithSummary("Lê um projeto de animação: nome, formato, revisão atual e histórico.");
         routes.MapGet("/projects/{project:guid}/revisions", (Guid project, AnimationStore store, CancellationToken ct) => Handle(async () =>
         {
             await store.RequireProjectAsync(project, ct);
             return Results.Ok(await store.RevisionsAsync(project, ct));
-        }));
+        }))
+            .WithSummary("Lista as revisões de um projeto de animação, sem os documentos.");
 
         MapAssets(routes);
         MapExchange(routes);
@@ -115,7 +124,8 @@ public static class AnimationEndpoints
             return saved.Created
                 ? Results.Created($"/api/animation/projects/{project}/revisions/{saved.Revision.Id}", body)
                 : Results.Ok(body);
-        }));
+        }))
+            .WithSummary("Valida o documento enviado no corpo e grava como revisão nova e atual. Documento inválido não é gravado.");
         routes.MapGet("/projects/{project:guid}/revisions/{revision:guid}", (Guid project, Guid revision, AnimationStore store,
             AnimationRendering renderer, CancellationToken ct) => Handle(async () =>
         {
@@ -123,15 +133,18 @@ public static class AnimationEndpoints
             var current = (await store.RequireProjectAsync(project, ct)).CurrentRevisionId == revision;
             return Results.Ok(new { Revision = metadata, Current = current, Renders = await renderer.RevisionJobsAsync(project, revision, ct),
                 Links = Links(project, revision) });
-        }));
+        }))
+            .WithSummary("Lê os dados de uma revisão e os renders dela. O documento está em /document.");
         routes.MapGet("/projects/{project:guid}/revisions/{revision:guid}/document", (Guid project, Guid revision, AnimationStore store,
-            CancellationToken ct) => Handle(async () => Results.Bytes(await store.ReadDocumentAsync(project, revision, ct), "application/json")));
+            CancellationToken ct) => Handle(async () => Results.Bytes(await store.ReadDocumentAsync(project, revision, ct), "application/json")))
+            .WithSummary("Devolve o documento da revisão, exatamente como foi enviado.");
         routes.MapGet("/projects/{project:guid}/revisions/{revision:guid}/composition", (Guid project, Guid revision, AnimationStore store,
             CancellationToken ct) => Handle(async () =>
         {
             var validated = await store.LoadValidatedAsync(project, revision, ct);
             return Results.Text(AnimationCanonicalJson.Serialize(validated.Composition), "application/json");
-        }));
+        }))
+            .WithSummary("Lê a composição que o motor calcula do documento, com os tempos de cada cena em quadros.");
         // The pitch of every frame that has a DataSound tone, to check the sound without rendering or hearing it.
         routes.MapGet("/projects/{project:guid}/revisions/{revision:guid}/tone", (Guid project, Guid revision, AnimationStore store,
             CancellationToken ct) => Handle(async () =>
@@ -139,7 +152,8 @@ public static class AnimationEndpoints
             var validated = await store.LoadValidatedAsync(project, revision, ct);
             if (validated.Composition.Sonify is null) throw new ArgumentException("Esta revisão não tem audio.sonify ligado: não há tom para exportar.");
             return Results.Text(ToneCsv(validated.Composition), "text/csv; charset=utf-8");
-        }));
+        }))
+            .WithSummary("Exporta em CSV a altura do som dos dados em cada quadro. Só serve para revisão com audio.sonify.");
         routes.MapPut("/projects/{project:guid}/current", (Guid project, HttpRequest request, AnimationStore store, CancellationToken ct) =>
             Handle(async () =>
             {
@@ -154,7 +168,8 @@ public static class AnimationEndpoints
                     expected = expectedValue.ValueKind == JsonValueKind.String && expectedValue.TryGetGuid(out var parsed)
                         ? parsed : throw new ArgumentException("expectedCurrentRevisionId precisa ser UUID ou null.");
                 return Results.Ok(await store.SetCurrentAsync(project, revisionId, expect, expected, ct));
-            }));
+            }))
+            .WithSummary("Torna atual uma revisão que já existe, para voltar a uma versão anterior. Não cria revisão.");
 
         routes.MapPost("/projects/{project:guid}/revisions/{revision:guid}/renders", (Guid project, Guid revision, HttpRequest request,
             AnimationRendering renderer, JobQueue queue, DownloadProgressStore progress, CancellationToken ct) => Handle(async () =>
@@ -176,7 +191,8 @@ public static class AnimationEndpoints
             return job.Status == JobStatus.Completed
                 ? Results.Ok(StatusBody(status, progress, lint))
                 : Results.Accepted($"/api/animation/renders/{job.Id}", StatusBody(status, progress, lint));
-        }));
+        }))
+            .WithSummary("Pede o vídeo da revisão: rascunho, entrega ou um trecho transparente para a Edição. Devolve o trabalho já existente, se houver.");
         // Layout lint (docs/index.html#animacao-lint): 200 with the result when it is known; otherwise 202 with the job that
         // makes it, followed and cancelled like a render. Asking again after the job ends reads the result.
         routes.MapPost("/projects/{project:guid}/revisions/{revision:guid}/lint", (Guid project, Guid revision, AnimationRendering renderer,
@@ -188,13 +204,15 @@ public static class AnimationEndpoints
             if (job!.Status == JobStatus.Queued) queue.Enqueue(job.Id);
             var status = await renderer.GetStatusAsync(job.Id, ct) ?? throw new KeyNotFoundException("Job de lint não encontrado.");
             return Results.Accepted($"/api/animation/renders/{job.Id}", StatusBody(status, progress));
-        }));
+        }))
+            .WithSummary("Confere o layout e o movimento da revisão. Devolve o resultado, ou o trabalho que vai produzir esse resultado.");
         // Both reads say why a queued job waits (job.waitReason), as GET /api/jobs/{id} does.
         routes.MapGet("/renders/{job:guid}", (Guid job, AnimationRendering renderer, DownloadProgressStore progress,
             IDbContextFactory<AppDbContext> databases, [FromServices] MachineScheduler? machine, CancellationToken ct) =>
             Handle(async () => await renderer.GetStatusAsync(job, ct) is { } status
                 ? Results.Ok(StatusBody(status, progress, waitReason: await WaitReasonAsync(status.Job, databases, machine, ct)))
-                : NotFound("Job de render de animação não encontrado.")));
+                : NotFound("Job de render de animação não encontrado.")))
+            .WithSummary("Lê o estado de um render ou de uma conferência de layout, com o resultado ou a falha e o que fazer em seguida.");
         // Long poll for agents: returns when the status changes or reaches a final state, or when the timeout ends.
         routes.MapGet("/renders/{job:guid}/wait", (Guid job, int? timeoutSeconds, AnimationRendering renderer, DownloadProgressStore progress,
             IDbContextFactory<AppDbContext> databases, [FromServices] MachineScheduler? machine, CancellationToken ct) => Handle(async () =>
@@ -211,7 +229,8 @@ public static class AnimationEndpoints
                 if (status.Job.Status != first.Job.Status) break;
             }
             return Results.Ok(StatusBody(status, progress, waitReason: await WaitReasonAsync(status.Job, databases, machine, ct)));
-        }));
+        }))
+            .WithSummary("Espera até 30 s o estado do render mudar e devolve o estado. Serve para acompanhar sem perguntar toda hora.");
         routes.MapPost("/renders/{job:guid}/cancel", (Guid job, AnimationRendering renderer, JobQueue queue, DownloadProgressStore progress,
             CancellationToken ct) => Handle(async () =>
         {
@@ -219,22 +238,26 @@ public static class AnimationEndpoints
             await queue.CancelAsync(job, ct);
             var status = await renderer.GetStatusAsync(job, ct);
             return Results.Accepted($"/api/animation/renders/{job}", StatusBody(status!, progress));
-        }));
+        }))
+            .WithSummary("Cancela um render ou uma conferência de layout de animação.");
         routes.MapGet("/renders/{job:guid}/video", async (Guid job, AnimationRendering renderer, CancellationToken ct) =>
             await renderer.GetOutputAsync(job, ct) is { } file
                 ? file.EndsWith(".mov", StringComparison.OrdinalIgnoreCase)
                     ? Results.File(file, "video/quicktime", $"overlay-{job:N}.mov", enableRangeProcessing: true)
                     : Results.File(file, "video/mp4", $"animacao-{job:N}.mp4", enableRangeProcessing: true)
-                : NotFound("O job não tem vídeo concluído."));
+                : NotFound("O job não tem vídeo concluído."))
+            .WithSummary("Devolve o vídeo pronto do render: MP4, ou MOV quando é um trecho transparente.");
         routes.MapGet("/renders/{job:guid}/frame-hashes", async (Guid job, AnimationRendering renderer, CancellationToken ct) =>
-            await renderer.GetFrameHashesAsync(job, ct) is { } file ? Results.File(file, "application/json") : NotFound("O job não tem frame-hashes.json."));
+            await renderer.GetFrameHashesAsync(job, ct) is { } file ? Results.File(file, "application/json") : NotFound("O job não tem frame-hashes.json."))
+            .WithSummary("Devolve o hash de cada quadro do render, para provar que dois renders são iguais.");
 
         routes.MapGet("/projects/{project:guid}/revisions/{revision:guid}/frames/{frame:int}", (Guid project, Guid revision, int frame,
             AnimationRendering renderer, CancellationToken ct) => Handle(async () =>
         {
             var file = (await renderer.RenderFramesAsync(project, revision, [frame], ct))[0];
             return Results.File(file.Path, "image/png", entityTag: new Microsoft.Net.Http.Headers.EntityTagHeaderValue($"\"{file.Sha256}\""));
-        }));
+        }))
+            .WithSummary("Desenha um quadro da revisão em PNG, no tamanho final, sem renderizar o vídeo.");
         routes.MapGet("/projects/{project:guid}/revisions/{revision:guid}/frames", (Guid project, Guid revision, string? at,
             AnimationRendering renderer, CancellationToken ct) => Handle(async () =>
         {
@@ -247,14 +270,16 @@ public static class AnimationEndpoints
                     file.Frame, file.Sha256, Url = $"/api/animation/projects/{project}/revisions/{revision}/frames/{file.Frame}",
                 }),
             });
-        }));
+        }))
+            .WithSummary("Desenha os quadros pedidos em at e devolve o endereço de cada PNG. Não devolve as imagens.");
         routes.MapGet("/projects/{project:guid}/revisions/{revision:guid}/contact-sheet", (Guid project, Guid revision, int? samples,
             AnimationRendering renderer, HttpResponse response, CancellationToken ct) => Handle(async () =>
         {
             var (file, tiles) = await renderer.ContactSheetAsync(project, revision, samples ?? 6, ct);
             response.Headers["X-Animation-Frames"] = string.Join(',', tiles.Select(tile => tile.Frame.ToString(CultureInfo.InvariantCulture)));
             return Results.File(file, "image/png");
-        }));
+        }))
+            .WithSummary("Desenha uma folha com o meio de cada cena e outros quadros, para conferir a revisão de uma vez só.");
     }
 
     /// <summary>
@@ -275,15 +300,18 @@ public static class AnimationEndpoints
             return imported.Created
                 ? Results.Created($"/api/animation/projects/{project}/assets/{imported.Asset.AssetId}", body)
                 : Results.Ok(body);
-        }));
+        }))
+            .WithSummary("Importa uma imagem, vídeo, áudio ou Lottie para o projeto de animação. O corpo é o próprio arquivo, com o nome em fileName.");
         routes.MapGet("/projects/{project:guid}/assets", (Guid project, AnimationStore store, AnimationAssetStore assets, CancellationToken ct) =>
             Handle(async () =>
             {
                 await store.RequireProjectAsync(project, ct);
                 return Results.Ok((await assets.ListAsync(project, ct)).Select(AssetBody));
-            }));
+            }))
+            .WithSummary("Lista os arquivos importados para um projeto de animação.");
         routes.MapGet("/projects/{project:guid}/assets/{asset:guid}", (Guid project, Guid asset, AnimationAssetStore assets, CancellationToken ct) =>
-            Handle(async () => Results.Ok(AssetBody(await assets.RequireAsync(project, asset, ct)))));
+            Handle(async () => Results.Ok(AssetBody(await assets.RequireAsync(project, asset, ct)))))
+            .WithSummary("Lê os dados de um arquivo do projeto de animação. Não devolve o arquivo.");
         // Assets are immutable: the content and its frames can be cached by the browser.
         routes.MapGet("/projects/{project:guid}/assets/{asset:guid}/content", (Guid project, Guid asset, AnimationAssetStore assets,
             HttpResponse response, CancellationToken ct) => Handle(async () =>
@@ -291,7 +319,8 @@ public static class AnimationEndpoints
             var found = await assets.RequireAsync(project, asset, ct);
             response.Headers.CacheControl = "private, max-age=31536000, immutable";
             return Results.File(assets.ContentPath(found), found.MediaType, enableRangeProcessing: true);
-        }));
+        }))
+            .WithSummary("Devolve o arquivo importado para o projeto de animação.");
         routes.MapGet("/projects/{project:guid}/assets/{asset:guid}/frames/{name}", (Guid project, Guid asset, string name, string? format,
             AnimationAssetStore assets, AnimationVideoFrameCache frames, HttpResponse response, CancellationToken ct) => Handle(async () =>
         {
@@ -300,7 +329,8 @@ public static class AnimationEndpoints
                 return NotFound("Quadro não extraído: peça os assets do Player (POST …/player-assets) com o documento antes.");
             response.Headers.CacheControl = "private, max-age=31536000, immutable";
             return Results.File(file, "image/jpeg");
-        }));
+        }))
+            .WithSummary("Devolve um quadro JPEG, já extraído, de um vídeo do projeto de animação. Quem extrai é player-assets.");
         // The Player's boot assets for a document of the project (saved or not): validated with the project's context;
         // the video frames it shows are extracted on demand into the asset's cache, with the renderer's rule and arguments.
         routes.MapPost("/projects/{project:guid}/player-assets", (Guid project, HttpRequest request, AnimationStore store,
@@ -312,7 +342,8 @@ public static class AnimationEndpoints
                 throw new AnimationValidationFailedException("O documento não passou na validação; corrija antes de pedir os assets do Player.", result.Issues);
             var (assets, extracted) = await frames.PlayerAssetsAsync(project, result.Composition, built.ProjectAssets, ct);
             return Results.Ok(new { Assets = assets, ExtractedFrames = extracted });
-        }));
+        }))
+            .WithSummary("Prepara os arquivos e os quadros de vídeo que a prévia da tela usa para mostrar um documento, salvo ou não.");
     }
 
     /// <summary>
@@ -327,7 +358,8 @@ public static class AnimationEndpoints
                 var input = await ReadJsonAsync<AnimationPackageRequest>(request, ct);
                 var bytes = await exchange.ExportPackageAsync(project, input, ct);
                 return Results.File(bytes, "application/json", $"animation-package-{project:N}.json");
-            }));
+            }))
+            .WithSummary("Exporta o pacote com tudo o que um GPT ou Claude precisa para escrever a animação. Não muda o projeto.");
         routes.MapPost("/projects/{project:guid}/imports/preview", (Guid project, HttpRequest request, AnimationExchange exchange,
             CancellationToken ct) => Handle(async () =>
         {
@@ -338,7 +370,8 @@ public static class AnimationEndpoints
                 preview.CurrentRevisionId, preview.NextRevisionNumber, preview.Issues,
                 Summary = preview.Composition is { } composition ? Summary(composition) : null,
             });
-        }));
+        }))
+            .WithSummary("Confere um documento escrito por um GPT ou Claude antes de importar. Não grava nada.");
         routes.MapPost("/projects/{project:guid}/imports/apply", (Guid project, HttpRequest request, AnimationExchange exchange,
             CancellationToken ct) => Handle(async () =>
         {
@@ -351,7 +384,8 @@ public static class AnimationEndpoints
             return saved.Created
                 ? Results.Created($"/api/animation/projects/{project}/revisions/{saved.Revision.Id}", body)
                 : Results.Ok(body);
-        }));
+        }))
+            .WithSummary("Grava o documento escrito por um GPT ou Claude como revisão nova e atual. Repetir o mesmo arquivo devolve a mesma revisão.");
     }
 
     private static object AssetBody(AnimationAsset asset) => new
@@ -505,7 +539,7 @@ public static class AnimationEndpoints
     }
 
     private static async Task<T> ReadJsonAsync<T>(HttpRequest request, CancellationToken ct) =>
-        await request.ReadFromJsonAsync<T>(RequestJson, ct) ?? throw new ArgumentException("Corpo JSON ausente.");
+        await ApiError.RequireJson(request).ReadFromJsonAsync<T>(RequestJson, ct) ?? throw new ArgumentException("Corpo JSON ausente.");
 
     private static async Task<JsonDocument> ReadJsonDocumentAsync(HttpRequest request, CancellationToken ct) =>
         await JsonDocument.ParseAsync(request.Body, cancellationToken: ct);
@@ -516,8 +550,7 @@ public static class AnimationEndpoints
         RespectNullableAnnotations = true,
     };
 
-    private static IResult NotFound(string message) =>
-        Results.Json(new { code = "animation.not_found", error = message }, statusCode: StatusCodes.Status404NotFound);
+    private static IResult NotFound(string message) => ApiError.Result(StatusCodes.Status404NotFound, "animation.not_found", message);
 
     /// <summary>Maps the animation exceptions to status codes and the { code, error, hint?, issues? } body agents read.</summary>
     internal static async Task<IResult> Handle(Func<Task<IResult>> action)
@@ -526,90 +559,64 @@ public static class AnimationEndpoints
         catch (AnimationLintBlockedException error)
         {
             var report = error.Report;
-            return Results.Json(new
-            {
-                code = AnimationLintBlockedException.Code, error = error.Message,
-                hint = "Rode POST …/lint para ver as issues, corrija cada path e salve uma revisão nova; o perfil draft continua permitido.",
-                report.Errors, report.Warnings, issues = report.Issues,
-            }, statusCode: StatusCodes.Status422UnprocessableEntity);
+            return ApiError.Result(StatusCodes.Status422UnprocessableEntity, AnimationLintBlockedException.Code, error.Message,
+                "Rode POST …/lint para ver as issues, corrija cada path e salve uma revisão nova; o perfil draft continua permitido.",
+                report.Issues, new { report.Errors, report.Warnings });
         }
         catch (AnimationOverlayRefusedException error)
         {
-            return Results.Json(new { code = "animation.overlay_invalid", error = error.Message, issues = error.Issues },
-                statusCode: StatusCodes.Status422UnprocessableEntity);
+            return ApiError.Result(StatusCodes.Status422UnprocessableEntity, "animation.overlay_invalid", error.Message, issues: error.Issues);
         }
         catch (AnimationImportRefusedException error)
         {
             return error.Stale
-                ? Results.Json(new
-                {
-                    code = "animation.import_stale", error = error.Message,
-                    hint = "Exporte um pacote novo (POST …/package) e refaça o documento a partir dele.", issues = error.Issues,
-                }, statusCode: StatusCodes.Status409Conflict)
-                : Results.Json(new { code = "animation.import_invalid", error = error.Message, issues = error.Issues },
-                    statusCode: StatusCodes.Status422UnprocessableEntity);
+                ? ApiError.Result(StatusCodes.Status409Conflict, "animation.import_stale", error.Message,
+                    "Exporte um pacote novo (POST …/package) e refaça o documento a partir dele.", error.Issues)
+                : ApiError.Result(StatusCodes.Status422UnprocessableEntity, "animation.import_invalid", error.Message, issues: error.Issues);
         }
         catch (AnimationFormatFixedException error)
         {
-            const string code = "animation.format_fixed";
-            var (expected, actual) = (error.Expected.Name, error.Actual.Name);
-            return error.Issues is { } issues
-                ? Results.Json(new { code, error = error.Message, expected, actual, issues }, statusCode: StatusCodes.Status422UnprocessableEntity)
-                : Results.Json(new { code, error = error.Message, expected, actual }, statusCode: StatusCodes.Status422UnprocessableEntity);
+            return ApiError.Result(StatusCodes.Status422UnprocessableEntity, "animation.format_fixed", error.Message, issues: error.Issues,
+                more: new { Expected = error.Expected.Name, Actual = error.Actual.Name });
         }
         catch (AnimationPackageRefusedException error)
         {
-            return Results.Json(new { code = error.Code, error = error.Message }, statusCode: StatusCodes.Status422UnprocessableEntity);
+            return ApiError.Result(StatusCodes.Status422UnprocessableEntity, error.Code, error.Message);
         }
         catch (AnimationValidationFailedException error)
         {
-            return Results.Json(new { code = "animation.document_invalid", error = error.Message, issues = error.Issues },
-                statusCode: StatusCodes.Status422UnprocessableEntity);
+            return ApiError.Result(StatusCodes.Status422UnprocessableEntity, "animation.document_invalid", error.Message, issues: error.Issues);
         }
-        catch (AnimationAssetRefusedException error)
-        {
-            return error.Issues is { } issues
-                ? Results.Json(new { code = error.Code, error = error.Message, issues }, statusCode: error.Status)
-                : Results.Json(new { code = error.Code, error = error.Message }, statusCode: error.Status);
-        }
+        catch (AnimationAssetRefusedException error) { return ApiError.Result(error.Status, error.Code, error.Message, issues: error.Issues); }
         catch (AnimationVideoFramesException error)
         {
             // Limit and start-after-end are properties of the document (422); missing frames after a clean FFmpeg exit are not.
-            return Results.Json(new { code = VideoFramesCode(error.Code), error = error.Message, assetId = error.AssetId },
-                statusCode: error.Code == AnimationVideoFramesException.FramesMissing
-                    ? StatusCodes.Status500InternalServerError : StatusCodes.Status422UnprocessableEntity);
+            return ApiError.Result(error.Code == AnimationVideoFramesException.FramesMissing
+                ? StatusCodes.Status500InternalServerError : StatusCodes.Status422UnprocessableEntity, VideoFramesCode(error.Code), error.Message, more: new { error.AssetId });
         }
         catch (AnimationEnvironmentException error)
         {
-            return Results.Json(new { code = error.Code, error = error.Message, hint = error.Hint, issues = error.Issues },
-                statusCode: StatusCodes.Status503ServiceUnavailable);
+            return ApiError.Result(StatusCodes.Status503ServiceUnavailable, error.Code, error.Message, error.Hint, error.Issues);
         }
         catch (AnimationConflictException error)
         {
-            return Results.Json(new { code = "animation.revision_conflict", error = error.Message, expected = error.Expected, actual = error.Actual },
-                statusCode: StatusCodes.Status409Conflict);
+            return ApiError.Result(StatusCodes.Status409Conflict, "animation.revision_conflict", error.Message, more: new { error.Expected, error.Actual });
         }
         catch (AnimationRenderFailedException error)
         {
-            return Results.Json(new { code = error.Failure.Code, error = error.Failure.Message, failure = error.Failure },
-                statusCode: StatusCodes.Status500InternalServerError);
+            return ApiError.Result(StatusCodes.Status500InternalServerError, error.Failure.Code, error.Failure.Message, more: new { error.Failure });
         }
         catch (DocumentTooLargeException)
         {
-            return Results.Json(new { code = "animation.document_too_large", error = "O corpo passou de 4 MiB; o documento tem até 2 MiB." },
-                statusCode: StatusCodes.Status413PayloadTooLarge);
+            return ApiError.Result(StatusCodes.Status413PayloadTooLarge, "animation.document_too_large", "O corpo passou de 4 MiB; o documento tem até 2 MiB.");
         }
-        catch (JsonException) { return Results.Json(new { code = "animation.invalid_request", error = "Corpo JSON inválido." }, statusCode: 400); }
-        catch (ArgumentException error) { return Results.Json(new { code = "animation.invalid_request", error = error.Message }, statusCode: 400); }
+        catch (JsonException error) { return ApiError.InvalidJson(error, "Envie um corpo JSON válido: ele veio vazio ou com erro.", "animation.invalid_request"); }
+        catch (ArgumentException error) { return ApiError.Result(StatusCodes.Status400BadRequest, "animation.invalid_request", error.Message); }
         catch (KeyNotFoundException error) { return NotFound(error.Message); }
-        catch (InvalidDataException error)
-        {
-            return Results.Json(new { code = "animation.storage_corrupted", error = error.Message }, statusCode: StatusCodes.Status500InternalServerError);
-        }
+        catch (InvalidDataException error) { return ApiError.Result(StatusCodes.Status500InternalServerError, "animation.storage_corrupted", error.Message); }
         catch (ProcessFailedException error)
         {
-            return Results.Json(new { code = "animation.process_failed", error = AnimationRendererProtocol.Bounded(error.Message, 1000) },
-                statusCode: StatusCodes.Status500InternalServerError);
+            return ApiError.Result(StatusCodes.Status500InternalServerError, "animation.process_failed", AnimationRendererProtocol.Bounded(error.Message, 1000));
         }
     }
 

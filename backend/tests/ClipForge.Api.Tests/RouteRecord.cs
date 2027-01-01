@@ -18,7 +18,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace ClipForge.Api.Tests;
 
 /// <summary>
-/// The routes of an application as text: the method and the address, what each one takes, what it reads and answers, and the JSON fields of
+/// The routes of an application as text: the method and the address, what each one is for, what it takes, what it reads and answers, and the JSON fields of
 /// every type that goes in or out. Types are written without their namespace, so a class that only changes folder changes nothing here.
 /// </summary>
 /// <remarks>
@@ -40,6 +40,8 @@ internal sealed class RouteRecord
         [typeof(decimal)] = "decimal", [typeof(float)] = "float", [typeof(byte)] = "byte", [typeof(object)] = "object",
     }.ToFrozenDictionary();
 
+    /// <summary>Before the sentence that says what a route is for. It is the first line after the address, for who reads the record with the API off.</summary>
+    internal const string Purpose = "para que serve: ";
     private const string Helpers = "\n\n---- ajudantes ----\n\n", Types = "\n\n---- tipos ----\n\n", Uses = "usa ";
 
     // As the HTTP of the API writes: camelCase, and what the attributes of each type say.
@@ -146,6 +148,7 @@ internal sealed class RouteRecord
         var handler = route.Metadata.GetMetadata<MethodInfo>() ?? throw new InvalidOperationException($"{route.RoutePattern.RawText}: rota sem método");
         var text = new StringBuilder().Append(route.RoutePattern.RawText).Append(' ')
             .AppendJoin(',', route.Metadata.GetMetadata<IHttpMethodMetadata>()?.HttpMethods ?? ["*"]);
+        if (route.Metadata.GetMetadata<IEndpointSummaryMetadata>()?.Summary is { Length: > 0 } purpose) text.Append($"\n  {Purpose}{purpose}");
         var accepts = route.Metadata.GetMetadata<IAcceptsMetadata>();
         var path = route.RoutePattern.Parameters.Select(parameter => parameter.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var nullable = new NullabilityInfoContext();        // not for more than one thread
