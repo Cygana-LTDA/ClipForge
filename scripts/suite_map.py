@@ -338,7 +338,7 @@ CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
     (r"media/(?!.*\.md$)", {"media": None}),
     # the tools for video, the cut-out of the person, the face, safe writing and cache, under all the ad: who uses them runs as when they were in verticalad/scripts/comum. The cut-out
     # (PERSON_FILES) and what the API copies are further down. test_suite_map.py reads who imports media/ and fails when a suite is missing
-    (r"media/(?!tests/|.*\.md$)", {"vertical-ad": None, "scene3d": AD_USERS_SCENE3D, "library": None,
+    (r"media/(?!tests/|face_net\.py$|.*\.md$)", {"vertical-ad": None, "scene3d": AD_USERS_SCENE3D, "library": None,
                                    "scripts": ["test_ad_subjects.py", "test_suite_map.py"]}),
     # the browser of the machine: who opens it, the tests that ask if there is one, and the example of the API, which reads the list
     (r"media/browser.*$", {"carousel": None}),
@@ -396,7 +396,7 @@ CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
     # the list of files of the cut-out of the person, which a test in Python compares with what person.py imports
     (r"backend/src/ClipForge\.Api/(Services/Editing/Color/SequencePerson\.cs|ClipForge\.Api\.csproj)$", {"worker": ["test_person_matting.py"]}),
     (PERSON_FILES, {"worker": ["test_person_matting.py"]}),      # one more import there needs a place in the list
-    (r"media/face_net\.py$", {"worker": None}),                   # worker/reframing/shots.py
+    (r"media/face_net\.py$", {"worker": None, "scripts": ["test_ad_subjects.py", "test_suite_map.py"]}),                   # worker/reframing/shots.py
     (r"backend/src/ClipForge\.Core/Animation/AnimationLint\.cs$", {"animation": ["tests/f5-close.test.ts", "tests/lint-pattern.test.ts"]}),
     # who reads or imports a file of another module (scripts/tests/test_map_reads.py finds them)
     (r"backend/tests/ClipForge\.Core\.Tests/Fixtures/vertical-ad/", {"vertical-ad": AD_EXAMPLES}),

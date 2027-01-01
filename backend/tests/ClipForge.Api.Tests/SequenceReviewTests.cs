@@ -474,7 +474,7 @@ public sealed partial class SequenceReviewTests(MigratedDatabase migrated, ITest
         Recordings[asked] = await File.ReadAllBytesAsync(path);
     }
 
-    private SequenceReviewService Service(Factory factory, AppPaths paths, IExternalProcessRunner? runner = null) => new(factory, paths, new(runner ?? _runner),
+    private SequenceReviewService Service(Factory factory, AppPaths paths, IExternalProcessRunner? runner = null, FaceFinder? faces = null) => new(factory, paths, new(runner ?? _runner, faces: faces),
         NullLogger<SequenceReviewService>.Instance, OpenSequences(factory, paths),
         new Microsoft.Extensions.Configuration.ConfigurationBuilder().Build(), OpenBroll(factory, paths), luts: new(paths, TimeProvider.System));
 

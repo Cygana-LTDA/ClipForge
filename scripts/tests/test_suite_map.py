@@ -67,7 +67,7 @@ def test_every_suite_has_a_first_guess_of_its_time():
     (["media/tests/test_media_tools.py"], {"media": [], "scripts": ["test_map_reads.py"]}),
     (["media/media_cache.py"], {**MEDIA_USERS, "worker": ["test_person_matting.py"]}),
     (["media/matte.py"], {**MEDIA_USERS, "worker": ["test_person_matting.py"]}),
-    (["media/face_net.py"], {**MEDIA_USERS, "worker": []}),
+    (["media/face_net.py"], {"media": [], "worker": [], "scripts": MEDIA_USERS["scripts"]}),
     (["media/media_tools.py"], {**MEDIA_USERS, "worker": ["test_person_matting.py", "test_reframing_follow.py"], "api": ["--filter", "FullyQualifiedName~SequenceReframing"]}),
     (["media/face.py"], {**MEDIA_USERS, "worker": ["test_reframing_follow.py"], "api": ["--filter", "FullyQualifiedName~SequenceReframing"]}),
     (["media/browser.cjs"], {**MEDIA_USERS, "carousel": [], "api": ["--filter", "FullyQualifiedName~MotionRendering"], "scripts": [*MEDIA_USERS["scripts"], "test_browser_choice.py"]}),

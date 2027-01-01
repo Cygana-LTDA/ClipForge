@@ -20,7 +20,7 @@ public sealed record SourceShotMap(decimal FromSeconds, decimal ToSeconds, strin
 /// <summary>Where the camera cuts in a stretch of the original, where the faces are and a window for each shot (docs/index.html#mapa-planos). It writes nothing and decides nothing.</summary>
 public sealed class SourceShots(IDbContextFactory<AppDbContext> factory, IExternalProcessRunner runner, FaceFinder finder)
 {
-    /// <summary>The answer comes in the same request: some 4 s for 25 s of 1080p.</summary>
+    /// <summary>The answer comes in the same request: some 3 to 5 s for 25 s of 1080p, and 8 s for 120.</summary>
     internal const int MaxSeconds = 120;
     internal const int CellsPerRow = 6;
     private readonly SemaphoreSlim slot = new(1, 1);

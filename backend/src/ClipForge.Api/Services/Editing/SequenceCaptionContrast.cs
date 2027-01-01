@@ -40,12 +40,12 @@ internal static class SequenceCaptionContrast
         foreach (var entry in plan.Document.Assembly?.Segments ?? [])
         {
             var id = entry.Input.Id;
-            var cues = captions[id].OrderBy(item => item.Start).ToArray();
+            var cues = Cues(captions[id]);
             if (cues.Length == 0) continue;
             var delivered = plan.DeliveredCaptionStyle(segments[id]);
             var text = entry.TextFinish?.Settings;
             if (Colors(text, delivered, entry.Input.Captions.Any(cue => cue.Words is not null)) is not { } colors) continue;
-            looks.Add(new(id, colors, Spread(cues, PerSegment).Select(cue => Sample(cue, text!.CaptionStyle, delivered)).ToArray()));
+            looks.Add(new(id, colors, cues.Select(cue => Sample(cue, text!.CaptionStyle, delivered)).ToArray()));
         }
         return looks.ToArray();
 
@@ -63,8 +63,15 @@ internal static class SequenceCaptionContrast
         }
     }
 
-    /// <summary>How many frames each of these stretches gets.</summary>
-    internal static int Each(int stretches) => Math.Clamp(MaxFrames / stretches, 1, PerSegment);
+    /// <summary>The captions of one stretch that are looked at, whatever the question is: the same picture then answers about the colour and about the face.</summary>
+    internal static SequenceItem[] Cues(IEnumerable<SequenceItem> stretch) => Spread(stretch.OrderBy(item => item.Start).ToArray(), PerSegment);
+
+    /// <summary>A clip with many stretches keeps a bounded cost: fewer frames of each one and then fewer stretches.</summary>
+    internal static (TStretch Stretch, TFrame[] Frames)[] Bounded<TStretch, TFrame>(IReadOnlyList<TStretch> stretches, Func<TStretch, IReadOnlyList<TFrame>> frames)
+    {
+        var chosen = Spread(stretches, MaxFrames);
+        return chosen.Select(stretch => (stretch, Spread(frames(stretch), Math.Clamp(MaxFrames / chosen.Length, 1, PerSegment)))).ToArray();
+    }
 
     internal static T[] Spread<T>(IReadOnlyList<T> items, int count) => items.Count <= count ? items.ToArray()
         : Enumerable.Range(0, count).Select(index => items[(int)((index + .5) * items.Count / count)]).ToArray();
@@ -121,9 +128,7 @@ public sealed partial class SequenceReviewRenderer
             this.plan = plan;
             var all = SequenceCaptionContrast.Looks(plan, from, to);
             stretches = all.Length;
-            // A clip with many stretches keeps a bounded cost: fewer frames of each one and then fewer stretches.
-            var chosen = SequenceCaptionContrast.Spread(all, SequenceCaptionContrast.MaxFrames);
-            looks = chosen.Select(look => (look, SequenceCaptionContrast.Spread(look.Samples, SequenceCaptionContrast.Each(chosen.Length)))).ToArray();
+            looks = SequenceCaptionContrast.Bounded(all, look => look.Samples);
             // A title may be what is behind the caption. Without one on the screen, the picture is the one the faces are looked for in.
             var titles = plan.Document.Tracks.Where(track => track.Kind == "titles").SelectMany(track => track.Items).ToArray();
             titled = looks.SelectMany(look => look.Samples).Select(sample => sample.Frame).Where(frame => titles.Any(title => title.Start <= frame && title.End > frame)).ToHashSet();

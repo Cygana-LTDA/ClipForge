@@ -34,10 +34,9 @@ internal static class SequenceTextOverFace
         var samples = new List<TextSample>();
 
         var spoken = plan.Document.Tracks.Where(track => track.Kind == "captions").SelectMany(track => track.Items).GroupBy(item => item.SegmentId)
-            .Select(group => group.OrderBy(item => item.Start).ToArray()).OrderBy(cues => cues[0].Start).ToArray();
-        var chosen = SequenceCaptionContrast.Spread(spoken, SequenceCaptionContrast.MaxFrames);
-        foreach (var cues in chosen)
-            foreach (var cue in SequenceCaptionContrast.Spread(SequenceCaptionContrast.Spread(cues, SequenceCaptionContrast.PerSegment), SequenceCaptionContrast.Each(chosen.Length)))
+            .Select(SequenceCaptionContrast.Cues).OrderBy(cues => cues[0].Start).ToArray();
+        foreach (var (_, cues) in SequenceCaptionContrast.Bounded(spoken, cues => cues))
+            foreach (var cue in cues)
             {
                 var delivered = plan.DeliveredCaptionStyle(segments[cue.SegmentId]);
                 var type = entries.GetValueOrDefault(cue.SegmentId)?.TextFinish?.Settings.CaptionStyle;

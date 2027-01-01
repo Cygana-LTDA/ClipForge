@@ -1,7 +1,7 @@
-"""The file of a neural network: where it is on this machine, whether it is the one that was tested, and the explicit download.
+"""The file of a neural network: where it is on this machine, and the explicit download, which refuses a file that is not the tested one.
 
 One rule for every network of media/ (the cut-out of the person in matte.py, the faces in face_net.py): a model is found in the folder of the
-machine or where its variable points, runs only when its SHA-256 is the pinned one, and is fetched only when someone asks for it by command.
+machine or where its variable points, runs only when its SHA-256 is a pinned one (each network checks that when it opens the file), and is fetched only when someone asks for it by command.
 Nothing here downloads on its own. The API copies this file (ClipForge.Api.csproj).
 """
 from __future__ import annotations

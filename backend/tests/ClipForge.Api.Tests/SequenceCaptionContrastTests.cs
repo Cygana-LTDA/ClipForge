@@ -2,7 +2,9 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using ClipForge.Api.Services;
 using ClipForge.Api.Services.Editing;
+using ClipForge.Api.Services.Sources;
 using ClipForge.Core.Editing;
+using Microsoft.Extensions.Configuration;
 
 namespace ClipForge.Api.Tests;
 
@@ -49,6 +51,22 @@ public sealed partial class SequenceReviewTests
         var warning = Assert.Single(result.Warnings!);
         Assert.Equal((SequenceCaptionContrast.Code, (Guid?)result.Document.Segments[0].Id), (warning.Code, warning.SegmentId));
         Assert.StartsWith("A caixa (#FFFFFF) quase some no fundo do vídeo", warning.Message);
+
+        // The cuts and the faces come from another program: what it writes is what is read here. Without the model, it says so and the rest of the answer is whole.
+        Environment.SetEnvironmentVariable("CLIPFORGE_YUNET_MODEL", Path.Combine(_root, "sem-modelo.onnx"));
+        try
+        {
+            var finder = new FaceFinder(_runner, new ConfigurationBuilder().AddInMemoryCollection([new("Worker:PythonExecutable", SchedulerRepository.Python)]).Build());
+            var looked = await Service(factory, paths, faces: finder).WithPictureWarningsAsync(plain, default);
+            Assert.Equal([warning.Code, SequenceTextOverFace.NotChecked], looked.Warnings!.Select(one => one.Code));
+            Assert.Contains("--download", looked.Warnings![1].Message);
+            var map = await new SourceShots(factory, _runner, finder).ReadAsync(project, 0, 2, null, default);
+            Assert.Equal([(0, 1), (1, 2)], map.Shots.Select(shot => (Math.Round(shot.StartSeconds, 2), Math.Round(shot.EndSeconds, 2))));
+            Assert.All(map.Shots, shot => Assert.StartsWith("Rosto não conferido", shot.Message));
+            Assert.Contains("--download", map.FacesProblem);
+            Assert.Equal([0xFF, 0xD8], Convert.FromBase64String(map.Sheet)[..2]);
+        }
+        finally { Environment.SetEnvironmentVariable("CLIPFORGE_YUNET_MODEL", null); }
 
         var qc = await RunAsync(reviews, factory, project, plain.Revision!.Id, Request("qc"));
         var report = SequenceReviewJson.Read<SequenceQcReport>(await File.ReadAllTextAsync(await SaveAsync(reviews, project, plain.Revision.Id, qc, "qc.json")));
