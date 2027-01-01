@@ -59,7 +59,9 @@ public sealed class AnimationSonifyTests
     [Fact]
     public void A_scene_may_have_its_own_sound()
     {
+        // Two seconds of the scene before it say the same as its 24.
         var composition = FixtureComposition();
+        composition = composition with { Scenes = [composition.Scenes[0] with { DurationFrames = 60, EndFrame = 60 }, .. composition.Scenes.Skip(1)] };
         var last = composition.Scenes[^1];
         var alone = AnimationSonify.Synthesize(composition with { Sonify = Triangle });
         var mixed = AnimationSonify.Synthesize(composition with
@@ -67,6 +69,7 @@ public sealed class AnimationSonifyTests
             Sonify = Triangle with { Scenes = [new(composition.Scenes[^2].Id.ToUpperInvariant(), Triangle with { Scale = "range", Waveform = "sine", MinHz = 110, MaxHz = 440 })] },
         });
         var (from, to) = (composition.Scenes[^2].StartFrame * AnimationSonify.SamplesPerFrame, last.StartFrame * AnimationSonify.SamplesPerFrame);
+        Assert.Contains(alone[..from], sample => sample != 0);
         Assert.Equal(alone[..from], mixed[..from]);
         Assert.NotEqual(alone[from..to], mixed[from..to]);
         Assert.Equal(alone[to..], mixed[to..]);
