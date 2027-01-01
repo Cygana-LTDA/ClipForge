@@ -2,7 +2,9 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using ClipForge.Api.Services;
 using ClipForge.Api.Services.Editing;
+using ClipForge.Api.Services.Sources;
 using ClipForge.Core.Editing;
+using Microsoft.Extensions.Configuration;
 
 namespace ClipForge.Api.Tests;
 
@@ -43,12 +45,35 @@ public sealed partial class SequenceReviewTests
         var reviews = Service(factory, paths);
         var proposal = await sequences.MontageAsync(project, montage, true, default);
         var plain = await sequences.MontageAsync(project, montage, false, default);
-        var result = await reviews.WithContrastAsync(plain, default);
+        var result = await reviews.WithPictureWarningsAsync(plain, default);
         Assert.Null(plain.Warnings);
         Assert.Same(plain.Document, result.Document);
         var warning = Assert.Single(result.Warnings!);
         Assert.Equal((SequenceCaptionContrast.Code, (Guid?)result.Document.Segments[0].Id), (warning.Code, warning.SegmentId));
         Assert.StartsWith("A caixa (#FFFFFF) quase some no fundo do vídeo", warning.Message);
+
+        // The cuts and the faces come from another program: what it writes is what is read here. Without the model, it says so and the rest of the answer is whole.
+        Environment.SetEnvironmentVariable("CLIPFORGE_YUNET_MODEL", Path.Combine(_root, "sem-modelo.onnx"));
+        try
+        {
+            var finder = new FaceFinder(_runner, new ConfigurationBuilder().AddInMemoryCollection([new("Worker:PythonExecutable", SchedulerRepository.Python)]).Build());
+            var looked = await Service(factory, paths, faces: finder).WithPictureWarningsAsync(plain, default);
+            Assert.Equal([warning.Code, SequenceTextOverFace.NotChecked], looked.Warnings!.Select(one => one.Code));
+            Assert.Contains("--download", looked.Warnings![1].Message);
+            var map = await new SourceShots(factory, _runner, finder).ReadAsync(project, 0, 2, null, default);
+            Assert.Equal([(0, 1), (1, 2)], map.Shots.Select(shot => (Math.Round(shot.StartSeconds, 2), Math.Round(shot.EndSeconds, 2))));
+            Assert.All(map.Shots, shot => Assert.StartsWith("Rosto não conferido", shot.Message));
+            Assert.Contains("--download", map.FacesProblem);
+            Assert.Equal([0xFF, 0xD8], Convert.FromBase64String(map.Sheet)[..2]);
+
+            // A recording that kept only two pieces: the average rate of the file says 1.25 frames a second, and the cut near the start of the piece is still a cut.
+            var kept = Path.Combine(_root, "pedacos.mkv");
+            await _runner.RunAsync("ffmpeg", ["-v", "error", "-nostdin", "-f", "lavfi", "-i", "color=white:s=108x192:r=30:d=60,drawbox=c=0x202020:t=fill:enable='gte(t,58.3)',select='lt(t,.5)+gte(t,58)'",
+                "-fps_mode", "passthrough", "-c:v", "libx264", "-preset", "ultrafast", kept], default);
+            var pieces = await finder.ShotsAsync(kept, 30, 58, 60, Path.Combine(_root, "pedacos.rgb"), _root, default);
+            Assert.Equal([58, 58.3], pieces.Shots.Select(shot => Math.Round(shot.Start, 2)));
+        }
+        finally { Environment.SetEnvironmentVariable("CLIPFORGE_YUNET_MODEL", null); }
 
         var qc = await RunAsync(reviews, factory, project, plain.Revision!.Id, Request("qc"));
         var report = SequenceReviewJson.Read<SequenceQcReport>(await File.ReadAllTextAsync(await SaveAsync(reviews, project, plain.Revision.Id, qc, "qc.json")));
@@ -75,7 +100,7 @@ public sealed partial class SequenceReviewTests
 
         // A measure that cannot be made is said, and the clip that was saved is still the answer.
         File.Delete(source);
-        var blind = await reviews.WithContrastAsync(plain, default);
+        var blind = await reviews.WithPictureWarningsAsync(plain, default);
         Assert.Equal((plain.Revision, SequenceCaptionContrast.NotMeasured), (blind.Revision, Assert.Single(blind.Warnings!).Code));
     }
 

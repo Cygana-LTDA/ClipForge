@@ -2,7 +2,7 @@
 name: clipforge-plan-orchestrator
 description: Conduz a orquestração da implementação de um ou mais planos neste repositório, dividindo entre subagentes, conferindo cada entrega, integrando e mostrando o resultado. Use para "orquestre", "orquestração", "implemente estes planos" ou trabalho com vários agentes; não para uma mudança pequena que cabe num agente só, nem para produzir vídeos em lote.
 metadata:
-  version: "0.3.0"
+  version: "0.4.0"
   requests: "orquestra a implementação desse plano; divide isso entre agentes; faz esses planos em paralelo"
   creates: "no: conduz mudança no repositório, não faz vídeo"
   why-own-skill: "Não é capítulo de clipforge-animation-benchmarks, a outra que não faz vídeo: é a única sobre como trabalhar no código com vários agentes."
@@ -40,6 +40,9 @@ Se quase tudo depende dele, diga isso já, com as perguntas juntas, e ofereça s
 
 Meça antes de prometer ganho (tempo, memória, tamanho) e guarde o número: é o «antes» do passo 7.
 
+**Dúvida e pergunta primeiro, em todas as partes, também na última.** Para cada uma, escreva o que precisa do usuário (baixar, autorizar, escolher) e o que você só supõe que funciona. Prove a
+suposição agora, com um teste de poucos minutos no material real. O que depender dele vai junto na mensagem do plano, não quando chegar a vez da parte.
+
 ### 2. Dividir
 
 Corte por **assunto que termina em algo conferível**, não por camada nem por arquivo. Para cada parte, escreva os arquivos que ela muda.
@@ -47,6 +50,7 @@ Corte por **assunto que termina em algo conferível**, não por camada nem por a
 - Duas partes mudam o mesmo arquivo: vão em sequência, ou uma delas fica com ele.
 - Uma depende do contrato da outra: o contrato vem primeiro, sozinho, e entra na branch antes de a segunda começar.
 - Arquivo em que todos escreveriam (a referência de arquitetura, `docs/pendencias.md`, `AGENTS.md`, `run_tests.py`, agendador): um dono por vez.
+- A parte mais separada das outras não fica para o fim: é a que pode andar enquanto as outras esperam a máquina, se o sinal deixar.
 - Coisa de poucos minutos: faça você mesmo. Um agente custa a leitura do contexto inteiro.
 
 **Arrume a base antes de abrir frentes.** Teste que falha sem motivo, suíte lenta, arquivo que todos precisam mudar e contrato ainda em discussão vêm primeiro, com um agente só: cada

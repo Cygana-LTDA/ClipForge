@@ -16,7 +16,8 @@ public sealed record AssemblySegment(SequenceSegmentInput Input, long StartFrame
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] TimedFinish<AudioFinish>? AudioFinish = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] TimedFinish<TextFinish>? TextFinish = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? FastFade = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SegmentRest? Rest = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SegmentRest? Rest = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<SegmentSeam>? Seams = null)
 {
     [JsonIgnore] public long Length => SequenceProjection.AssemblyUnits(SequenceProjection.FrameRate, Input.EndSeconds - Input.StartSeconds);
     [JsonIgnore] public long EndFrame => StartFrame + Length;
@@ -255,7 +256,7 @@ public static partial class SequenceAssembler
                         if (request.StartWordIndex is null) RequireTranscript(spoken, spokenRange, transcript);
                         else ResolveWords(spoken, spokenRange, transcript);
                         Replace(segments, PinTranscript(SequenceWordCaptions.Generate(spoken, request, transcript!, WideCaptions(spoken, transcript)), spokenRange));
-                        KeepCaptions(segments, request.SegmentId, new(transcript, recordingSeconds), request.StartWordIndex is null ? request.MaxWords : 0);
+                        KeepCaptions(segments, request.SegmentId, new(transcript, recordingSeconds), request.StartWordIndex is null ? request : null);
                         break;
                     case SetVideoFinish finish:
                         var visual = Find(segments, finish.SegmentId);
@@ -372,16 +373,23 @@ public static partial class SequenceAssembler
                 if (item is not null) items[route.TrackId].Add(item);
             }
             if (!entry.CaptionsEnabled) continue;
-            // The next block of words takes the frame both would touch, so two blocks are never on screen together.
-            var starts = input.Captions.Where(cue => cue.Words is not null)
-                .Select(cue => SequenceProjection.AssemblyUnits(SequenceProjection.FrameRate, cue.StartSeconds, floor: true))
-                .Order().ToArray();
+            // The next block of words takes the frame both would touch, and one that starts in the same frame waits for the following one, so two
+            // blocks are never on screen together. The screen has the same rule (captioned, in frontend/src/sequence/base/projectOperations.ts).
+            var blocks = input.Captions.Where(cue => cue.Words is not null).OrderBy(cue => cue.StartSeconds).ToArray();
+            var starts = blocks.Select(cue => SequenceProjection.AssemblyUnits(SequenceProjection.FrameRate, cue.StartSeconds, floor: true)).ToArray();
+            SequenceWordCaptions.Apart(starts, 1, entry.Length);
+            var places = new Dictionary<SequenceCaption, int>(ReferenceEqualityComparer.Instance);
+            foreach (var (index, cue) in blocks.Index()) places[cue] = index;
             foreach (var cue in input.Captions)
             {
                 var from = SequenceProjection.AssemblyUnits(SequenceProjection.FrameRate, cue.StartSeconds, floor: true);
                 var to = SequenceProjection.AssemblyUnits(SequenceProjection.FrameRate, cue.EndSeconds);
-                if (cue.Words is not null && Array.Find(starts, start => start > from) is var next && next > 0) to = Math.Min(to, next);
-                if (from < to) captions.Add(new($"{input.Id:N}:caption:{cue.Id}", input.Id,
+                if (places.TryGetValue(cue, out var place))
+                {
+                    from = starts[place];
+                    to = Math.Min(Math.Max(to, from + 1), place + 1 < starts.Length ? starts[place + 1] : entry.Length);
+                }
+                if (from >= 0 && from < to) captions.Add(new($"{input.Id:N}:caption:{cue.Id}", input.Id,
                     entry.StartFrame + from, entry.StartFrame + to, null, cue.Text, cue.Position));
             }
         }
@@ -476,8 +484,9 @@ public static partial class SequenceAssembler
         RequireTranscript(entry, range, transcript);
         if (range.StartWordIndex < 0 || range.EndWordIndex < range.StartWordIndex || range.EndWordIndex >= transcript.Words.Count)
             throw Invalid(MissingWords);
-        var start = transcript.Words[range.StartWordIndex].StartSeconds;
-        var end = transcript.Words[range.EndWordIndex].EndSeconds;
+        var (first, last) = (transcript.Words[range.StartWordIndex], transcript.Words[range.EndWordIndex]);
+        var start = (SequenceSeams.Inside(entry, first) ?? first).StartSeconds;
+        var end = (SequenceSeams.Inside(entry, last) ?? last).EndSeconds;
         if (start < entry.Input.StartSeconds || end > entry.Input.EndSeconds || start >= end)
             throw Invalid("O intervalo das palavras precisa estar dentro do trecho de origem e ter duração positiva.");
         return (start, end);

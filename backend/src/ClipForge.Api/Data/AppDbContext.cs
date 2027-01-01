@@ -79,6 +79,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
         model.Entity<Project>().HasMany(p => p.Clips).WithOne(c => c.Project).HasForeignKey(c => c.ProjectId).OnDelete(DeleteBehavior.Cascade);
         model.Entity<Project>().HasMany(p => p.TranscriptRevisions).WithOne(r => r.Project).HasForeignKey(r => r.ProjectId).OnDelete(DeleteBehavior.Cascade);
         model.Entity<Project>().Property(p => p.Name).HasMaxLength(200);
+        model.Entity<Project>().Property(p => p.TranscriptNamesJson).HasMaxLength(2000);
         model.Entity<Project>().Property(p => p.ExternalProvider).HasMaxLength(30);
         model.Entity<Project>().Property(p => p.ExternalMediaId).HasMaxLength(200);
         model.Entity<Project>().HasIndex(p => new { p.ExternalProvider, p.ExternalMediaId }).IsUnique().HasFilter("\"ExternalMediaId\" IS NOT NULL");

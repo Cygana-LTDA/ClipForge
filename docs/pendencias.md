@@ -1,17 +1,17 @@
 # Pendências
 
 Lista curta do que espera uma decisão, um material ou uma conferência do usuário, e dos itens abertos
-que não cabem num plano. O trabalho a fazer está nos planos `docs/melhorias-*.md`,
+que não cabem num plano. O trabalho maior está nos planos `docs/planos/melhorias-*.md`,
 na seção «Itens em aberto» de cada um: eles guardam só o que falta. O código entre parênteses aponta a linha do plano:
-MOT é o do motor, SKI o de Skills e contexto, C3D o do Cenário 3D, PRO o de produção, VOZ o da voz, COR o da correção de cor, AUD o do áudio
-e ORG o da organização e biblioteca. Quando uma pendência for resolvida, apague o item no
+MOT é o do motor, C3D o do Cenário 3D, VOZ o da voz, COR o da correção de cor e AUD o do áudio. Os planos de produção, de Skills, de organização e de
+modularidade acabaram em 01/01/2027, e o que sobrou deles está aqui. Quando uma pendência for resolvida, apague o item no
 mesmo commit; o histórico fica no Git. A numeração não é refeita, porque código e testes citam alguns
 itens pelo número.
 
 Material enviado e ainda sem resposta aparece como «à espera da resposta»: não conta como aprovado.
 As imagens e os vídeos citados ficam em `artifacts/`, fora do Git.
 
-Decisão sobre peça já feita e trabalho em outro lugar ficam em `docs/planos/fora-dos-planos.md`.
+Decisão sobre peça já feita e trabalho em outro lugar ficam no fim, em [Peças prontas e fora do repositório](#peças-prontas-e-fora-do-repositório).
 
 Escolha criativa ou de marca (estilo, cor, texto, padrão dos vídeos novos) não é pendência daqui: o ClipForge é a ferramenta, e
 quem decide é o pedido ou o repositório da marca (usuário, 24/12/2026). Aqui só entra o que falta para o sistema permitir a escolha.
@@ -28,7 +28,7 @@ O que falta: `docs/planos/melhorias-cenario-3d.md`. Uso: Skill `clipforge-scene3
    pedir. (C3D S17)
 2. **Medições do agendador com trabalho real.** Os renders narrativo, de revisão e de remix foram
    medidos com mídia sintética, e o Whisper `medium`, com 168 s de fala sintética. Conferir com um
-   trabalho real da API, que pode subir a RAM: `scheduler.py --measure`. (SKI, «A conferir»)
+   trabalho real da API, que pode subir a RAM. Cada trabalho já se mede sozinho: basta usar e olhar o `job-memory.json` do agendador.
 16. **Um endereço do catálogo.** A URL do `.bin` do `painted_wooden_cabinet` segue o padrão da Poly Haven, mas não foi baixada
     por ela. Conferir no próximo download autorizado. (C3D S30)
 
@@ -47,7 +47,7 @@ mudou. Vídeo pronto não muda.
 ## Voz clonada
 
 O que falta, causas medidas e correções A1 a A7: `docs/planos/melhorias-voz-clonada.md`. O que gravar:
-`docs/planos/roteiro-gravacao-voz.md` (o usuário disse que esse roteiro está errado: não usar até ele corrigir). As ferramentas:
+`voices/pt-BR/roteiro/roteiro-gravacao-voz-2026-12.md`, só nesta máquina (o usuário disse que esse roteiro está errado: não usar até ele corrigir). As ferramentas:
 `skills/clipforge-narration-producer/references/voice-base.md`.
 
 **Decisão do usuário (19/12):** gravar uma base de referência boa antes de otimizar mais o código da
@@ -78,33 +78,53 @@ A pronúncia dos estrangeirismos não é bloqueio: decisão de 21/12, corrigir p
 
 ## Produção
 
-O que falta: `docs/planos/melhorias-producao.md`.
-
 ### Produção narrativa
 
 2. **Paridade em vídeos longos.** Passou em 1 e 5 min. Faltam 30, 60 e 120 min, com o computador livre
-   por cerca de 1 h 30. (PRO, «A conferir»)
+   por cerca de 1 h 30: `CLIPFORGE_NARRATIVE_PARITY_MINUTES` e `CLIPFORGE_NARRATIVE_PARITY_OUT`, com
+   `run_tests.py api -- --filter FullyQualifiedName~NarrativeParity`.
 4. **Tempo de um editor humano.** O registro está pronto. No próximo corte, editar pelo app com o painel
-   «Tempo de edição» aberto. Na primeira abertura o app aplica as migrações que faltam, com cópia do banco antes. (PRO S3)
+   «Tempo de edição» aberto. Na primeira abertura o app aplica as migrações que faltam, com cópia do banco antes. Só se a
+   medição mostrar que importa: contar o fim da sessão e o tempo de ver o original, e gravar quem criou o corte (a tela ou um script).
 5. **Publicação e analytics (futuro).** OAuth fora do repositório; upload privado ou
    não listado por padrão; toda mudança com aprovação exata e leitura de volta; métrica ausente nunca é
    estimada. Entra com as Skills `clipforge-youtube-publisher` e `clipforge-performance-analyst`.
 73. **Volume da narração com várias vozes.** Fica baixo quando elas variam muito. Medir com uma narração real antes de mudar o
-   som. (PRO S9)
+   som: numa fixture saiu −19,5 LUFS em 1 min, para um alvo de −16. Duas passadas resolvem. (`NarrativeRenderer.cs`)
+311. **Narrativa com música: o fim pode sair mudo (não provado).** A música abaixa na voz com `sidechaincompress`, sem a proteção que o anúncio tem
+    para o fim do arquivo. Conferir: 20 renders e medir os últimos 0,3 s. (`NarrativeRenderer.cs`)
+312. **Caches de modelo.** Falta decidir por quanto tempo guardar, e limpar com confirmação.
 6. **Otimização e geração visual local (futuro).** Só com ganho comprovado de qualidade ou
    produtividade, não porque a tecnologia cabe na VRAM.
+313. **Nunca conferido de verdade:** quem fala no vídeo, numa gravação com duas vozes (janela de 0,6 s, contraste de 10 dB e limiar de 3 dB foram escolhidos
+    sem ela; `speakers.py`); o painel «Tempo de edição» na timeline narrativa e num corte promovido; `captions.joinShort`; o aviso de sapato perdido; o
+    limitador com fala; a escolha de aparência nos candidatos e o aviso de pico na tela de volume.
 
 Pexels e Pixabay não são usados, e a busca neles saiu do programa: o material dos vídeos é feito por nós, sem depender de fora (usuário, 24/12/2026).
-O vidIQ também saiu: a pesquisa de temas é feita no navegador e registrada como tema manual, com link e data.
+O vidIQ também saiu: a pesquisa de temas é feita no navegador e registrada como tema manual, com link e data. O MediaPipe não entra: o pacote envia
+métricas de uso ao Google (usuário, 24/12/2026).
 
 ### Clipes verticais de live
 
 O pedido do repositório Content Creation de 22/12 está feito. Falta usar com uma live de verdade, com link autorizado: baixar só um
-intervalo e arrastar a janela no celular. (PRO S37)
+intervalo de 60 a 90 s e ver se o arquivo começa no segundo pedido, arrastar a janela com o dedo no celular e ler o motivo da espera nas telas da sequência.
 
 96. **Uma ideia dos agentes, que ele não pediu.** Importar só um trecho de um arquivo do computador, sem transcrever a live
-    inteira (PRO S38). Fazer?
+    inteira, com a transcrição só dele. Fazer? (`LocalSourceImporter.cs`, `TranscriptionAudioCache.cs`)
 97. **Som do clipe feito num pedido só.** Ninguém ouviu `artifacts/melhorias-ondas/clipes-3/clipe-num-pedido.mp4` (35 s). Está bom?
+285. **Os cinco clipes do Beast Games refeitos: ouvir, e decidir o corte que salta.** Estão em `artifacts/clipes-beast-games-refeitos/`; ninguém viu nem ouviu.
+    Nas 74 emendas em que a gravação continua não sobrou silêncio. Nos 19 cortes que saltam para outro ponto do episódio, 15 têm de 3 a 31 ms de silêncio,
+    porque o som para no fim pedido e a imagem completa o quadro (em «cheques-queimados», aos 5,9 s e aos 16,1 s). A saída é deixar o som ir até o fim do
+    quadro; o risco é entrar o começo da palavra seguinte. Se o silêncio incomodar, mudar?
+286. **Nomes do vídeo e «ouvir de novo» na tela (decisão do usuário).** A transcrição já aceita os nomes do vídeo e refaz só um trecho com um modelo
+    maior, mas só pela API (`docs/index.html#transcricao`). Na tela faltam o campo de nomes, o botão para ouvir de novo um trecho, a contagem de palavras
+    antes e depois, e o aviso de que já há uma transcrição em andamento. Fazer?
+287. **Transcrição: o que falta.** Fala baixa, que o detector de voz não ouve, continua com a legenda adiantada («Because», no Beast Games). Os nomes
+    alongam a transcrição em perto de metade. Falta conferir num vídeo em português, num episódio inteiro e numa live de horas.
+
+290. **Mapa de planos e aviso de rosto coberto: o que falta.** Numa panorâmica rápida a janela proposta pode perder a pessoa e cortar o rosto; a frase
+    diz em quantos quadros ele foi achado, mas não avisa que foi cortado. O aviso de texto sobre rosto olha poucos quadros, e o relatório `qc` não o faz.
+    Falta conferir com vídeo deitado, HDR e de celular com quadros irregulares.
 
 ## Áudio
 
@@ -116,8 +136,14 @@ foi construída.
 
 268. **Pastas de som fora do Git.** O vídeo do HD, a demonstração do gato e «lugar da voz» já acabaram? Nelas os programas ainda chamam o endereço antigo.
     Se uma for reaberta: `from som import …` vira `from audio.oficina import B, C, P, notas`, e `comandos/voz.py mixar` vira `python -m audio mixar`.
-277. **Doze diferenças de som entre os módulos,** como o volume final (−14 ou −16) e o jeito de a música descer na fala. Igualar muda o som, então cada uma
-    ficou como estava. A lista: `docs/planos/audio/A2-plano-da-mudanca.md`, seção 3.2. As de volume se decidem na 269.
+277. **Doze diferenças de som entre os módulos.** Igualar muda o som, então cada uma ficou como estava. O usuário ouve, decide, e diz se vale só para vídeo
+    novo. As de volume se decidem na 269.
+    - Volume e pico: alvo de −16 na narrativa, na narração e na Edição em pé, e −14 no resto; teto de −1 na animação, perto de −1 no carrossel e −1,5 no
+      resto; o atraso do limitador sem compensação; e o gerador de música, que mede força média e não volume percebido.
+    - Voz e música: a voz sai 30 ms atrasada no anúncio sem `voiceSync`; a receita da voz é fixa no anúncio e ajustável na Edição; a música desce pelas
+      palavras (Edição, animação), pelo volume da voz (anúncio) ou pelo tempo da fala (pixel art), e abre para a voz em 2.000 ou 2.100 Hz.
+    - Efeitos e gravação: efeito no centro sai 3 dB mais baixo no anúncio; há duas tabelas de salas com nomes iguais; uns arredondam e outros cortam a
+      fração ao gravar; e a proteção contra estalo do AAC (`-aac_pns 0`) só existe na Edição com música e numa história.
 
 ### As próximas, nesta ordem
 
@@ -260,19 +286,23 @@ Um trecho de 10 segundos basta em cada caso.
 
 ## Skills e contexto dos agentes
 
-O que falta: `docs/planos/melhorias-skills-contexto.md`.
-
 ### Decisões do usuário
 
 79. **Onde guardar a ficha de estilo de cada canal.** No Content Creation (em qual arquivo?) ou em `canais/` desta máquina, que o
     Git ignora. Enquanto não houver resposta, `canais/`.
 
+### A conferir com trabalho real
+
+314. **Skill que cria não fixa estilo** (usuário, 22/12/2026: «As skills nesse repo só devem auxiliar o uso do sistema, nada além disso»). Na Skill criativa
+    nova ou alterada, dois pedidos bem diferentes, a agentes sem contexto, têm de dar resultados diferentes.
+315. **Fila e máquina.** Nunca conferidos: o limite de 15 min do `--measure`; o teto de RAM com o Blender; Ctrl+C do `run_tests.py` num console de verdade;
+    desligar a máquina com a fila ocupada; dois benchmarks na mesma trava morta; o E2E do agendador (`CLIPFORGE_SCHEDULER_E2E=1`); e a memória do Cycles
+    numa sala pequena, numa no limite e num N7 longo.
+
 ## Organização e biblioteca
 
-O que falta: `docs/planos/melhorias-organizacao.md`.
-
 67. **Onde estão as trilhas.** A pasta `Clips/_trilhas`, com o `catalogo.json` que a API lê, não existe na máquina de mesa. Em
-    qual notebook ela está? (ORG S20)
+    qual notebook ela está? Falta também o clima e o canal de cada trilha no catálogo, para a biblioteca filtrar por eles.
 77. **Atualizar as outras máquinas.** O programa dos anúncios foi para `verticalad/` e a fila para `scheduler/`. Em cada
     máquina, depois de puxar, com a fila vazia e o app fechado: mover `skills/clipforge-vertical-ad/renderer/node_modules`
     para `verticalad/renderer/node_modules`, rodar `npm install --prefix carousel`, compilar a API com `dotnet build -m:2` e
@@ -284,8 +314,10 @@ O que falta: `docs/planos/melhorias-organizacao.md`.
 O que ainda deixa o ClipForge lento de mexer. Vem do levantamento pedido pelo usuário em 26/12/2026. A maior parte foi corrigida no mesmo dia, e
 aqui ficou só o que falta. Nenhum item muda vídeo pronto. O relatório com as provas fica só nesta máquina, em
 `artifacts/modularidade-2026-12/relatorio.html`; o número entre parênteses é o do item lá. Fila, avisos e atalhos antigos têm item próprio (77,
-117, 163, 169). A auditoria das ligações entre os módulos, de 28/12/2026, está em `docs/planos/modularidade-geral.md`:
-consertar depende do ok do usuário.
+117, 163, 169). Os consertos da auditoria de 28/12/2026 estão feitos: `python scripts/boundaries.py` recusa ligação nova (`docs/index.html#arquitetura-fronteiras`).
+
+**Não desfazer nem arrumar por estética,** pelo que a auditoria mediu: separar de vez o anúncio e o 3D; mover o leitor do `edit.json` (`adlib.py`); separar a Cor
+da Edição; juntar as cores das marcas numa pasta só (usuário, 24/12); e igualar qualquer coisa que mude imagem ou som.
 
 ### Para uma próxima rodada
 
@@ -295,6 +327,10 @@ consertar depende do ok do usuário.
 
 ### Quando alguém mexer ali
 
+316. **Medição do Blender fora da regra.** `scene3d/bench` chama o `blender.exe` direto, e o `AGENTS.md` só aceita pelo `scene3d.render`. Escrever a exceção
+    ou mudar a medição.
+317. **Guardador repetido na produção narrativa.** `MutateAsync` aparece em vários serviços (roteiro, pesquisa, plano, linha do tempo). Mexe em transação do
+    banco e nenhum defeito foi achado: juntar só quando alguém for trabalhar ali.
 242. **Pastas da tela: o que sobrou.** Os arquivos já estão em pastas por assunto (`docs/index.html#tela-pastas`).
     - Os testes da tela continuam todos numa pasta só, porque o mapa de testes cita sete deles pelo caminho. (`frontend/tests`, `scripts/suite_map.py`)
     - Uma parte registrada sozinha pode não compilar, e o registro aceita. (`commit_paths.py`)
@@ -315,7 +351,7 @@ tudo e implementar depois. O estilo continua REST. O relatório com o porquê de
 <https://claude.ai/artifact/W4UuVFbWg7QJpqXeCizvLk>. Cada item só fecha com o teste que impede o problema de voltar. Os testes que valem para
 todas as rotas leem a lista oficial (`Fixtures/api-routes.txt`, 274 rotas), para uma rota nova já nascer coberta.
 
-Antes de começar, conferir se os ramos `clipes-reais*` já entraram na `main`: eles mexem nos mesmos arquivos da API.
+Os ramos `clipes-reais*`, que mexiam nos mesmos arquivos da API, entraram na `main` em 01/01/2027, com uma rota nova (`source-shots`): contar as rotas de novo.
 
 ### A implementar, nesta ordem
 
@@ -380,6 +416,8 @@ relato de quem produziu.
 
 ### Fila e testes
 
+288. **Trabalho pequeno com a memória cheia (decisão do usuário).** Com a memória no limite, a fila segura até um trabalho de 50 MiB, e a prévia de um clipe espera o
+    jogo fechar. Proposta: deixar passar um por vez, de até 256 MiB, se sobrar ao menos 1 GB livre. Muda a regra para a máquina toda. Fazer?
 45. **Testes de sequência e de montagem: o que sobrou.** Falta o desfoque em tamanho menor, que muda um pouco o tom do fundo e não
     foi aprovado. Guardar o resultado do FFmpeg e
     conferir o plano do anúncio sem gerar vídeo ficaram de fora.
@@ -519,6 +557,13 @@ cada uma, está em `artifacts/historias/shiva-hd-por-dentro/dificuldades-e-melho
     de versões que já têm essas imagens: passar a respeitar, ou oferecer como opção.
 281. **Legenda ao esticar, em dois casos raros.** Depois de mudar o tempo de uma legenda até a borda do trecho, ou de corrigi-la com menos palavras e refazer,
     a palavra cortada pela borda pode voltar como foi dita ou ficar sem legenda. (`SequenceCaptionRest.cs`: `Merge` e `Fill`)
+284. **Vídeo de série e filme repete quadros (usuário, 01/01/2027: pôr nas pendências).** A Edição exporta sempre a 30 quadros por segundo. Num original de
+    23,976, comum em série, filme e TV, um quadro em cada cinco sai repetido, e um movimento lento de câmera pode ficar menos suave. Som, corte, janela e
+    legenda continuam certos, e original de 30 ou 60 não tem isso. Exportar na cadência do original é reforma grande: o documento salvo guarda posições em
+    quadros de 30, e mudam o contrato, a prévia (27 arquivos de `frontend/src/sequence`), os gráficos do motor, que só existem a 30, o B-roll, o
+    reenquadramento e as variantes. Retomar se um clipe desses parecer travado. (`SequenceDocument.cs`: `FrameRate`)
+289. **Legenda ao esticar: `breakBefore` fora do trecho.** Uma palavra pedida para começar bloco, e que está fora do trecho na hora do pedido, não é lembrada
+    quando o trecho é esticado até ela. (`SequenceCaptionRest.cs`)
 154. **Grupo e vínculo: o que falta.** A Edição não tem grupo nem vínculo: título, imagem e trecho se movem cada um por si.
 155. **Padrões: o que falta.** O `motion.pattern` não repete a `ui.progress-bar`: as cópias dividiriam o mesmo recorte interno, e
     a barra precisa antes de uma versão com um recorte para cada cópia. E a Edição não tem padrões.
@@ -542,3 +587,20 @@ cada uma, está em `artifacts/historias/shiva-hd-por-dentro/dificuldades-e-melho
     não pode fazer agora. Até lá, os valores são provisórios.
 108. **«Rua», «Vento» e «Multidão» devem usar o limpador de voz?** O som do limpador na Edição foi aprovado pelo usuário em 24/12
     («Aprovada»). Os três pontos de partida continuam na redução simples, porque nem toda máquina tem o programa.
+
+## Peças prontas e fora do repositório
+
+Decisão ou conferência do usuário sobre peça já feita, e trabalho em outro lugar.
+
+318. **Peças de anúncio.**
+    - `003 - O notebook esquenta só na cama (teste trilha).mp4`, da Shiva Labs, saiu com uma faixa que não foi a escolhida. Manter ou apagar? Em 22/12 não foi
+      achado nesta máquina.
+    - Ouvir antes de publicar, pela fila `review/listen.json`: Pixel 002 R4 («foi até» × «Até»); AtomX D («bio» ouvido como «Vue»); bordas de corte perto de voz
+      baixa (AtomX H início, Cygana R4 fim e R5 início, Pixel R2 fim e R4 início, Shiva 001 R4 fim); Shiva 001, «continua/continuar» e «pra/para a»; Shiva teste
+      002, «usa assim?».
+    - Capa do anúncio da Pixel em 1,6 s: cai numa animação de entrada. Escolher outro instante.
+    - Publicação do anúncio da Pixel: a oferta venceu em 19/12, e falta confirmar a autorização de imagem. Sem as duas, não publicar.
+319. **Aceite das pessoas retratadas** em pixel art, para o desenho e para as falas, antes de publicar.
+320. **Repositório privado.** O usuário quer privado, e hoje ele é público. Quem administra a organização no GitHub troca. Até lá, foto e nome de pessoa não
+    entram no Git.
+321. **Fora daqui:** uma lista com título e uma linha de cada roteiro da equipe (`lotus-brain`), e o ícone do site da Lotus, que ainda é o padrão do Laravel.

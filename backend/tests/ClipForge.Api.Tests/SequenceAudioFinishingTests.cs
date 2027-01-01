@@ -119,6 +119,12 @@ public sealed partial class SequenceReviewTests
         Assert.InRange(expressive.End - expressive.Start, 28795, 28805);
 
         var pause = Request("pause-cut") with { Pause = new(perception.Id, ordinary.Id, 3) };
+        // A segment that goes on from the one before starts on the frame grid, after the word that is there: the pause behind that word is still one.
+        var joined = captioned.Document.Assembly!.Segments[0];
+        joined = joined with { Input = joined.Input with { StartSeconds = .03m }, Seams = [new(.03m, .01m)] };
+        AssemblyWord[] spoken = [new(0, .02m, .5m, "fim"), new(1, 1.5m, 2.1m, "volta"), new(2, 2.7m, 3.3m, "ênfase"), new(3, 3.4m, 3.99m, "final")];
+        Assert.Equal(1, SequencePause.Plan(captioned.Document, captioned.Document.Assembly with { Segments = [joined] }, perceptionReport, ordinary, pause.Pause,
+            new(transcriptId, transcriptHash, spoken), revision).Right.Index);
         var preview = await RunAsync(service, factory, project, revision, pause);
         var report = await ReadReportAsync<SequencePauseReport>(service, project, revision, preview.Id);
         Assert.Equal((transcriptId, transcriptHash, 0, 1), (report.TranscriptRevisionId, report.TranscriptSha256,

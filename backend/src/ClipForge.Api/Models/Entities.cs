@@ -22,6 +22,9 @@ public sealed class Project
     public string AuthorizationNotes { get; set; } = "";
     public string? TranscriptJsonPath { get; set; }
     public string? TranscriptSrtPath { get; set; }
+    /// <summary>Names and terms Whisper should expect in this video, a JSON list: every new transcription uses them again.</summary>
+    public string? TranscriptNamesJson { get; set; }
+    public IReadOnlyList<string> ReadTranscriptNames() => TranscriptNamesJson is { } json ? System.Text.Json.JsonSerializer.Deserialize<string[]>(json)! : [];
     /// <summary>The source is a file of the user, read where it is. ClipForge never writes, moves or deletes it.</summary>
     public bool SourceIsExternal { get; set; }
     /// <summary>Set when the original was released: <see cref="SourcePath"/> now holds only the kept pieces.</summary>
@@ -399,6 +402,8 @@ public sealed class Job
     public int Progress { get; set; }
     public string? ErrorMessage { get; set; }
     public string StageTimingsJson { get; set; } = "{}";
+    /// <summary>What was asked of this one job beyond its kind, when it says something: today, the names and the pieces of a transcription.</summary>
+    public string? RequestJson { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset? StartedAt { get; set; }
     public DateTimeOffset? CompletedAt { get; set; }
@@ -492,9 +497,9 @@ public sealed record ProjectDto(Guid Id, string Name, string OriginalFileName, d
 {
     public static ProjectDto From(Project p) => new(p.Id, p.Name, p.OriginalFileName, p.DurationSeconds, p.Width, p.Height, p.Fps, p.VideoCodec, p.AudioCodec, p.HasAudio, p.FileSizeBytes, p.TranscriptJsonPath is not null, p.CreatedAt, p.Clips.OrderByDescending(c => c.CreatedAt).Select(ClipDto.From));
 }
-public sealed record ProjectDetailsDto(Guid Id, string Name, string OriginalFileName, double DurationSeconds, int Width, int Height, double Fps, string VideoCodec, string? AudioCodec, bool HasAudio, long FileSizeBytes, bool HasTranscript, DateTimeOffset CreatedAt, string OriginalCreator, string SourceReference, string AuthorizationType, string AuthorizationNotes, IEnumerable<ClipDto> Clips)
+public sealed record ProjectDetailsDto(Guid Id, string Name, string OriginalFileName, double DurationSeconds, int Width, int Height, double Fps, string VideoCodec, string? AudioCodec, bool HasAudio, long FileSizeBytes, bool HasTranscript, DateTimeOffset CreatedAt, string OriginalCreator, string SourceReference, string AuthorizationType, string AuthorizationNotes, IReadOnlyList<string> TranscriptNames, IEnumerable<ClipDto> Clips)
 {
-    public static ProjectDetailsDto From(Project p) => new(p.Id, p.Name, p.OriginalFileName, p.DurationSeconds, p.Width, p.Height, p.Fps, p.VideoCodec, p.AudioCodec, p.HasAudio, p.FileSizeBytes, p.TranscriptJsonPath is not null, p.CreatedAt, p.OriginalCreator, p.SourceReference, p.AuthorizationType, p.AuthorizationNotes, p.Clips.OrderByDescending(c => c.CreatedAt).Select(ClipDto.From));
+    public static ProjectDetailsDto From(Project p) => new(p.Id, p.Name, p.OriginalFileName, p.DurationSeconds, p.Width, p.Height, p.Fps, p.VideoCodec, p.AudioCodec, p.HasAudio, p.FileSizeBytes, p.TranscriptJsonPath is not null, p.CreatedAt, p.OriginalCreator, p.SourceReference, p.AuthorizationType, p.AuthorizationNotes, p.ReadTranscriptNames(), p.Clips.OrderByDescending(c => c.CreatedAt).Select(ClipDto.From));
 }
 public sealed record ClipDto(Guid Id, Guid ProjectId, int SequenceNumber, string Title, string Description, double StartSeconds, double EndSeconds,
     bool SubtitlesEnabled, string CaptionStyle, CaptionStyleOptions CaptionStyleOptions, string Status, bool HasOutput, string? ErrorMessage, DateTimeOffset CreatedAt,

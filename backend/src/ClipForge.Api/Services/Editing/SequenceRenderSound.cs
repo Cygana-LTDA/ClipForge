@@ -26,7 +26,7 @@ internal sealed partial record SequenceRenderPlan
     private string SoundBranch(int input, SequenceSourceStream stream, SequenceItem item, SoundPlacement place, double volume,
         string fades, string mix, string label, VoiceKey? voice = null, CleanStretch? clean = null)
     {
-        var (nativeRate, from, to) = NativeSamples(stream, item.Source!);
+        var (nativeRate, from, to) = NativeSamples(stream, item);
         // The treatment goes on the sound as it was recorded, before the volume, the fades, the automation and the cut of the window,
         // so that a preview of a stretch goes through the same filters as the whole.
         var decoded = voice is { } key ? TreatedSound(from, to, key) : Decoded(from, to);
@@ -43,7 +43,7 @@ internal sealed partial record SequenceRenderPlan
         {
             var level = VoiceLevels?.GetValueOrDefault(key) ?? throw new InvalidOperationException("O tratamento da voz não foi medido antes do render.");
             var treatment = SequenceVoice.Resolve(key.Voice);
-            var (start, lead) = TreatedStart(stream, item.Source!);
+            var (start, lead) = TreatedStart(stream, item);
             var length = item.End - item.Start;
             var skip = lead + SequenceVoiceFilters.Delay(treatment, level);
             // The cleaned voice starts at the same place and has the same length.
@@ -54,9 +54,9 @@ internal sealed partial record SequenceRenderPlan
     }
 
     /// <summary>Where a treated item starts reading, in samples of the original, and how far that is from its first one, at 48 kHz.</summary>
-    private static (long Start, long Lead) TreatedStart(SequenceSourceStream stream, SequenceSourceRange range)
+    private (long Start, long Lead) TreatedStart(SequenceSourceStream stream, SequenceItem item)
     {
-        var (rate, first, _) = NativeSamples(stream, range);
+        var (rate, first, _) = NativeSamples(stream, item);
         var start = SequenceVoiceFilters.WarmStart(first, stream.StartPts is long pts ? NativeSample(stream, pts) : first, rate);
         // Rounded to the nearest sample: at 44.1 kHz the grid and the item rarely meet, and both halves of a split round alike.
         return (start, ((first - start) * SampleRate + rate / 2) / rate);

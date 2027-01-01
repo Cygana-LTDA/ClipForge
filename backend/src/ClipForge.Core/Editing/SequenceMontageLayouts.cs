@@ -16,7 +16,7 @@ public static partial class SequenceMontage
         private readonly int pictureHeight = context.Original?.Height ?? context.Height;
         private double AspectOf(Strip strip) => wide ? (double)strip.Size / geometry.Height : (double)geometry.Width / strip.Size;
 
-        private Layer[] Layers(MontageLayout? layout, string field, decimal start, decimal end, long length)
+        private Layer[] Layers(MontageLayout? layout, string field, Cut cut)
         {
             // Without a layout the segment keeps what an inserted original has always had: the whole picture over its own blur. In the
             // horizontal it is what the sequence chose for the original (SequenceHorizontalPicture.Base).
@@ -31,7 +31,7 @@ public static partial class SequenceMontage
                     return [new("picture", field, new(Background: layout.Background ?? "blur"))];
                 case FullLayout:
                     var framing = layout.View is null ? null
-                        : Frame(layout.View, $"{field}.view", geometry.Aspect, start, end, length);
+                        : Frame(layout.View, $"{field}.view", geometry.Aspect, cut);
                     return [new("picture", $"{field}.view", new("fill", "black", Framing: framing))];
                 case SplitLayout:
                     if ((wide ? Parts(layout.DividerX, layout.Gap, field, "dividerX") : Parts(layout.DividerY, layout.Gap, field, "dividerY")) is not { } split) return [];
@@ -47,7 +47,7 @@ public static partial class SequenceMontage
                     var camera = Camera(layout, field, AspectOf(ofCamera));
                     var game = Part("game", layout.Game, ofGame, "transparent");
                     if (camera is not null && game.Finish?.Framing is { } window && layout.AllowCameraInGame != true)
-                        KeepCameraOut(window, layout.Camera!, length, $"{field}.game");
+                        KeepCameraOut(window, layout.Camera!, cut.Length, $"{field}.game");
                     return [new("camera", $"{field}.camera", camera is null ? null : Placed(camera, ofCamera, "black")), game];
                 default:
                     Problem($"{field}.kind", $"Escolha {string.Join(", ", Layouts)}.");
@@ -58,7 +58,7 @@ public static partial class SequenceMontage
             {
                 var name = $"{field}.{part}";
                 if (view is null) { Problem(name, "Diga o que mostrar nesta parte da tela: points com seconds, x e y."); return new(part, name, null); }
-                var framing = Frame(view, name, AspectOf(strip), start, end, length);
+                var framing = Frame(view, name, AspectOf(strip), cut);
                 return new(part, name, framing is null ? null : Placed(framing, strip, background));
             }
         }
@@ -87,8 +87,9 @@ public static partial class SequenceMontage
             return (new(0, at - space / 2), new(at + space / 2, whole - at - space / 2));
         }
 
-        private SourceFraming? Frame(MontageView view, string field, double aspect, decimal start, decimal end, long length)
+        private SourceFraming? Frame(MontageView view, string field, double aspect, Cut cut)
         {
+            var (start, end, length) = (cut.AskedStart, cut.AskedEnd, cut.Length);
             if (view.Points is not { Length: >= 1 and <= SequenceFraming.MaxPoints })
             {
                 Problem($"{field}.points", $"Informe de 1 a {SequenceFraming.MaxPoints} pontos com seconds, x e y.");
@@ -108,8 +109,19 @@ public static partial class SequenceMontage
                     Problem($"{name}.seconds", FormattableString.Invariant($"O ponto precisa estar entre {start:0.###} e {end:0.###}, o tempo deste trecho no original."));
                     continue;
                 }
-                // The exact end of the segment means its last visible frame.
-                var frame = Math.Min(length - 1, (long)decimal.Round(SequenceProjection.FrameRate.Numerator * (seconds - start), MidpointRounding.AwayFromZero));
+                // The frame where the picture of that instant comes in.
+                var frame = Math.Max(0, SequenceSeams.FrameOf(seconds, cut.Start));
+                if (points.Count != 0 && seconds > view.Points[i - 1]!.Seconds)
+                {
+                    // Of the points before the first frame, which a seam took, only the last one says what the window shows.
+                    if (seconds <= cut.Start) points.Clear();
+                    // The picture of that instant is not in this segment, and a window that waits for it would jump over the one before.
+                    else if (frame >= length && points[^1].Curve == "hold") continue;
+                    // The end is the last visible frame, and the point one frame before it may already be there.
+                    else if (frame >= length && points[^1].Frame == length - 1 && seconds - view.Points[i - 1]!.Seconds >= SequenceSeams.Frame - .001m &&
+                        length - 2 > (points.Count == 1 ? -1 : points[^2].Frame)) points[^1] = points[^1] with { Frame = length - 2 };
+                }
+                frame = Math.Min(length - 1, frame);
                 if (points.Count != 0 && frame <= points[^1].Frame)
                 {
                     Problem($"{name}.seconds", "Os pontos vão em ordem de tempo, com ao menos um quadro (1/30 s) entre eles.");

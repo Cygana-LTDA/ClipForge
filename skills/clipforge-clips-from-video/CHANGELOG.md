@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **Mapa de planos e texto sobre rosto (2027-01-01).** `shot_map.py` diz onde a câmera corta, onde estão os rostos e propõe a janela de cada plano, com uma folha de imagens. A simulação avisa quando um título ou a legenda cobre um rosto. `aviso volume:` diz o que resolve em cada caso. `--replace-current` só anuncia a gravação que houve, também depois de voltar a uma versão antiga.
+- **O clipe montado diz o que o programa já sabe (2027-01-01).** `aviso volume:` quando o MP4 sai fora do volume ou do pico pedidos; vários quadros desenhados numa passada; simular aceita a versão antiga e avisa; `--replace-current` grava por cima da atual só quando pedido; onde `x` e `y` apontam no título e na legenda. Repetir `--replace-current` com o mesmo documento não grava outra versão.
+- **Fala e legenda do clipe montado (2027-01-01).** Nomes do vídeo antes de transcrever, ouvir de novo só um trecho, a janela que salta junto com o corte da câmera (`curve: hold`) e onde o bloco da legenda fecha (`endAtSentence`, `breakBefore`).
+
 - **1.1.3 (2026-12-29).** O trecho de um clipe montado agora estica pela borda: a página do corte só aponta os caminhos.
 
 - **1.1.2 (2026-12-29).** Nomes da tela nova da Edição para mover o recorte e seguir a pessoa.

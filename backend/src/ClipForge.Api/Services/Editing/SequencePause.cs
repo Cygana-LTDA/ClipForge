@@ -70,8 +70,10 @@ internal static class SequencePause
         var midpoint = (sourceStart + sourceEnd) / 2;
         var left = transcript.Words.Where(word => word.EndSeconds <= midpoint).MaxBy(word => word.Index);
         var right = transcript.Words.FirstOrDefault(word => word.StartSeconds >= midpoint);
+        // A seam on the frame grid is up to 33 ms after the word that starts there, which is still of this segment.
+        left = left is null ? null : SequenceSeams.Inside(segment, left);
+        right = right is null ? null : SequenceSeams.Inside(segment, right);
         if (left is null || right is null || right.Index != left.Index + 1 ||
-            left.StartSeconds < segment.Input.StartSeconds || right.EndSeconds > segment.Input.EndSeconds ||
             left.EndSeconds <= left.StartSeconds || right.EndSeconds <= right.StartSeconds ||
             Math.Abs(left.EndSeconds - sourceStart) > MaxAnchorDriftSeconds ||
             Math.Abs(right.StartSeconds - sourceEnd) > MaxAnchorDriftSeconds ||

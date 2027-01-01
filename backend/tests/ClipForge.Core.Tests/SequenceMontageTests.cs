@@ -147,6 +147,12 @@ public sealed class SequenceMontageTests
     {
         var request = JsonSerializer.Serialize<AssemblyOperation>(new WordCaptions(Guid.NewGuid(), Guid.NewGuid(), "h", 3), Json);
         Assert.DoesNotContain("texts", request);
+        Assert.DoesNotContain("endAtSentence", request);
+        Assert.DoesNotContain("breakBefore", request);
+        var montage = Montage(Seconds(0, 2), Seconds(2, 3)) with { Captions = new(3, null, null, null) };
+        Assert.EndsWith("\"replace\":null}", JsonSerializer.Serialize(montage.Captions, Json));
+        // A seam that is already on the frame grid leaves nothing in the document.
+        Assert.DoesNotContain("seams", JsonSerializer.Serialize(SequenceMontage.Compile(montage, Context).Document, Json));
         Assert.DoesNotContain("loudness", JsonSerializer.Serialize(new SequenceAssembly(0, SequenceAssembler.DefaultTracks, []), Json));
     }
 }

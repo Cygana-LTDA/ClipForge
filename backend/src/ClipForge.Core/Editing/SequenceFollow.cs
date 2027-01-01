@@ -25,7 +25,7 @@ public static class SequenceFollow
     // Distances are fractions of the window; speeds, windows per second.
     private const double Still = .08;
     private const double MaxSpeed = 1.5;
-    private const double Tolerance = .008;
+    internal const double Tolerance = .008;
     private const long Grid = 3;
     private const double Smoothing = 8;
     // A detector misses a frame now and then. Seen again almost at once and almost in the same place, nobody was lost.

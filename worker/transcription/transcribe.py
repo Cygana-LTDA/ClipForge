@@ -9,7 +9,11 @@ import re
 import sys
 import threading
 import time
+import wave
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from transcription import spoken_words  # noqa: E402
 
 
 # WhisperSelection.ModelNotInstalled of the API, which then says how to install it.
@@ -55,6 +59,9 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--sequential", action="store_true", help="uma janela depois da outra, sem lote: mais lento")
     parser.add_argument("--local-files-only", action="store_true", help="nunca procura o modelo na rede")
     parser.add_argument("--hint-stretches", type=Path, help="JSON [{text, start, end}]: o roteiro, que vem depois das hotwords, com o tempo de cada parte")
+    parser.add_argument("--recording", action="store_true", help="gravação, não narração gerada: junta os números partidos e põe no lugar a palavra que entra antes da voz")
+    parser.add_argument("--names", default="", help="com --recording: nomes do vídeo, separados por vírgula; o áudio é ouvido mais uma vez, só para a grafia deles")
+    parser.add_argument("--retake", type=Path, help="JSON {transcript, pieces: [{start, end}]}: ouve só esses trechos e mantém o resto da transcrição")
     return parser.parse_args()
 
 
@@ -125,6 +132,113 @@ def in_stretches(model, audio: str, groups: list[list[dict]], hotwords: str, opt
             yield from listen(group, groups[at + 1][0]["start"] if at + 1 < len(groups) else info.duration)
 
     return heard(), info
+
+
+SAMPLE_RATE = 16_000
+
+
+def sound_of(audio: str):
+    """The number of samples of a recording and a function that reads a piece of it.
+
+    The API always sends a WAV as Whisper hears it, so a piece comes from the file: hours of sound do not fit in memory next to the
+    model. Any other file, given by hand, is decoded whole."""
+    import numpy as np
+
+    try:
+        with wave.open(audio) as file:
+            if (file.getnchannels(), file.getsampwidth(), file.getframerate()) == (1, 2, SAMPLE_RATE):
+                def read(first: int, last: int):
+                    with wave.open(audio) as file:
+                        file.setpos(first)
+                        return np.frombuffer(file.readframes(last - first), np.int16).astype(np.float32) / 32768
+                return file.getnframes(), read
+    except (wave.Error, EOFError):
+        pass
+    from faster_whisper.audio import decode_audio
+    samples = decode_audio(audio, sampling_rate=SAMPLE_RATE)
+    return len(samples), lambda first, last: samples[first:last]
+
+
+# The detector remembers what it just heard, so each block starts a minute before: in 43 minutes of speech one word of 6,548 moved,
+# by one frame, from where the whole at once put it. With 10 s, four did, one of them by 0.2 s.
+VOICE_BLOCK_FRAMES = 18_750      # 10 minutes
+VOICE_WARM_UP_FRAMES = 1_875
+
+
+def voice_in(read, first: int, last: int) -> list[float]:
+    """The chance of a voice in each frame of `spoken_words.FRAME_SECONDS`, by the detector that comes with faster-whisper."""
+    import numpy as np
+    from faster_whisper.vad import get_vad_model
+
+    size = round(SAMPLE_RATE * spoken_words.FRAME_SECONDS)
+    chances: list[float] = []
+    for at in range(first, last, VOICE_BLOCK_FRAMES * size):
+        begin = max(first, at - VOICE_WARM_UP_FRAMES * size)
+        part = read(begin, min(last, at + VOICE_BLOCK_FRAMES * size))
+        heard = np.asarray(get_vad_model()(np.pad(part, (0, -len(part) % size)))).reshape(-1)
+        chances.extend(heard[(at - begin) // size:].tolist())
+    return chances
+
+
+def words_of(segment, whole_numbers: bool) -> list[dict]:
+    """The words of a segment as the transcript keeps them."""
+    words: list[dict] = []
+    for word in segment.words or []:
+        word_text = word.word.strip()
+        if not word_text:
+            continue
+        if whole_numbers and words and spoken_words.ends_a_number(words[-1]["text"], word.word):
+            words[-1].update(end=round(word.end, 3), text=words[-1]["text"] + word_text,
+                             probability=min(words[-1]["probability"], round(word.probability, 5)))
+            continue
+        words.append({"start": round(word.start, 3), "end": round(word.end, 3), "text": word_text, "probability": round(word.probability, 5)})
+    return words
+
+
+def named(pipeline, source, words: list[dict], names: str, options: dict, progress=lambda seconds: None) -> list[dict]:
+    """The words with the names of the video written right, from a second pass that only serves for that."""
+    if not names or not words:
+        return words
+    told = []
+    for segment in pipeline.transcribe(source, **{**options, "hotwords": ", ".join(filter(None, [options["hotwords"], names]))})[0]:
+        told.extend(words_of(segment, True))
+        progress(segment.end)
+    return spoken_words.with_names(words, sorted(told, key=lambda word: word["start"]), names.split(","))
+
+
+def heard_again(pipeline, audio: str, retake: dict, model: str, options: dict, names: str = "") -> dict:
+    """The transcript that exists with only the pieces asked for heard again, each alone."""
+    document = json.loads(Path(retake["transcript"]).read_text(encoding="utf-8"))
+    length, read = sound_of(audio)
+    words = [word for segment in document["segments"] for word in segment.get("words") or []]
+    done = []
+    for at, piece in enumerate(retake["pieces"]):
+        first, last, start, end = spoken_words.span(words, piece["start"], piece["end"], length / SAMPLE_RATE)
+        begin, finish = round(start * SAMPLE_RATE), round(end * SAMPLE_RATE)
+        part = read(begin, finish)
+        heard = [word for segment in moved(pipeline.transcribe(part, **options)[0], start) for word in words_of(segment, True)]
+        if last > first and not heard:
+            raise ValueError(f"O modelo {model} não ouviu fala de {piece['start']:.2f} a {piece['end']:.2f} s, onde a transcrição tem palavras. Nada mudou.")
+        heard = named(pipeline, part, sorted(heard, key=lambda word: word["start"]), names, options)
+        heard = spoken_words.starts_at_the_voice(heard, voice_in(read, begin, finish), start)
+        words[first:last] = spoken_words.within(heard, start, end)
+        done.append({**piece, "model": model, "wordsBefore": last - first, "wordsAfter": len(heard), **({"names": names} if names else {})})
+        report_progress("transcribing", (at + 1) * 99.5 / len(retake["pieces"]))
+    document["segments"] = segments_from_words(words)
+    document["processing"] = {**(document.get("processing") or {}), "retakes": [*((document.get("processing") or {}).get("retakes") or []), *done]}
+    return document
+
+
+def write_transcript(output_dir: Path, document: dict, words: list[dict]) -> None:
+    (output_dir / "transcript.json").write_text(
+        json.dumps(document, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
+    lines = []
+    for index, segment in enumerate(captions_from_words(words) if words else document["segments"], 1):
+        lines.extend(
+            [str(index), f"{srt_time(segment['start'])} --> {srt_time(segment['end'])}", segment["text"], ""]
+        )
+    (output_dir / "transcript.srt").write_text("\n".join(lines), encoding="utf-8")
 
 
 def join_words(words: list[dict]) -> str:
@@ -245,38 +359,47 @@ def main() -> int:
         "language": args.language or None, "beam_size": 5, "vad_filter": True, "word_timestamps": True,
         "condition_on_previous_text": False, "log_progress": False, "hotwords": hint or None, **batch,
     }
+    if args.retake:
+        document = heard_again(pipeline, str(audio), json.loads(args.retake.read_text(encoding="utf-8")), args.model, options, args.names.strip())
+        report_progress("finalizing", 100, 0)
+        words = [word for segment in document["segments"] for word in segment["words"]]
+        write_transcript(output_dir, document, words)
+        heartbeat_stop.set()
+        print(json.dumps({"ok": True, "segments": len(document["segments"]), "words": len(words), "language": document.get("language")}))
+        return 0
+    source = str(audio)
     if stretches and args.sequential:
         whole = len(model.hf_tokenizer.encode(" " + hint).ids) <= HINT_TOKENS
         generated, info = in_stretches(model, str(audio), [stretches] if whole else hint_groups(stretches), args.hotwords.strip(), options)
     else:
-        generated, info = pipeline.transcribe(str(audio), **options)
+        generated, info = pipeline.transcribe(source, **options)
     segments = []
     all_words = []
     furthest_end = 0.0
+    share = 0.5 if args.recording and args.names.strip() else 1.0                 # the names take a second pass
+
+    def heard_until(seconds: float, done: float = 0.0) -> None:
+        percent = 100.0 if info.duration <= 0 else min(99.5, 100.0 * (done + share * seconds / info.duration))
+        elapsed = time.monotonic() - transcription_started
+        report_progress("transcribing", percent, round(elapsed * (100.0 - percent) / percent) if percent > 0 else None)
+
     for segment in generated:
         text = segment.text.strip()
         if text:
-            words = []
-            for word in segment.words or []:
-                word_text = word.word.strip()
-                if word_text:
-                    item = {
-                        "start": round(word.start, 3),
-                        "end": round(word.end, 3),
-                        "text": word_text,
-                        "probability": round(word.probability, 5),
-                    }
-                    words.append(item)
-                    all_words.append(item)
+            words = words_of(segment, args.recording)
+            all_words.extend(words)
             segments.append({"start": round(segment.start, 3), "end": round(segment.end, 3), "text": text, "words": words})
         furthest_end = max(furthest_end, float(segment.end))
-        percent = 100.0 if info.duration <= 0 else min(99.5, furthest_end * 100.0 / info.duration)
-        elapsed = time.monotonic() - transcription_started
-        eta = round(elapsed * (100.0 - percent) / percent) if percent > 0 else None
-        report_progress("transcribing", percent, eta)
+        heard_until(furthest_end)
 
+    if args.recording:
+        all_words = named(pipeline, source, sorted(all_words, key=lambda word: word["start"]), args.names.strip(), options,
+                          progress=lambda seconds: heard_until(seconds, share))
     report_progress("finalizing", 100, 0)
     if all_words:
+        if args.recording:
+            length, read = sound_of(source)
+            all_words = spoken_words.starts_at_the_voice(all_words, voice_in(read, 0, length))
         segments = segments_from_words(all_words)
         all_words = [word for segment in segments for word in segment["words"]]
     else:
@@ -293,19 +416,11 @@ def main() -> int:
             "computeType": args.compute_type,
             "cpuThreads": max(1, args.cpu_threads),
             "batchSize": 1 if args.sequential else max(1, args.batch_size),
+            **({"names": args.names.strip()} if args.recording and args.names.strip() else {}),
         },
         "segments": segments,
     }
-    (output_dir / "transcript.json").write_text(
-        json.dumps(document, ensure_ascii=False, indent=2), encoding="utf-8"
-    )
-    cues = captions_from_words(all_words) if all_words else segments
-    lines = []
-    for index, segment in enumerate(cues, 1):
-        lines.extend(
-            [str(index), f"{srt_time(segment['start'])} --> {srt_time(segment['end'])}", segment["text"], ""]
-        )
-    (output_dir / "transcript.srt").write_text("\n".join(lines), encoding="utf-8")
+    write_transcript(output_dir, document, all_words)
     heartbeat_stop.set()
     print(json.dumps({"ok": True, "segments": len(segments), "words": len(all_words), "language": info.language}))
     return 0

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0 (2027-01-01)
+
+- **Dúvida e pergunta primeiro.** Pedido do usuário, para valer em outras sessões. Nos clipes reais, a última parte precisava achar rosto. Só na vez dela se testou o detector que já existia, que errava, e
+  só então se pediu o download de outro. O teste levou poucos minutos e cabia no começo. Era também a parte mais separada das outras, e o fim do trabalho ficou esperando por ela, enquanto os
+  agentes somaram 52 minutos parados na fila.
+
 ## 0.3.0 (2026-12-29)
 
 - **Menos testes, com a mesma proteção.** Pedido do usuário («O problema é a quantidade de testes que estao sendo feitos e rodados o tempo todo»), que aprovou os cinco pontos. Num dia medido, 689 rodadas, e as grandes, 16% delas, levaram 56% do tempo.

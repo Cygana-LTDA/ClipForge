@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.RegularExpressions;
 using ClipForge.Api.Data;
 using ClipForge.Api.Models;
@@ -57,7 +58,13 @@ internal static partial class JobWaitReasons
             return behind.Groups[1].Value == "1" ? "Esperando a vez no computador: há 1 trabalho na frente."
                 : $"Esperando a vez no computador: há {behind.Groups[1].Value} trabalhos na frente.";
         if (reason.StartsWith("medição pesada", StringComparison.Ordinal)) return "Esperando uma medição de desempenho terminar no computador.";
-        if (Usage().IsMatch(reason)) return "Esperando o computador ficar menos ocupado.";
+        if (reason.StartsWith("CPU: ", StringComparison.Ordinal) || reason.StartsWith("RAM: ", StringComparison.Ordinal)
+            || reason.StartsWith("VRAM: ", StringComparison.Ordinal))
+        {
+            var lacking = reason.Split("; ").Select(part => Usage().Match(part)).ToArray();
+            return lacking.All(match => match.Success) ? $"Esperando {string.Join("; ", lacking.Select(Lacking))}."
+                : "Esperando o computador ficar menos ocupado.";
+        }
         if (reason.StartsWith("vagas de CPU", StringComparison.Ordinal) || reason.StartsWith("GPU ocupada", StringComparison.Ordinal)
             || reason.StartsWith("vaga de render", StringComparison.Ordinal) || reason.StartsWith("cópia antiga", StringComparison.Ordinal))
             return "Esperando outro trabalho terminar no computador.";
@@ -70,7 +77,25 @@ internal static partial class JobWaitReasons
     [GeneratedRegex(@"^na fila atrás de (\d{1,6}) trabalho", RegexOptions.CultureInvariant)]
     private static partial Regex Behind();
 
-    // Memory, processor or video memory above the limit of the machine profile.
-    [GeneratedRegex(@"^(CPU|RAM|VRAM): ", RegexOptions.CultureInvariant)]
+    /// <summary>One resource in short: what it is, how much is taken and where the limit of the queue is.</summary>
+    private static string Lacking(Match match)
+    {
+        var (resource, used, limit) = (match.Groups["resource"].Value, match.Groups["used"].Value, match.Groups["limit"].Value);
+        var percent = double.Parse(match.Groups["percent"].Value, CultureInfo.InvariantCulture);
+        // What is reserved is not what is in use: a job that just started holds its share before it takes it.
+        var how = match.Groups["how"].Value.StartsWith("reservados", StringComparison.Ordinal) ? "reservados por outros trabalhos" : "em uso";
+        var asked = match.Groups["asked"].Value is { Length: > 0 } declared ? $", este trabalho pede {declared}" : "";
+        if (resource == "CPU") return $"processador: {used}% {how}{asked}, e o limite da fila é {match.Groups["percent"].Value}%";
+        var total = match.Groups["total"].Value;
+        // The scheduler only writes the limit in GB when the job is alone; with others it writes the percentage.
+        if (limit.Length == 0)
+            limit = (double.Parse(total.Replace(',', '.'), CultureInfo.InvariantCulture) * percent / 100).ToString("0.0", CultureInfo.InvariantCulture).Replace('.', ',');
+        return $"{(resource == "RAM" ? "memória" : "memória de vídeo")}: {used} de {total} GB {how}{asked}, e o limite da fila é {limit} GB";
+    }
+
+    // Memory, processor or video memory above the limit of the machine profile, as `scheduler.admission` writes it.
+    [GeneratedRegex(@"^(?<resource>CPU|RAM|VRAM): (?<used>[\d,]+)(?:%| GB)(?: de (?<total>[\d,]+) GB)? (?<how>em uso|reservados pelos trabalhos em curso \([^)]*\))" +
+        @"(?: por outros programas, acima do limite de (?<percent>[\d.]+)%(?: \((?<limit>[\d,]+) GB\))?|, faltam .+? \(limite (?<percent>[\d.]+)%, este trabalho declara (?<asked>[^)]+)\))$",
+        RegexOptions.CultureInvariant)]
     private static partial Regex Usage();
 }

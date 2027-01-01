@@ -26,9 +26,10 @@
       Link="reframing/worker/reframing/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="../../../media/__init__.py;../../../media/face.py;../../../media/media_tools.py"
       Link="reframing/media/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <!-- person.py and everything it imports, in the folders of the repository; the same list is PersonCutter.Files. «None», because «Content» takes a file once. -->
+    <!-- person.py, shots.py and everything they import, in the folders of the repository; the same list is PersonCutter.Files. «None», because «Content» takes a file once. -->
     <None Include="../../../worker/matting/person.py" Link="person/worker/matting/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <None Include="../../../media/__init__.py;../../../media/checkout.py;../../../media/keys.py;../../../media/matte.py;../../../media/media_cache.py;../../../media/media_tools.py;../../../media/safe_write.py"
+    <None Include="../../../worker/reframing/shots.py" Link="person/worker/reframing/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="../../../media/__init__.py;../../../media/checkout.py;../../../media/face_net.py;../../../media/keys.py;../../../media/matte.py;../../../media/media_cache.py;../../../media/media_tools.py;../../../media/safe_write.py;../../../media/weights.py"
       Link="person/media/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <!-- Declarations of the machine scheduler (contract clipforge.job-resources v1), shared with the scripts. -->
     <Content Include="../../../scheduler/job-resources.json"

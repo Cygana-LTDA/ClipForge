@@ -97,9 +97,9 @@ internal sealed record PersonCut(SequenceSource Source, (int Width, int Height) 
 /// <summary>Runs the network over a block. It is the network the vertical ad also uses (<c>media/matte.py</c>), on the CPU, and never downloads.</summary>
 public sealed class PersonCutter(IExternalProcessRunner runner, IConfiguration? configuration = null, IWebHostEnvironment? environment = null)
 {
-    /// <summary>The script and everything it loads, in the folders of the repository, because they find each other by them.</summary>
-    internal static readonly string[] Files = ["worker/matting/person.py",
-        "media/__init__.py", "media/checkout.py", "media/keys.py", "media/matte.py", "media/media_cache.py", "media/media_tools.py", "media/safe_write.py"];
+    /// <summary>The script, the one of <see cref="FaceFinder"/> and everything the two load, in the folders of the repository, because they find each other by them.</summary>
+    internal static readonly string[] Files = ["worker/matting/person.py", "worker/reframing/shots.py",
+        "media/__init__.py", "media/checkout.py", "media/face_net.py", "media/keys.py", "media/matte.py", "media/media_cache.py", "media/media_tools.py", "media/safe_write.py", "media/weights.py"];
     private const int NoWeights = 3;
     private const string WayOut = @"Eles ficam em %USERPROFILE%\.cache\clipforge\rvm\rvm_mobilenetv3_fp32.onnx, e o ClipForge nunca os baixa sozinho. Enquanto isso, tire a pessoa da máscara ou use uma janela.";
     /// <summary>Some 600 frames, each in a tenth of a second on this desktop, and in a full second on a slow and busy machine.</summary>

@@ -14,7 +14,7 @@ de palavra. A prioridade é uma base de referência boa; as correções A1 a A7 
 
 - **Gravação (VB), pelo usuário:** a amostra neutra 07 de novo, Anúncio 08 (o «link» do fim saiu fraco: ouvir e
   regravar se não der para entender), Anúncio 09 a 25, as leituras mais fortes, as Sessões 2 e
-  3 e as respirações. O roteiro está em `docs/planos/roteiro-gravacao-voz.md`.
+  3 e as respirações. O roteiro está em `voices/pt-BR/roteiro/roteiro-gravacao-voz-2026-12.md`, fora do Git.
 - **Escolha às cegas (VE):** os quatro pares estão prontos para ouvir (`docs/pendencias.md`, «Voz clonada»). O critério
   de adoção pede três ouvintes nativos ou mais.
 - **Medição pela API (VD):** `evaluate` nunca rodou com a API e a GPU de verdade.
@@ -68,7 +68,7 @@ Primeiro por **peça**: o estilo vai na requisição da narração, sem contrato
 `clipforge.script-import` v3 e fica para depois. O perfil muda (`voicesSha256`), então a narração
 antiga continua com a voz antiga e nada migra em silêncio.
 
-Arquivos: configuração de narração na API, `worker/narration/gpu_engine.py`, `#animacao-voz`,
+Arquivos: configuração de narração na API, `audio/narracao/gpu_engine.py`, `#animacao-voz`,
 `#contratos` se houver campo novo, Skill `clipforge-narration-producer`. Depende da VE. Esforço: 1,5 a
 2 dias.
 
@@ -92,7 +92,7 @@ três grafias, três seeds, e o usuário escolhe de ouvido. O glossário por pe�
 `script-import` v2. Fonemas ficam de fora: não confirmei essa entrada no VoxCPM. Mudar a normalização
 muda o áudio novo, então sobe o `PipelineVersion`.
 
-Arquivos: `worker/narration/normalize_ptbr.py`, `NarrationWorker.Gpu.cs`, testes, Skill. Depende da VB
+Arquivos: `audio/narracao/normalize_ptbr.py`, `NarrationWorker.Gpu.cs`, testes, Skill. Depende da VB
 e da VE. Esforço: meio dia, mais a audição.
 
 ### VI: respiração e cadeia de áudio (A4, A6 e A7)
@@ -102,7 +102,7 @@ continuam valendo), e um perfil de cadeia sem redução de ruído e com gate mai
 Respiração real nos cortes de parágrafo só se o usuário quiser; hoje o `breathPath` aceita um arquivo,
 e repetir o mesmo se nota.
 
-Arquivos: `worker/narration/audio_post.py`, cadeia de voz do anúncio, testes com áudio sintético,
+Arquivos: `audio/narracao/audio_post.py`, cadeia de voz do anúncio, testes com áudio sintético,
 `#animacao-voz`. Depende da VD. Esforço: meio dia a 1 dia.
 
 ### VJ: parâmetros do motor (A5)

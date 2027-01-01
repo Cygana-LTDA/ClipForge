@@ -2,7 +2,7 @@
 
 Como cada marca se move no motor de animação: Lotus Squad, Pixel, Cygana, AtomX, Shiva Labs e
 IRISAC. Serve de entrada para os kits de `animation/src/brand/` e é a «história real» que o motor
-pede para cada elemento novo (`skills/clipforge-animation-engine/references/new-template.md`). Formato fixo: 1080 × 1920, 30 fps, sem blur de sombra
+pede para cada elemento novo (`skills/clipforge-animation-engine/references/new-template.md`). Os valores são de 1080 × 1920 a 30 fps, sem blur de sombra
 ou brilho, nada baixado. Nesta página, «q» é quadro (33,3 ms).
 
 **De onde vem cada regra.** Toda linha leva uma destas marcas:
@@ -436,25 +436,9 @@ cinzas da Lotus. Nome em caixa alta e no masculino. [M]
 
 ## Ligação com o motor
 
-### Antes dos elementos (fase 0)
-
-1. **Gesto por marca no runtime.** `flow.handoff`, `ui.cta-end-card`, `text.number-badge` e `label.speed-badge` importam
-   `pixel.motion` direto; o runtime não entrega o movimento da marca. Copie os valores de hoje para uma constante
-   desses elementos publicados (os quadros não mudam) e crie o acesso ao `motion` da marca do documento. Só então
-   mude `pixel.motion`. Sem isso, todos os braços se movem igual.
-2. **Kits `cygana`, `atomx`, `shiva-labs` e `irisac`**, com guia, a partir dos `brand.json`. Não publique `data.*` neles:
-   um template de dados que peça esses tokens falha de forma clara.
-3. **Pixel e Lotus sem mudar peça aprovada.** `accentDeep`, `accentLight` e `problem` têm valores fora do manual, mas
-   peças aprovadas e documentos já salvos podem usá-los. Mantenha os três e acrescente `facet` (`#AC151F`) e
-   `problemInk`; peça nova usa `facet` e `accentHi`. Separe `lotus.motion` de `pixel.motion`.
-4. **Fundo da marca** (`texture.brand-ground`, novo): `pattern` `grid`, `paths` ou `curves`; brilho com canto, raio, alfa e
-   deriva. Substitui o PNG de fundo e o `MeshGradient`, que nenhum manual comporta.
-5. **Logotipo e fecho** (`brand.sign-off`, novo): o projeto não aceita SVG como asset, só JPEG, PNG e WebP. O elemento
-   desenha o vetor do kit, sem prop de cor, opacidade ou rotação.
-
 ### Elementos por marca
 
-Os nomes de prop são da frente do motor; aqui ficam os valores.
+Todos existem no motor, menos o `PaperCutout`, que espera um PNG aprovado. Aqui ficam os valores de cada marca. Os templates entram um por peça aprovada.
 
 | Marca | Elemento (fase) | Peça típica | Parâmetros |
 |---|---|---|---|
@@ -491,21 +475,6 @@ Já existem e servem hoje: `diagram.line-draw` e `diagram.flowchart` (AtomX), `u
 o padrão de `ui.cta-end-card` (com texto preto, a pílula âmbar vetada) e das legendas `punch` e `minimal`, onde se troca
 pela cor da marca; em `curiosity.scene` v1 ele está fixo no código do selo e do CTA, então não use esses dois nos braços.
 
-### Ordem de implementação
-
-1. **Fase 0** (acima) e o teste de aceite dos retângulos. Sem ela todos se movem igual.
-2. **A:** `splitGlyphs`, `WordRotate`, `KineticWordStack`, `CharScramble`, `PerLetterScatter`, `MarkerHighlight`.
-3. **E:** `ClipWipe` (círculo e faixa) e `ZoomPulse`. Com A e E, Cygana, AtomX e Shiva já têm gesto próprio.
-4. **D:** `WindowFrame` (Cygana) e `SplitScreen`.
-5. **B:** `CounterWithMetric`, `StatCard`, `ProgressRing`, `BarReveal`, `TimelineScroll`.
-6. **G:** `phrase` e `window`.
-7. **Restante:** `AcronymReveal`, `TitlePopScale`, `PaperCutout` (espera PNG aprovado), `Particles`.
-8. **H**, um por peça aprovada: tipografia cinética (todas), palavras até a sigla (AtomX), produto com tipografia
-   cinética (Cygana, IRISAC), tela dividida com contador (AtomX), corte anotado (Shiva).
-
-Peça de demonstração sugerida por marca, 10 a 15 s cada: Lotus, trajetória; Pixel, do chamado ao relatório; Cygana,
-«Chega de adivinhações»; AtomX, da sala ao rack; Shiva, nome da peça; IRISAC, cliente e equipe.
-
 ### Elementos que nenhuma marca usa
 
 | Elemento (fase) | Por quê |
@@ -527,8 +496,7 @@ Peça de demonstração sugerida por marca, 10 a 15 s cada: Lotus, trajetória; 
 | Onde | Hoje | Manual ou decisão | O que fazer |
 |---|---|---|---|
 | Fundo e proporção de cor nas animações | Vermelho, cinza, claro e rosa como superfície | Fundo escuro, 60/25/15 [M]; exceção decidida em 21/12 [D] | Só nas animações; o manual vale no resto |
-| `animation/src/brand/pixel.ts` (e `lotus.ts`) | `accentDeep` `#A2131D`, `accentLight` `#F1A3AC`, `problem` `#0078D7` | `#AC151F` e `#EB7B88` [M/D 21/12] | Item 3 da fase 0 |
-| `pixel.guide.ts` | «O manual da Pixel não define tom de voz» | Define: clara, prestativa, organizada [M] | Corrigir o guia |
+| `animation/src/brand/pixel.ts` (e `lotus.ts`) | `accentDeep` `#A2131D`, `accentLight` `#F1A3AC`, `problem` `#0078D7` | `#AC151F` e `#EB7B88` [M/D 21/12] | Ficam só para as peças publicadas; peça nova usa `facet` e `accentHi` |
 | `lotus.guide.ts` | Fase do problema em `gray600` com branco | Rosa Destaque com preto nos kits [D 21/12] | Usuário confirma se vale para a Lotus |
 | Guias `pixel` e `lotus` | Caveat e JetBrains Mono como fontes do kit | Exo 2 em todo texto [M] | Só dentro de interface desenhada |
 | `ui.cta-end-card`, `curiosity.scene` | `#FFD60A` com texto preto (na cena, fixo no código) | Âmbar com texto escuro vetado [D] | Cor da marca na peça; token da marca na v2 dos dois |

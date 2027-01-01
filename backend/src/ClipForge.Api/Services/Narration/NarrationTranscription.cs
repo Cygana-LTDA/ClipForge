@@ -39,7 +39,7 @@ public sealed class WhisperNarrationTranscriber(TranscriptService transcripts, I
     : INarrationTranscriber
 {
     public const string PortugueseLanguage = "pt";
-    private const string LargerModel = "medium";
+    private const string LargerModel = WhisperSelection.LargerModel;
     private const string SmallerModel = "small";
 
     public WhisperSelection Select(string profileLanguage) => SelectFor(configuration, profileLanguage, installed);
@@ -56,12 +56,6 @@ public sealed class WhisperNarrationTranscriber(TranscriptService transcripts, I
             throw new InvalidOperationException("Narration:Transcription:PortugueseModel precisa ser um modelo multilíngue do Whisper.");
         return new(model, PortugueseLanguage, LocalOnly: true);
     }
-
-    /// <summary>
-    /// The memory of a job of this model, when it is not the one of its row in the machine's table (measured for the small one):
-    /// medium int8 took 2.6 GB with the script as the hint and 2.3 GB checking the voice, from 102 s of speech on.
-    /// </summary>
-    internal static double? RamMiB(string model) => model == LargerModel ? 2700 : null;
 
     public IReadOnlyList<WhisperSelection> Attempts(string profileLanguage, IReadOnlyList<string> script) =>
         AttemptsFor(Select(profileLanguage), script);
