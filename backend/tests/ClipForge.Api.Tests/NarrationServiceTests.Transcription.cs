@@ -13,7 +13,7 @@ public sealed partial class NarrationServiceTests
     [Fact]
     public async Task A_refused_pass_is_recorded_and_the_next_one_hears_the_same_audio()
     {
-        using var store = new Sandbox(migrated);
+        using var store = new Sandbox();
         var (script, _, revision) = await NarrateAsync(store);
         store.Transcriber.Passes = [new("medium", "pt", Sequential: true, Hint: "um roteiro"), new("large", "pt"), new("small", "pt", Sequential: true)];
         store.Transcriber.Broken.Add("medium");
@@ -35,7 +35,7 @@ public sealed partial class NarrationServiceTests
     [Fact]
     public async Task When_no_pass_is_valid_the_job_says_what_each_one_gave()
     {
-        using var store = new Sandbox(migrated);
+        using var store = new Sandbox();
         await NarrateAsync(store);
         store.Transcriber.Passes = [new("medium", "pt", Sequential: true), new("small", "pt")];
         store.Transcriber.WordsPastTheEnd = true;
@@ -128,7 +128,7 @@ public sealed partial class NarrationServiceTests
     [Fact]
     public async Task The_spelling_of_the_script_comes_by_the_index_of_the_word_and_the_transcript_stays()
     {
-        using var store = new Sandbox(migrated);
+        using var store = new Sandbox();
         var (script, _, revision) = await NarrateAsync(store);
         var heard = Said(revision);
         var spoken = heard[1].Text;
@@ -151,7 +151,7 @@ public sealed partial class NarrationServiceTests
     [Fact]
     public async Task A_transcript_with_a_hint_is_checked_by_a_pass_without_it()
     {
-        using var store = new Sandbox(migrated);
+        using var store = new Sandbox();
         var (script, _, revision) = await NarrateAsync(store);
         var said = Said(revision);
         store.Transcriber.Passes = [new("medium", "pt", Sequential: true, Hint: "o roteiro")];
@@ -176,7 +176,7 @@ public sealed partial class NarrationServiceTests
     [Fact]
     public async Task A_hint_that_made_words_disappear_gives_its_place_to_the_pass_without_it()
     {
-        using var store = new Sandbox(migrated);
+        using var store = new Sandbox();
         var (script, _, revision) = await NarrateAsync(store);
         var said = Said(revision);
         store.Transcriber.Passes = [new("medium", "pt", Sequential: true, Hint: "o roteiro")];
@@ -198,7 +198,7 @@ public sealed partial class NarrationServiceTests
     [Fact]
     public async Task Without_the_pass_that_checks_the_transcript_stays_and_the_speech_is_not_checked()
     {
-        using var store = new Sandbox(migrated);
+        using var store = new Sandbox();
         var (script, _, revision) = await NarrateAsync(store);
         store.Transcriber.Passes = [new("medium", "pt", Sequential: true, Hint: "o roteiro")];
         store.Transcriber.Heard = [.. Said(revision).Select(word => (word.Text + "z", word.Start, word.End))];
@@ -219,7 +219,7 @@ public sealed partial class NarrationServiceTests
     [Fact]
     public async Task A_model_that_is_not_installed_is_tried_once_and_the_error_says_how_to_install_it()
     {
-        using var store = new Sandbox(migrated);
+        using var store = new Sandbox();
         await NarrateAsync(store);
         store.Transcriber.Passes = [new("medium", "pt", Hint: "um roteiro"), new("medium", "pt"), new("small", "pt")];
         store.Transcriber.NotInstalled.UnionWith(["medium", "small"]);

@@ -1,4 +1,3 @@
-using ClipForge.Api.Data;
 using ClipForge.Api.Models;
 using ClipForge.Api.Services;
 using Microsoft.EntityFrameworkCore;
@@ -14,10 +13,7 @@ public sealed class LegacyAnalysisCompatibilityTests
     {
         var root = Path.Combine(Path.GetTempPath(), $"clipforge-legacy-analysis-{Guid.NewGuid():N}");
         Directory.CreateDirectory(root);
-        var database = Path.Combine(root, "clipforge.db");
-        var options = new DbContextOptionsBuilder<AppDbContext>()
-            .UseSqlite($"Data Source={database}").Options;
-        var factory = new TestFactory(options);
+        var factory = TestDatabase.New(Path.Combine(root, "clipforge.db"));
         var projectId = Guid.NewGuid();
         var revisionId = Guid.NewGuid();
         var runId = Guid.NewGuid();
@@ -25,9 +21,8 @@ public sealed class LegacyAnalysisCompatibilityTests
 
         try
         {
-            await using (var setup = new AppDbContext(options))
+            await using (var setup = factory.CreateDbContext())
             {
-                await setup.Database.MigrateAsync();
                 setup.Projects.Add(new Project
                 {
                     Id = projectId,
@@ -72,7 +67,7 @@ public sealed class LegacyAnalysisCompatibilityTests
             await queue.StartAsync(default);
             await queue.StopAsync(default);
 
-            await using var verification = new AppDbContext(options);
+            await using var verification = factory.CreateDbContext();
             var job = await verification.Jobs.SingleAsync(item => item.Id == jobId);
             var run = await verification.AnalysisRuns.SingleAsync(item => item.Id == runId);
             Assert.Equal(JobStatus.Cancelled, job.Status);
@@ -84,16 +79,7 @@ public sealed class LegacyAnalysisCompatibilityTests
         }
         finally
         {
-            Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
             Directory.Delete(root, true);
         }
-    }
-
-    private sealed class TestFactory(DbContextOptions<AppDbContext> options)
-        : IDbContextFactory<AppDbContext>
-    {
-        public AppDbContext CreateDbContext() => new(options);
-        public Task<AppDbContext> CreateDbContextAsync(CancellationToken cancellationToken = default) =>
-            Task.FromResult(CreateDbContext());
     }
 }

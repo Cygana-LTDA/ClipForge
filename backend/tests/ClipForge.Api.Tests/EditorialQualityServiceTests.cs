@@ -1,7 +1,6 @@
 using ClipForge.Api.Data;
 using ClipForge.Api.Models;
 using ClipForge.Api.Services;
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
 namespace ClipForge.Api.Tests;
@@ -16,11 +15,9 @@ public sealed class EditorialQualityServiceTests : IAsyncLifetime
 
     public async Task InitializeAsync()
     {
-        var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlite($"Data Source={_database}").Options;
-        _factory = new QualityDbFactory(options);
+        _factory = TestDatabase.New(_database);
         _service = new(_factory);
         await using var db = await _factory.CreateDbContextAsync();
-        await db.Database.MigrateAsync();
 
         var projectId = Guid.NewGuid();
         var revisionId = Guid.NewGuid();
@@ -99,7 +96,6 @@ public sealed class EditorialQualityServiceTests : IAsyncLifetime
 
     public Task DisposeAsync()
     {
-        SqliteConnection.ClearAllPools();
         if (File.Exists(_database)) File.Delete(_database);
         return Task.CompletedTask;
     }
@@ -148,11 +144,4 @@ public sealed class EditorialQualityServiceTests : IAsyncLifetime
         Title = "Candidate",
         ReviewState = reviewState
     };
-
-    private sealed class QualityDbFactory(DbContextOptions<AppDbContext> options) : IDbContextFactory<AppDbContext>
-    {
-        public AppDbContext CreateDbContext() => new(options);
-        public Task<AppDbContext> CreateDbContextAsync(CancellationToken cancellationToken = default) =>
-            Task.FromResult(CreateDbContext());
-    }
 }

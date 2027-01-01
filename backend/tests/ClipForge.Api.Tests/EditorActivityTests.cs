@@ -22,7 +22,7 @@ public sealed class EditorActivityTests : IAsyncLifetime
     private const string PreviousMigration = "20261211110332_AddNarrationTranscripts";
     private readonly DirectoryInfo _root = Directory.CreateTempSubdirectory("clipforge-activity-");
     private readonly Guid _project = Guid.NewGuid(), _agent = Guid.NewGuid(), _person = Guid.NewGuid(), _old = Guid.NewGuid();
-    private Factory _factory = null!;
+    private TestDatabase _factory = null!;
 
     [Fact]
     public async Task RecordsBatchesOnceAndReportsBothReadingsAsJsonAndText()
@@ -222,7 +222,7 @@ public sealed class EditorActivityTests : IAsyncLifetime
             Assert.Equal("Projeto antigo", (await db.Projects.SingleAsync()).Name);
         }
 
-        await using var fresh = new Factory(Path.Combine(_root.FullName, "novo", "clipforge.db")).CreateDbContext();
+        await using var fresh = new TestDatabase(Path.Combine(_root.FullName, "novo", "clipforge.db")).CreateDbContext();
         Assert.Null(await DatabaseUpgrade.ApplyAsync(fresh, now, default));
         Assert.False(Directory.Exists(Path.Combine(_root.FullName, "novo", "backups")));
     }
@@ -260,7 +260,7 @@ public sealed class EditorActivityTests : IAsyncLifetime
 
     private async Task SeedAsync()
     {
-        await using (var db = _factory.CreateDbContext()) await db.Database.MigrateAsync();
+        TestDatabase.New(_factory.Path);
         await SeedProjectAsync();
         await using var seed = _factory.CreateDbContext();
         var sequence = new EditingSequence { Id = Guid.NewGuid(), ProjectId = _project, CurrentRevisionId = _person };
@@ -303,11 +303,5 @@ public sealed class EditorActivityTests : IAsyncLifetime
         app.MapEditorActivity();
         await app.StartAsync();
         return app;
-    }
-
-    private sealed class Factory(string path) : IDbContextFactory<AppDbContext>
-    {
-        public AppDbContext CreateDbContext() => new(new DbContextOptionsBuilder<AppDbContext>()
-            .UseSqlite(new SqliteConnectionStringBuilder { DataSource = path, Pooling = false }.ToString()).Options);
     }
 }

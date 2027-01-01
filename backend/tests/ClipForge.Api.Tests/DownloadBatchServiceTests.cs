@@ -19,7 +19,7 @@ public sealed class DownloadBatchServiceTests
     [Fact]
     public async Task Queues_both_formats_and_rejects_individual_invalid_or_unauthorized_links()
     {
-        await using var fixture = await Fixture.CreateAsync();
+        await using var fixture = Fixture.Create();
         var id = Guid.NewGuid();
         var input = new DownloadBatchRequest(id,
         [
@@ -58,7 +58,7 @@ public sealed class DownloadBatchServiceTests
     [Fact]
     public async Task Restarts_pending_batches_and_retries_only_failed_rows()
     {
-        await using var fixture = await Fixture.CreateAsync();
+        await using var fixture = Fixture.Create();
         var id = Guid.NewGuid();
         using (var offline = fixture.Batches())
             await offline.CreateAsync(new(id,
@@ -89,7 +89,7 @@ public sealed class DownloadBatchServiceTests
     [Fact]
     public async Task An_interval_is_its_own_source_and_asks_only_for_that_part()
     {
-        await using var fixture = await Fixture.CreateAsync();
+        await using var fixture = Fixture.Create();
         var youtube = fixture.Imports();
         Task<DownloadImportResult> Create(double? start, double? end) => youtube.CreateAsync(YoutubeUrl, "best", "Licença aberta", null, default, start, end);
         var part = await Create(4, 9.5);
@@ -113,7 +113,7 @@ public sealed class DownloadBatchServiceTests
     [Fact]
     public async Task Radar_reference_lists_direct_observed_links_and_keeps_original_and_projects_unchanged()
     {
-        await using var fixture = await Fixture.CreateAsync();
+        await using var fixture = Fixture.Create();
         var radar = fixture.Radar();
         var now = DateTimeOffset.UtcNow;
         var observed = new RadarEvidence("direct", "youtube", YoutubeUrl, "7d", now.AddMinutes(-1), "Vídeo de referência",
@@ -174,19 +174,11 @@ public sealed class DownloadBatchServiceTests
         private readonly IConfiguration configuration = new ConfigurationBuilder().Build();
         public StubRunner Runner { get; } = new();
 
-        public static async Task<Fixture> CreateAsync()
-        {
-            var root = Directory.CreateTempSubdirectory("clipforge-batch-tests-").FullName;
-            var fixture = new Fixture(root);
-            await using var db = fixture.Factory().CreateDbContext();
-            await db.Database.EnsureCreatedAsync();
-            return fixture;
-        }
+        private readonly TestDatabase database = TestDatabase.New(Path.Combine(root, "test.db"));
 
-        private BatchDbFactory Factory() => new(new DbContextOptionsBuilder<AppDbContext>()
-            .UseSqlite("Data Source=" + Path.Combine(root, "test.db") + ";Pooling=False").Options);
+        public static Fixture Create() => new(Directory.CreateTempSubdirectory("clipforge-batch-tests-").FullName);
 
-        public AppDbContext Database() => Factory().CreateDbContext();
+        public AppDbContext Database() => database.CreateDbContext();
 
         public RadarStore Radar() => new(new AppPaths(Path.Combine(root, "data")), TimeProvider.System);
 
@@ -212,16 +204,15 @@ public sealed class DownloadBatchServiceTests
         public YoutubeDownloadService Youtube() => Dependencies().Item4;
         public string File(string name) => Path.Combine(root, name);
 
-        private (AppPaths, BatchDbFactory, DownloadProgressStore, YoutubeDownloadService, DownloadedVideoStorage, JobQueue) Dependencies()
+        private (AppPaths, TestDatabase, DownloadProgressStore, YoutubeDownloadService, DownloadedVideoStorage, JobQueue) Dependencies()
         {
             var paths = new AppPaths(Path.Combine(root, "data"));
-            var factory = Factory();
             var progress = new DownloadProgressStore();
             var youtube = new YoutubeDownloadService(Runner, paths, configuration);
             var videos = new DownloadedVideoStorage(paths, configuration);
             // Never started: what is asked here is what enters the queue.
-            var queue = new JobQueue(factory, [], progress, configuration, NullLogger<JobQueue>.Instance);
-            return (paths, factory, progress, youtube, videos, queue);
+            var queue = new JobQueue(database, [], progress, configuration, NullLogger<JobQueue>.Instance);
+            return (paths, database, progress, youtube, videos, queue);
         }
 
         public ValueTask DisposeAsync()
@@ -229,11 +220,6 @@ public sealed class DownloadBatchServiceTests
             Directory.Delete(root, recursive: true);
             return ValueTask.CompletedTask;
         }
-    }
-
-    private sealed class BatchDbFactory(DbContextOptions<AppDbContext> options) : IDbContextFactory<AppDbContext>
-    {
-        public AppDbContext CreateDbContext() => new(options);
     }
 
     private sealed class StubRunner : IExternalProcessRunner

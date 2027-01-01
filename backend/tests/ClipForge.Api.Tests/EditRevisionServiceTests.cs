@@ -2,7 +2,6 @@ using System.Text.Json;
 using ClipForge.Api.Data;
 using ClipForge.Api.Models;
 using ClipForge.Api.Services;
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
 namespace ClipForge.Api.Tests;
@@ -26,14 +25,11 @@ public sealed class EditRevisionServiceTests : IAsyncLifetime
             segments = new[] { new { start = 2d, end = 8d, text = "Original immutable caption" } }
         }));
         _transcriptBefore = await File.ReadAllBytesAsync(_transcriptPath);
-        var options = new DbContextOptionsBuilder<AppDbContext>()
-            .UseSqlite($"Data Source={Path.Combine(_root, "edits.db")}").Options;
-        _factory = new EditDbFactory(options);
+        _factory = TestDatabase.New(Path.Combine(_root, "edits.db"));
         _service = new(_factory);
         var projectId = Guid.NewGuid();
         _clipId = Guid.NewGuid();
         await using var db = await _factory.CreateDbContextAsync();
-        await db.Database.MigrateAsync();
         db.Projects.Add(new Project
         {
             Id = projectId,
@@ -171,15 +167,7 @@ public sealed class EditRevisionServiceTests : IAsyncLifetime
 
     public Task DisposeAsync()
     {
-        SqliteConnection.ClearAllPools();
         if (Directory.Exists(_root)) Directory.Delete(_root, true);
         return Task.CompletedTask;
-    }
-
-    private sealed class EditDbFactory(DbContextOptions<AppDbContext> options) : IDbContextFactory<AppDbContext>
-    {
-        public AppDbContext CreateDbContext() => new(options);
-        public Task<AppDbContext> CreateDbContextAsync(CancellationToken cancellationToken = default) =>
-            Task.FromResult(CreateDbContext());
     }
 }

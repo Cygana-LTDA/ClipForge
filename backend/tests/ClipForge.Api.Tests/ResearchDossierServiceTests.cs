@@ -1,9 +1,7 @@
-using ClipForge.Api.Data;
 using ClipForge.Api.Services;
 using ClipForge.Api.Services.Planning;
 using ClipForge.Api.Services.Production;
 using ClipForge.Api.Services.Research;
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
 namespace ClipForge.Api.Tests;
@@ -53,7 +51,6 @@ public sealed class ResearchDossierServiceTests
     public async Task Preview_and_invalid_imports_leave_no_partial_dossier_and_success_resumes_idempotently()
     {
         using var sandbox = new Sandbox();
-        await sandbox.MigrateAsync();
         var service = sandbox.OpenResearch();
         var production = await sandbox.CreateApprovedProductionAsync();
         var input = Input(production, Dossier);
@@ -98,7 +95,6 @@ public sealed class ResearchDossierServiceTests
     public async Task Conflicts_and_gaps_block_approval_until_revised_and_old_decisions_remain_visible()
     {
         using var sandbox = new Sandbox();
-        await sandbox.MigrateAsync();
         var service = sandbox.OpenResearch();
         var production = await sandbox.CreateApprovedProductionAsync();
         var conflicting = Dossier with
@@ -152,7 +148,6 @@ public sealed class ResearchDossierServiceTests
     public async Task Export_cites_the_plan_handoff_revision_and_concurrent_packages_cannot_both_apply()
     {
         using var sandbox = new Sandbox();
-        await sandbox.MigrateAsync();
         var plans = sandbox.OpenPlanning();
         var planningDocument = new VideoPlanDocument(Brief.Title, "A working idea", Audience: Brief.Audience,
             TargetDurationSeconds: Brief.TargetDurationSeconds, Script: "Original working draft.");
@@ -200,22 +195,12 @@ public sealed class ResearchDossierServiceTests
     {
         private readonly DirectoryInfo root = Directory.CreateTempSubdirectory("clipforge-research-");
         private readonly AppPaths paths;
-        private readonly Factory dbFactory;
+        private readonly TestDatabase dbFactory;
 
         public Sandbox()
         {
             paths = new AppPaths(Path.Combine(root.FullName, "data"));
-            var builder = new SqliteConnectionStringBuilder
-            {
-                DataSource = Path.Combine(paths.Root, "database", "clipforge.db"), Pooling = false, ForeignKeys = true,
-            };
-            dbFactory = new Factory(new DbContextOptionsBuilder<AppDbContext>().UseSqlite(builder.ToString()).Options);
-        }
-
-        public async Task MigrateAsync()
-        {
-            await using var db = dbFactory.CreateDbContext();
-            await db.Database.MigrateAsync(Ct);
+            dbFactory = TestDatabase.New(Path.Combine(paths.Root, "database", "clipforge.db"));
         }
 
         public ProductionProjectService OpenProduction() => new(dbFactory, new ProductionArtifactStore(paths), TimeProvider.System);
@@ -232,10 +217,5 @@ public sealed class ResearchDossierServiceTests
         }
 
         public void Dispose() => root.Delete(recursive: true);
-    }
-
-    private sealed class Factory(DbContextOptions<AppDbContext> options) : IDbContextFactory<AppDbContext>
-    {
-        public AppDbContext CreateDbContext() => new(options);
     }
 }

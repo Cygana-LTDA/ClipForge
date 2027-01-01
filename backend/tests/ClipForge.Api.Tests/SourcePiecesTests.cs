@@ -149,7 +149,7 @@ public sealed partial class SequenceReviewTests
     [Fact]
     public async Task TheRetentionMigrationOnlyAdds()
     {
-        var factory = new Factory(Path.Combine(_root, "antigo.db"));
+        var factory = new TestDatabase(Path.Combine(_root, "antigo.db"));
         await using var db = factory.CreateDbContext();
         var migrator = Microsoft.EntityFrameworkCore.Infrastructure.AccessorExtensions.GetService<Microsoft.EntityFrameworkCore.Migrations.IMigrator>(db);
         await migrator.MigrateAsync("20261223071352_AddNarrationTests");
@@ -169,7 +169,7 @@ public sealed partial class SequenceReviewTests
     private DownloadedVideoStorage Downloads(AppPaths paths) => new(paths, new ConfigurationBuilder()
         .AddInMemoryCollection(new Dictionary<string, string?> { ["Youtube:DownloadDirectory"] = Path.Combine(_root, "originais") }).Build());
 
-    private SourcePiecesService Pieces(Factory factory, AppPaths paths)
+    private SourcePiecesService Pieces(TestDatabase factory, AppPaths paths)
     {
         var configuration = new ConfigurationBuilder().Build();
         var media = new MediaService(_runner);
@@ -177,7 +177,7 @@ public sealed partial class SequenceReviewTests
         return new(factory, paths, Downloads(paths), queue, TimeProvider.System, NullLogger<SourcePiecesService>.Instance);
     }
 
-    private async Task<SourcePiecesState> KeepAsync(SourcePiecesService service, Factory factory, AppPaths paths, Guid project)
+    private async Task<SourcePiecesState> KeepAsync(SourcePiecesService service, TestDatabase factory, AppPaths paths, Guid project)
     {
         var request = new KeepSourceRequest(Guid.NewGuid(), null, null);
         await service.KeepAsync(project, request, default);

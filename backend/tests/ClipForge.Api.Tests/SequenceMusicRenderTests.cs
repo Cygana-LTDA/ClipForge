@@ -1,5 +1,4 @@
 using System.Buffers.Binary;
-using ClipForge.Api.Data;
 using ClipForge.Api.Models;
 using ClipForge.Api.Services.Audio;
 using ClipForge.Api.Services;
@@ -114,12 +113,11 @@ public sealed class SequenceMusicRenderTests : IDisposable
             "words":[{"start":0.1,"end":0.8,"text":"um","probability":1}]}]}
             """);
         var paths = new AppPaths(Path.Combine(folder, "data"));
-        var factory = new Contexts(Path.Combine(paths.Root, "database", "music.db"));
+        var factory = TestDatabase.New(Path.Combine(paths.Root, "database", "music.db"));
         var project = Guid.NewGuid();
         string source;
         await using (var db = factory.CreateDbContext())
         {
-            await db.Database.EnsureCreatedAsync();
             source = await making;
             db.Projects.Add(new() { Id = project, Name = "Tom", OriginalFileName = "fonte.mov", SourcePath = source, DurationSeconds = Seconds });
             db.TranscriptRevisions.Add(new() { Id = Words.RevisionId, ProjectId = project, IsCurrent = true, IsWordAnalysisCompatible = true,
@@ -282,14 +280,5 @@ public sealed class SequenceMusicRenderTests : IDisposable
         public Task<ProcessResult> RunStreamingAsync(string executable, IEnumerable<string> arguments, Action<string>? onStandardOutput,
             Action<string>? onStandardError, CancellationToken ct, string? workingDirectory = null, TimeSpan? timeout = null) =>
             real.RunStreamingAsync(executable, arguments, onStandardOutput, onStandardError, ct, workingDirectory, timeout);
-    }
-
-    private sealed class Contexts(string path) : IDbContextFactory<AppDbContext>
-    {
-        public AppDbContext CreateDbContext()
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            return new(new DbContextOptionsBuilder<AppDbContext>().UseSqlite($"Data Source={path};Pooling=False").Options);
-        }
     }
 }

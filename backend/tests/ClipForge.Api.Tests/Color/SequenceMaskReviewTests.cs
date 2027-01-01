@@ -41,7 +41,7 @@ public sealed partial class SequenceReviewTests
         }
     }
 
-    private SequenceReviewService Masking(Factory factory, AppPaths paths, HalfPerson person) => new(factory, paths, new(_runner, cutter: new(person)), NullLogger<SequenceReviewService>.Instance,
+    private SequenceReviewService Masking(TestDatabase factory, AppPaths paths, HalfPerson person) => new(factory, paths, new(_runner, cutter: new(person)), NullLogger<SequenceReviewService>.Instance,
         OpenSequences(factory, paths), new ConfigurationBuilder().Build(), OpenBroll(factory, paths), luts: new(paths, TimeProvider.System));
 
     /// <summary>The upper half of the person: the picture has one quarter with colour.</summary>

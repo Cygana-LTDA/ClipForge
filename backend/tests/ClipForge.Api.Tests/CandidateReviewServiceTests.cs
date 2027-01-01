@@ -4,7 +4,6 @@ using ClipForge.Api.Data;
 using ClipForge.Api.Models;
 using ClipForge.Api.Services;
 using ClipForge.Core.Transcripts;
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
 namespace ClipForge.Api.Tests;
@@ -94,13 +93,13 @@ public sealed class CandidateReviewServiceTests
     private sealed class CandidateFixture : IDisposable
     {
         private readonly string _root;
-        private readonly DbContextOptions<AppDbContext> _options;
+        private readonly TestDatabase _database;
 
-        private CandidateFixture(string root, DbContextOptions<AppDbContext> options,
+        private CandidateFixture(string root, TestDatabase database,
             CandidateReviewService service, Guid candidateId, Guid revisionId)
         {
             _root = root;
-            _options = options;
+            _database = database;
             Service = service;
             CandidateId = candidateId;
             RevisionId = revisionId;
@@ -109,7 +108,7 @@ public sealed class CandidateReviewServiceTests
         public CandidateReviewService Service { get; }
         public Guid CandidateId { get; }
         public Guid RevisionId { get; }
-        public AppDbContext CreateDb() => new(_options);
+        public AppDbContext CreateDb() => _database.CreateDbContext();
 
         public static async Task<CandidateFixture> CreateAsync()
         {
@@ -131,15 +130,13 @@ public sealed class CandidateReviewServiceTests
                 segments = new[] { new { start = 0d, end = 6d, text = "fixture", words } }
             }));
             var hash = Convert.ToHexString(SHA256.HashData(await File.ReadAllBytesAsync(transcriptPath))).ToLowerInvariant();
-            var options = new DbContextOptionsBuilder<AppDbContext>()
-                .UseSqlite($"Data Source={Path.Combine(root, "review.db")}").Options;
+            var factory = TestDatabase.New(Path.Combine(root, "review.db"));
             var projectId = Guid.NewGuid();
             var revisionId = Guid.NewGuid();
             var runId = Guid.NewGuid();
             var candidateId = Guid.NewGuid();
-            await using (var db = new AppDbContext(options))
+            await using (var db = factory.CreateDbContext())
             {
-                await db.Database.MigrateAsync();
                 db.Projects.Add(new Project { Id = projectId, Name = "review", DurationSeconds = 6 });
                 db.TranscriptRevisions.Add(new TranscriptRevision
                 {
@@ -176,8 +173,7 @@ public sealed class CandidateReviewServiceTests
                 await db.SaveChangesAsync();
             }
 
-            var factory = new ReviewDbContextFactory(options);
-            return new(root, options, new CandidateReviewService(factory, new TranscriptSnapshotReader()),
+            return new(root, factory, new CandidateReviewService(factory, new TranscriptSnapshotReader()),
                 candidateId, revisionId);
         }
 
@@ -203,14 +199,7 @@ public sealed class CandidateReviewServiceTests
 
         public void Dispose()
         {
-            SqliteConnection.ClearAllPools();
             if (Directory.Exists(_root)) Directory.Delete(_root, true);
         }
-    }
-
-    private sealed class ReviewDbContextFactory(DbContextOptions<AppDbContext> options)
-        : IDbContextFactory<AppDbContext>
-    {
-        public AppDbContext CreateDbContext() => new(options);
     }
 }

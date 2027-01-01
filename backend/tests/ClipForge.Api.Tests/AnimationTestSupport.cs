@@ -25,21 +25,8 @@ internal sealed class AnimationSandbox : IDisposable
     public FakeNarrationSource Narrations { get; } = new();
     public AnimationStore Store { get; }
     public DownloadProgressStore Progress { get; } = new();
-    public TestDbFactory Factory { get; }
+    public TestDatabase Factory { get; }
     public AnimationRendering Renderer { get; }
-
-    /// <summary>Made once for the process: creating every table again was a good part of the time of each test.</summary>
-    private static readonly Lazy<byte[]> EmptyDatabase = new(() =>
-    {
-        var folder = Directory.CreateTempSubdirectory("clipforge-animation-db-").FullName;
-        try
-        {
-            var path = Path.Combine(folder, "empty.db");
-            using (var db = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseSqlite($"Data Source={path};Pooling=False").Options)) db.Database.EnsureCreated();
-            return File.ReadAllBytes(path);
-        }
-        finally { Directory.Delete(folder, true); }
-    });
 
     public AnimationSandbox(Action<DbContextOptionsBuilder<AppDbContext>>? configure = null)
     {
@@ -67,11 +54,8 @@ internal sealed class AnimationSandbox : IDisposable
             GpuMode = "software",
         }, Processes);
         Store = new AnimationStore(Paths, new AnimationContextBuilder(Tools, Narrations));
-        var options = new DbContextOptionsBuilder<AppDbContext>()
-            .UseSqlite("Data Source=" + Path.Combine(Folder, "test.db") + ";Pooling=False;Foreign Keys=False");
-        configure?.Invoke(options);
-        Factory = new TestDbFactory(options.Options);
-        File.WriteAllBytes(Path.Combine(Folder, "test.db"), EmptyDatabase.Value);
+        // A job here often has no row of its production or project: these tests are not about them.
+        Factory = TestDatabase.New(Path.Combine(Folder, "test.db"), foreignKeys: false, configure);
         Renderer = new AnimationRendering(Store, Tools, Factory, Processes, Processes, Progress);
     }
 
@@ -197,11 +181,6 @@ internal sealed class AnimationSandbox : IDisposable
             try { Directory.Delete(Folder, true); }
             catch (IOException) { Thread.Sleep(100); }
         }
-    }
-
-    internal sealed class TestDbFactory(DbContextOptions<AppDbContext> options) : IDbContextFactory<AppDbContext>
-    {
-        public AppDbContext CreateDbContext() => new(options);
     }
 }
 
