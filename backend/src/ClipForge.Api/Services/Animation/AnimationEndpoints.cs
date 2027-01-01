@@ -516,8 +516,7 @@ public static class AnimationEndpoints
         RespectNullableAnnotations = true,
     };
 
-    private static IResult NotFound(string message) =>
-        Results.Json(new { code = "animation.not_found", error = message }, statusCode: StatusCodes.Status404NotFound);
+    private static IResult NotFound(string message) => ApiError.Result(StatusCodes.Status404NotFound, "animation.not_found", message);
 
     /// <summary>Maps the animation exceptions to status codes and the { code, error, hint?, issues? } body agents read.</summary>
     internal static async Task<IResult> Handle(Func<Task<IResult>> action)
@@ -526,90 +525,64 @@ public static class AnimationEndpoints
         catch (AnimationLintBlockedException error)
         {
             var report = error.Report;
-            return Results.Json(new
-            {
-                code = AnimationLintBlockedException.Code, error = error.Message,
-                hint = "Rode POST …/lint para ver as issues, corrija cada path e salve uma revisão nova; o perfil draft continua permitido.",
-                report.Errors, report.Warnings, issues = report.Issues,
-            }, statusCode: StatusCodes.Status422UnprocessableEntity);
+            return ApiError.Result(StatusCodes.Status422UnprocessableEntity, AnimationLintBlockedException.Code, error.Message,
+                "Rode POST …/lint para ver as issues, corrija cada path e salve uma revisão nova; o perfil draft continua permitido.",
+                report.Issues, new { report.Errors, report.Warnings });
         }
         catch (AnimationOverlayRefusedException error)
         {
-            return Results.Json(new { code = "animation.overlay_invalid", error = error.Message, issues = error.Issues },
-                statusCode: StatusCodes.Status422UnprocessableEntity);
+            return ApiError.Result(StatusCodes.Status422UnprocessableEntity, "animation.overlay_invalid", error.Message, issues: error.Issues);
         }
         catch (AnimationImportRefusedException error)
         {
             return error.Stale
-                ? Results.Json(new
-                {
-                    code = "animation.import_stale", error = error.Message,
-                    hint = "Exporte um pacote novo (POST …/package) e refaça o documento a partir dele.", issues = error.Issues,
-                }, statusCode: StatusCodes.Status409Conflict)
-                : Results.Json(new { code = "animation.import_invalid", error = error.Message, issues = error.Issues },
-                    statusCode: StatusCodes.Status422UnprocessableEntity);
+                ? ApiError.Result(StatusCodes.Status409Conflict, "animation.import_stale", error.Message,
+                    "Exporte um pacote novo (POST …/package) e refaça o documento a partir dele.", error.Issues)
+                : ApiError.Result(StatusCodes.Status422UnprocessableEntity, "animation.import_invalid", error.Message, issues: error.Issues);
         }
         catch (AnimationFormatFixedException error)
         {
-            const string code = "animation.format_fixed";
-            var (expected, actual) = (error.Expected.Name, error.Actual.Name);
-            return error.Issues is { } issues
-                ? Results.Json(new { code, error = error.Message, expected, actual, issues }, statusCode: StatusCodes.Status422UnprocessableEntity)
-                : Results.Json(new { code, error = error.Message, expected, actual }, statusCode: StatusCodes.Status422UnprocessableEntity);
+            return ApiError.Result(StatusCodes.Status422UnprocessableEntity, "animation.format_fixed", error.Message, issues: error.Issues,
+                more: new { Expected = error.Expected.Name, Actual = error.Actual.Name });
         }
         catch (AnimationPackageRefusedException error)
         {
-            return Results.Json(new { code = error.Code, error = error.Message }, statusCode: StatusCodes.Status422UnprocessableEntity);
+            return ApiError.Result(StatusCodes.Status422UnprocessableEntity, error.Code, error.Message);
         }
         catch (AnimationValidationFailedException error)
         {
-            return Results.Json(new { code = "animation.document_invalid", error = error.Message, issues = error.Issues },
-                statusCode: StatusCodes.Status422UnprocessableEntity);
+            return ApiError.Result(StatusCodes.Status422UnprocessableEntity, "animation.document_invalid", error.Message, issues: error.Issues);
         }
-        catch (AnimationAssetRefusedException error)
-        {
-            return error.Issues is { } issues
-                ? Results.Json(new { code = error.Code, error = error.Message, issues }, statusCode: error.Status)
-                : Results.Json(new { code = error.Code, error = error.Message }, statusCode: error.Status);
-        }
+        catch (AnimationAssetRefusedException error) { return ApiError.Result(error.Status, error.Code, error.Message, issues: error.Issues); }
         catch (AnimationVideoFramesException error)
         {
             // Limit and start-after-end are properties of the document (422); missing frames after a clean FFmpeg exit are not.
-            return Results.Json(new { code = VideoFramesCode(error.Code), error = error.Message, assetId = error.AssetId },
-                statusCode: error.Code == AnimationVideoFramesException.FramesMissing
-                    ? StatusCodes.Status500InternalServerError : StatusCodes.Status422UnprocessableEntity);
+            return ApiError.Result(error.Code == AnimationVideoFramesException.FramesMissing
+                ? StatusCodes.Status500InternalServerError : StatusCodes.Status422UnprocessableEntity, VideoFramesCode(error.Code), error.Message, more: new { error.AssetId });
         }
         catch (AnimationEnvironmentException error)
         {
-            return Results.Json(new { code = error.Code, error = error.Message, hint = error.Hint, issues = error.Issues },
-                statusCode: StatusCodes.Status503ServiceUnavailable);
+            return ApiError.Result(StatusCodes.Status503ServiceUnavailable, error.Code, error.Message, error.Hint, error.Issues);
         }
         catch (AnimationConflictException error)
         {
-            return Results.Json(new { code = "animation.revision_conflict", error = error.Message, expected = error.Expected, actual = error.Actual },
-                statusCode: StatusCodes.Status409Conflict);
+            return ApiError.Result(StatusCodes.Status409Conflict, "animation.revision_conflict", error.Message, more: new { error.Expected, error.Actual });
         }
         catch (AnimationRenderFailedException error)
         {
-            return Results.Json(new { code = error.Failure.Code, error = error.Failure.Message, failure = error.Failure },
-                statusCode: StatusCodes.Status500InternalServerError);
+            return ApiError.Result(StatusCodes.Status500InternalServerError, error.Failure.Code, error.Failure.Message, more: new { error.Failure });
         }
         catch (DocumentTooLargeException)
         {
-            return Results.Json(new { code = "animation.document_too_large", error = "O corpo passou de 4 MiB; o documento tem até 2 MiB." },
-                statusCode: StatusCodes.Status413PayloadTooLarge);
+            return ApiError.Result(StatusCodes.Status413PayloadTooLarge, "animation.document_too_large", "O corpo passou de 4 MiB; o documento tem até 2 MiB.");
         }
-        catch (JsonException) { return Results.Json(new { code = "animation.invalid_request", error = "Corpo JSON inválido." }, statusCode: 400); }
-        catch (ArgumentException error) { return Results.Json(new { code = "animation.invalid_request", error = error.Message }, statusCode: 400); }
+        catch (JsonException) { return ApiError.Result(StatusCodes.Status400BadRequest, "animation.invalid_request", "Corpo JSON inválido."); }
+        catch (ArgumentException error) { return ApiError.Result(StatusCodes.Status400BadRequest, "animation.invalid_request", error.Message); }
         catch (KeyNotFoundException error) { return NotFound(error.Message); }
-        catch (InvalidDataException error)
-        {
-            return Results.Json(new { code = "animation.storage_corrupted", error = error.Message }, statusCode: StatusCodes.Status500InternalServerError);
-        }
+        catch (InvalidDataException error) { return ApiError.Result(StatusCodes.Status500InternalServerError, "animation.storage_corrupted", error.Message); }
         catch (ProcessFailedException error)
         {
-            return Results.Json(new { code = "animation.process_failed", error = AnimationRendererProtocol.Bounded(error.Message, 1000) },
-                statusCode: StatusCodes.Status500InternalServerError);
+            return ApiError.Result(StatusCodes.Status500InternalServerError, "animation.process_failed", AnimationRendererProtocol.Bounded(error.Message, 1000));
         }
     }
 

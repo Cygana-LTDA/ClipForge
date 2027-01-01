@@ -190,13 +190,13 @@
 
 /api/animation/renders/{job:guid}/frame-hashes GET
   endereço job: Guid
+  usa ApiError.Result
   responde File
-  responde Json { code: string?; error: string? }
 
 /api/animation/renders/{job:guid}/video GET
   endereço job: Guid
+  usa ApiError.Result
   responde File
-  responde Json { code: string?; error: string? }
 
 /api/animation/renders/{job:guid}/wait GET
   endereço job: Guid
@@ -384,8 +384,8 @@
 
 /api/editor-activity/events POST
   aceita application/json EditorActivityEventsRequest
+  usa ApiError.Result
   lê EditorActivityEventsRequest
-  responde Json { code: string?; error: string? }
   responde Ok EditorActivityReceipt
 
 /api/editor-activity/report GET
@@ -393,7 +393,7 @@
   consulta projectId: Guid
   consulta idleSeconds: int??
   consulta format: string?
-  responde Json { code: string?; error: string? }
+  usa ApiError.Result
   responde Ok EditorActivityReport
   responde Text
 
@@ -515,45 +515,45 @@
 
 /api/narration-models GET
   consulta wait: bool??
-  responde Json { code: string?; error: string? }
+  usa ApiError.Result
   responde Ok NarrationModel[]
 
 /api/narration-tests/ GET
-  responde Json { code: string?; error: string? }
+  usa ApiError.Result
   responde Ok NarrationTestDetail[]
 
 /api/narration-tests/ POST
   aceita application/json CreateNarrationTestRequest
+  usa ApiError.Result
   lê CreateNarrationTestRequest
-  responde Json { code: string?; error: string? }
   responde Ok NarrationTestDetail
 
 /api/narration-tests/{testId:guid} DELETE
   endereço testId: Guid
-  responde Json { code: string?; error: string? }
+  usa ApiError.Result
   responde Ok NarrationTestDeletion
 
 /api/narration-tests/{testId:guid} GET
   endereço testId: Guid
-  responde Json { code: string?; error: string? }
+  usa ApiError.Result
   responde Ok NarrationTestDetail
 
 /api/narration-tests/{testId:guid}/audio GET
   endereço testId: Guid
+  usa ApiError.Result
   responde File
-  responde Json { code: string?; error: string? }
   responde Ok NarrationAudioFile
 
 /api/narration-tests/{testId:guid}/segments/{number:int}/audio GET
   endereço testId: Guid
   endereço number: int
+  usa ApiError.Result
   responde File
-  responde Json { code: string?; error: string? }
   responde Ok NarrationAudioFile
 
 /api/narration-tests/{testId:guid}/transcript GET
   endereço testId: Guid
-  responde Json { code: string?; error: string? }
+  usa ApiError.Result
   responde Ok NarrationTestTranscript
 
 /api/opportunities/ GET
@@ -621,33 +621,33 @@
 
 /api/production-projects/{id:guid}/assets/ GET
   endereço id: Guid
-  responde Json { code: string?; error: string? }
+  usa ApiError.Result
   responde Ok VisualAssetState
 
 /api/production-projects/{id:guid}/assets/credits GET
   endereço id: Guid
-  responde Json { code: string?; error: string? }
+  usa ApiError.Result
   responde Ok VisualAssetCredits
 
 /api/production-projects/{id:guid}/assets/imports/local POST
   endereço id: Guid
+  usa ApiError.Result
   lê LocalVisualAssetInput
-  responde Json { code: string?; error: string? }
   responde Ok VisualAssetMutation
 
 /api/production-projects/{id:guid}/assets/scenes/{sceneId:guid}/selection POST
   endereço id: Guid
   endereço sceneId: Guid
   aceita application/json SelectVisualAssetInput
+  usa ApiError.Result
   lê SelectVisualAssetInput
-  responde Json { code: string?; error: string? }
   responde Ok VisualSelectionMutation
 
 /api/production-projects/{id:guid}/assets/{assetId:guid}/content GET
   endereço id: Guid
   endereço assetId: Guid
+  usa ApiError.Result
   responde File
-  responde Json { code: string?; error: string? }
   responde Ok VisualAssetContent
 
 /api/production-projects/{id:guid}/cancel POST
@@ -658,52 +658,52 @@
 
 /api/production-projects/{id:guid}/narration/ GET
   endereço id: Guid
-  responde Json { code: string?; error: string? }
+  usa ApiError.Result
   responde Ok NarrationState
 
 /api/production-projects/{id:guid}/narration/jobs POST
   endereço id: Guid
   consulta dryRun: bool??
   aceita application/json EnqueueNarrationRequest
+  usa ApiError.Result
   lê EnqueueNarrationRequest
-  responde Json { code: string?; error: string? }
   responde Ok NarrationJobDetail
   responde Ok NarrationJobPreview
 
 /api/production-projects/{id:guid}/narration/profiles POST
   endereço id: Guid
   aceita application/json CreateNarrationProfileRequest
+  usa ApiError.Result
   lê CreateNarrationProfileRequest
-  responde Json { code: string?; error: string? }
   responde Ok NarrationVoiceProfile
 
 /api/production-projects/{id:guid}/narration/revisions/{revisionId:guid} GET
   endereço id: Guid
   endereço revisionId: Guid
-  responde Json { code: string?; error: string? }
+  usa ApiError.Result
   responde Ok NarrationRevisionDetail
 
 /api/production-projects/{id:guid}/narration/revisions/{revisionId:guid}/audio GET
   endereço id: Guid
   endereço revisionId: Guid
+  usa ApiError.Result
   responde File
-  responde Json { code: string?; error: string? }
   responde Ok NarrationAudioFile
 
 /api/production-projects/{id:guid}/narration/revisions/{revisionId:guid}/review POST
   endereço id: Guid
   endereço revisionId: Guid
   aceita application/json ReviewNarrationRequest
+  usa ApiError.Result
   lê ReviewNarrationRequest
-  responde Json { code: string?; error: string? }
   responde Ok NarrationState
 
 /api/production-projects/{id:guid}/narration/revisions/{revisionId:guid}/segments/{segmentId:guid}/audio GET
   endereço id: Guid
   endereço revisionId: Guid
   endereço segmentId: Guid
+  usa ApiError.Result
   responde File
-  responde Json { code: string?; error: string? }
   responde Ok NarrationAudioFile
 
 /api/production-projects/{id:guid}/narration/revisions/{revisionId:guid}/segments/{segmentId:guid}/review POST
@@ -711,138 +711,138 @@
   endereço revisionId: Guid
   endereço segmentId: Guid
   aceita application/json ReviewNarrationRequest
+  usa ApiError.Result
   lê ReviewNarrationRequest
-  responde Json { code: string?; error: string? }
   responde Ok NarrationState
 
 /api/production-projects/{id:guid}/narration/revisions/{revisionId:guid}/spelling GET
   endereço id: Guid
   endereço revisionId: Guid
-  responde Json { code: string?; error: string? }
+  usa ApiError.Result
   responde Ok NarrationSpelling
 
 /api/production-projects/{id:guid}/narration/revisions/{revisionId:guid}/takes GET
   endereço id: Guid
   endereço revisionId: Guid
-  responde Json { code: string?; error: string? }
+  usa ApiError.Result
   responde Ok NarrationParagraphTakes[]
 
 /api/production-projects/{id:guid}/narration/revisions/{revisionId:guid}/transcript GET
   endereço id: Guid
   endereço revisionId: Guid
-  responde Json { code: string?; error: string? }
+  usa ApiError.Result
   responde Ok NarrationTranscriptDetail
 
 /api/production-projects/{id:guid}/narration/revisions/{revisionId:guid}/transcription POST
   endereço id: Guid
   endereço revisionId: Guid
   aceita application/json TranscribeNarrationRequest
+  usa ApiError.Result
   lê TranscribeNarrationRequest
-  responde Json { code: string?; error: string? }
   responde Ok NarrationTranscriptStatus
 
 /api/production-projects/{id:guid}/publication/ GET
   endereço id: Guid
-  responde Json { code: string?; error: string? }
+  usa ApiError.Result
   responde Ok PublicationState
 
 /api/production-projects/{id:guid}/publication/outputs/{outputId:guid}/provenance GET
   endereço id: Guid
   endereço outputId: Guid
-  responde Json { code: string?; error: string? }
+  usa ApiError.Result
   responde Ok PublicationProvenance
 
 /api/production-projects/{id:guid}/publication/packages POST
   endereço id: Guid
   consulta dryRun: bool??
   aceita application/json ExportPublicationPackageRequest
+  usa ApiError.Result
   lê ExportPublicationPackageRequest
-  responde Json { code: string?; error: string? }
   responde Ok PublicationPackageMutation
   responde Ok PublicationPackagePreview
 
 /api/production-projects/{id:guid}/publication/packages/{packageId:guid} GET
   endereço id: Guid
   endereço packageId: Guid
-  responde Json { code: string?; error: string? }
+  usa ApiError.Result
   responde Ok PublicationPackageDetail
 
 /api/production-projects/{id:guid}/publication/packages/{packageId:guid}/download GET
   endereço id: Guid
   endereço packageId: Guid
+  usa ApiError.Result
   responde File
-  responde Json { code: string?; error: string? }
   responde Ok FileStream
 
 /api/production-projects/{id:guid}/publication/proposals GET
   endereço id: Guid
-  responde Json { code: string?; error: string? }
+  usa ApiError.Result
   responde Ok PublicationProposals
 
 /api/production-projects/{id:guid}/publication/revisions POST
   endereço id: Guid
   consulta dryRun: bool??
   aceita application/json CreatePublicationRevisionRequest
+  usa ApiError.Result
   lê CreatePublicationRevisionRequest
-  responde Json { code: string?; error: string? }
   responde Ok PublicationRevisionMutation
   responde Ok PublicationRevisionPreview
 
 /api/production-projects/{id:guid}/publication/revisions/{revisionId:guid} GET
   endereço id: Guid
   endereço revisionId: Guid
-  responde Json { code: string?; error: string? }
+  usa ApiError.Result
   responde Ok PublicationRevisionDetail
 
 /api/production-projects/{id:guid}/publication/revisions/{revisionId:guid}/review POST
   endereço id: Guid
   endereço revisionId: Guid
   aceita application/json ReviewPublicationRevisionRequest
+  usa ApiError.Result
   lê ReviewPublicationRevisionRequest
-  responde Json { code: string?; error: string? }
   responde Ok PublicationRevisionMutation
 
 /api/production-projects/{id:guid}/publication/revisions/{revisionId:guid}/thumbnail/{outputId:guid}.png GET
   endereço id: Guid
   endereço revisionId: Guid
   endereço outputId: Guid
+  usa ApiError.Result
   responde File
-  responde Json { code: string?; error: string? }
   responde Ok Byte[]
 
 /api/production-projects/{id:guid}/research/ GET
   endereço id: Guid
-  responde Json { code: string?; error: string? }
+  usa ApiError.Result
   responde Ok ResearchDossierDetail
 
 /api/production-projects/{id:guid}/research/imports POST
   endereço id: Guid
   consulta dryRun: bool??
   aceita application/json ImportResearchDossierRequest
+  usa ApiError.Result
   lê ImportResearchDossierRequest
-  responde Json { code: string?; error: string? }
   responde Ok ResearchDossierDetail
   responde Ok ResearchDossierPreview
 
 /api/production-projects/{id:guid}/research/package GET
   endereço id: Guid
+  usa ApiError.Result
   escreve ResearchExportPackage
   responde File
-  responde Json { code: string?; error: string? }
   responde Ok ResearchExportPackage
 
 /api/production-projects/{id:guid}/research/revisions/{revisionId:guid} GET
   endereço id: Guid
   endereço revisionId: Guid
-  responde Json { code: string?; error: string? }
+  usa ApiError.Result
   responde Ok ResearchDossierRevisionDetail
 
 /api/production-projects/{id:guid}/research/revisions/{revisionId:guid}/review POST
   endereço id: Guid
   endereço revisionId: Guid
   aceita application/json ReviewResearchDossierRequest
+  usa ApiError.Result
   lê ReviewResearchDossierRequest
-  responde Json { code: string?; error: string? }
   responde Ok ResearchDossierDetail
 
 /api/production-projects/{id:guid}/revisions POST
@@ -860,42 +860,42 @@
 
 /api/production-projects/{id:guid}/script/ GET
   endereço id: Guid
-  responde Json { code: string?; error: string? }
+  usa ApiError.Result
   responde Ok EnglishScriptState
 
 /api/production-projects/{id:guid}/script/imports/apply POST
   endereço id: Guid
   aceita application/json EnglishScriptImport
+  usa ApiError.Result
   lê EnglishScriptImport
-  responde Json { code: string?; error: string? }
   responde Ok EnglishScriptMutation
 
 /api/production-projects/{id:guid}/script/imports/preview POST
   endereço id: Guid
   aceita application/json EnglishScriptImport
+  usa ApiError.Result
   lê EnglishScriptImport
-  responde Json { code: string?; error: string? }
   responde Ok EnglishScriptImportPreview
 
 /api/production-projects/{id:guid}/script/package GET
   endereço id: Guid
+  usa ApiError.Result
   escreve EnglishScriptPackage
   responde File
-  responde Json { code: string?; error: string? }
   responde Ok EnglishScriptPackage
 
 /api/production-projects/{id:guid}/script/revisions/{revisionId:guid} GET
   endereço id: Guid
   endereço revisionId: Guid
-  responde Json { code: string?; error: string? }
+  usa ApiError.Result
   responde Ok EnglishScriptRevisionDetail
 
 /api/production-projects/{id:guid}/script/revisions/{revisionId:guid}/review POST
   endereço id: Guid
   endereço revisionId: Guid
   aceita application/json ReviewEnglishScriptRequest
+  usa ApiError.Result
   lê ReviewEnglishScriptRequest
-  responde Json { code: string?; error: string? }
   responde Ok EnglishScriptMutation
 
 /api/production-projects/{id:guid}/state GET
@@ -905,15 +905,15 @@
 
 /api/production-projects/{id:guid}/timeline/ GET
   endereço id: Guid
-  responde Json { code: string?; error: string? }
+  usa ApiError.Result
   responde Ok TimelineState
 
 /api/production-projects/{id:guid}/timeline/jobs POST
   endereço id: Guid
   consulta dryRun: bool??
   aceita application/json EnqueueTimelineJobRequest
+  usa ApiError.Result
   lê EnqueueTimelineJobRequest
-  responde Json { code: string?; error: string? }
   responde Ok TimelineJobDetail
   responde Ok TimelineJobPreview
 
@@ -924,41 +924,41 @@
   endereço id: Guid
   endereço outputId: Guid
   aceita application/json ReviewTimelineOutputRequest
+  usa ApiError.Result
   lê ReviewTimelineOutputRequest
-  responde Json { code: string?; error: string? }
   responde Ok TimelineOutputDetail
 
 /api/production-projects/{id:guid}/timeline/outputs/{outputId:guid}/video GET
   endereço id: Guid
   endereço outputId: Guid
+  usa ApiError.Result
   responde File
-  responde Json { code: string?; error: string? }
   responde Ok TimelineVideoFile
 
 /api/production-projects/{id:guid}/timeline/revisions POST
   endereço id: Guid
   aceita application/json CreateTimelineRevisionRequest
+  usa ApiError.Result
   lê CreateTimelineRevisionRequest
-  responde Json { code: string?; error: string? }
   responde Ok TimelineRevisionDetail
 
 /api/production-projects/{id:guid}/timeline/revisions/{revisionId:guid} GET
   endereço id: Guid
   endereço revisionId: Guid
-  responde Json { code: string?; error: string? }
+  usa ApiError.Result
   responde Ok TimelineRevisionDetail
 
 /api/production-projects/{id:guid}/timeline/revisions/{revisionId:guid}/document GET
   endereço id: Guid
   endereço revisionId: Guid
+  usa ApiError.Result
   escreve TimelineDocument
   responde File
-  responde Json { code: string?; error: string? }
   responde Ok TimelineDocument
 
 /api/production-projects/{id:guid}/timeline/template GET
   endereço id: Guid
-  responde Json { code: string?; error: string? }
+  usa ApiError.Result
   responde Ok TimelineTemplate
 
 /api/production-projects/{id:guid}/video-plan GET
@@ -1835,15 +1835,13 @@
 ---- ajudantes ----
 
 AnimationEndpoints.Handle
-  responde Json { code: string?; error: string? }
-  responde Json { code: string?; error: string?; assetId: string? }
-  responde Json { code: string?; error: string?; expected: Guid?; actual: Guid? }
-  responde Json { code: string?; error: string?; expected: string?; actual: string? }
-  responde Json { code: string?; error: string?; expected: string?; actual: string?; issues: AnimationIssue[]? }
-  responde Json { code: string?; error: string?; failure: AnimationRenderFailure? }
-  responde Json { code: string?; error: string?; hint: string?; errors: int; warnings: int; issues: AnimationIssue[]? }
-  responde Json { code: string?; error: string?; hint: string?; issues: AnimationIssue[]? }
-  responde Json { code: string?; error: string?; issues: AnimationIssue[]? }
+  escreve object
+  monta { assetId: string? }
+  monta { errors: int; warnings: int }
+  monta { expected: Guid?; actual: Guid? }
+  monta { expected: string?; actual: string? }
+  monta { failure: AnimationRenderFailure? }
+  responde Json ApiErrorBody
 
 AnimationEndpoints.StatusBody
   monta { blocking: bool; errors: int; warnings: int; issues: AnimationIssue[]? }
@@ -1853,6 +1851,10 @@ AnimationEndpoints.StatusBody
 AnimationEndpoints.Summary
   monta { durationFrames: int; durationSeconds: double; fps: int; brand: string?; documentVersion: int; narration: bool; musicTrackId: string?; sonify: bool; scenes: { index: int; id: string?; name: string?; kind: string?; template: AnimationEntryReference?; startFrame: int; endFrame: int; durationFrames: int; middleFrame: int; layers: int? }[]? }
   monta { index: int; id: string?; name: string?; kind: string?; template: AnimationEntryReference?; startFrame: int; endFrame: int; durationFrames: int; middleFrame: int; layers: int? }
+
+ApiError.Result
+  escreve object
+  responde Json ApiErrorBody
 
 MotionEndpoints.Handle
   responde BadRequest { error: string? }
@@ -1933,6 +1935,7 @@ AnimationRenderFailure { code: string; message: string; exitCode: int?; detail: 
 AnimationRenderOverlay { startFrame: int; endFrame: int; frames: int às vezes só entra }
 AnimationRenderWarning { code: string; message: string }
 AnimationRevision { id: Guid; projectId: Guid; number: int; documentSha256: string; documentBytes: long; manifestSha256: string; durationFrames: int; sceneCount: int; warnings: AnimationIssue[]; createdAt: DateTimeOffset }
+ApiErrorBody { code: string; error: string; hint: string? às vezes; issues: object? às vezes; more: {string: JsonElement}? }
 ApplyVideoPlanPackageRequest { package: VideoPlanPackage?; actor: ProductionActor?; previewToken: string?; e mais nada }
 AssemblyCaptionPreview { operationIndex: int; startFrame: long; endFrame: long }
 AssemblyChangeSet<Guid> { added: Guid[]; removed: Guid[]; changed: Guid[] }

@@ -14,7 +14,7 @@ internal static class ProductionEditorialHttp
             var value = await read();
             return render is null ? Results.Ok(value) : render(value);
         }
-        catch (ProductionRequestException error) { return Error(error.StatusCode, error.Code, error.Message); }
+        catch (ProductionRequestException error) { return ApiError.Result(error.StatusCode, error.Code, error.Message); }
     }
 
     internal static Task<IResult> WriteAsync<T, TDetail>(HttpRequest request, Func<T, string, Task<TDetail>> mutate,
@@ -22,7 +22,7 @@ internal static class ProductionEditorialHttp
     {
         if (!request.Headers.TryGetValue("Idempotency-Key", out var keys) || keys.Count != 1
             || !RequestIdentifier.IsIdentifier(keys[0]))
-            return Task.FromResult(Error(StatusCodes.Status400BadRequest, "invalid_idempotency_key",
+            return Task.FromResult(ApiError.Result(StatusCodes.Status400BadRequest, "invalid_idempotency_key",
                 "Informe um único Idempotency-Key válido de até 128 caracteres."));
         return WithBodyAsync<T>(request, async input => Results.Ok(await mutate(input, keys[0]!)), ct);
     }
@@ -31,7 +31,7 @@ internal static class ProductionEditorialHttp
         CancellationToken ct) where T : class
     {
         if (!request.HasJsonContentType())
-            return Error(StatusCodes.Status415UnsupportedMediaType, "invalid_content_type", "Envie um objeto application/json.");
+            return ApiError.Result(StatusCodes.Status415UnsupportedMediaType, "invalid_content_type", "Envie um objeto application/json.");
         if (request.ContentLength > MaximumBodyBytes)
             return BodyTooLarge();
         if (request.HttpContext.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } limit)
@@ -44,15 +44,14 @@ internal static class ProductionEditorialHttp
         if (input is null)
             return InvalidJson();
         try { return await operate(input); }
-        catch (ProductionRequestException error) { return Error(error.StatusCode, error.Code, error.Message); }
+        catch (ProductionRequestException error) { return ApiError.Result(error.StatusCode, error.Code, error.Message); }
     }
 
     internal static IResult ExportJson<T>(T value, string filename) =>
         Results.File(JsonSerializer.SerializeToUtf8Bytes(value, ProductionJson.Options), "application/json", filename);
 
-    private static IResult Error(int status, string code, string error) => Results.Json(new { code, error }, statusCode: status);
     private static IResult InvalidJson() =>
-        Error(StatusCodes.Status400BadRequest, "invalid_json", "Envie um objeto JSON válido para esta operação.");
+        ApiError.Result(StatusCodes.Status400BadRequest, "invalid_json", "Envie um objeto JSON válido para esta operação.");
     private static IResult BodyTooLarge() =>
-        Error(StatusCodes.Status413PayloadTooLarge, "request_too_large", "O conteúdo da operação excede 4 MiB.");
+        ApiError.Result(StatusCodes.Status413PayloadTooLarge, "request_too_large", "O conteúdo da operação excede 4 MiB.");
 }
