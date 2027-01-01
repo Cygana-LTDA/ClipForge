@@ -1,5 +1,6 @@
 namespace ClipForge.Api.Tests;
 
+[Collection(ModuleBoundary.Turn)]
 public sealed class ModuleBoundaryTests
 {
     [Fact]

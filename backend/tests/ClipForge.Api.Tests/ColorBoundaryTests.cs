@@ -6,6 +6,7 @@ namespace ClipForge.Api.Tests;
 /// The colour is a part of its own (docs/index.html#cor-codigo): every type that crosses its border is written here, both ways, as
 /// <see cref="ModuleBoundary"/> reads them.
 /// </summary>
+[Collection(ModuleBoundary.Turn)]
 public sealed class ColorBoundaryTests
 {
     private const string Editing = "Services/Editing/", Color = Editing + "Color/";

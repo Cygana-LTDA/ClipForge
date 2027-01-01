@@ -6,6 +6,7 @@ namespace ClipForge.Api.Tests;
 /// The sound is a part of its own (docs/index.html#audio): every type that crosses its border is written here, both ways, as
 /// <see cref="ModuleBoundary"/> reads them. It knows sound and files, and nothing of the sequence or of the animation that asks for it.
 /// </summary>
+[Collection(ModuleBoundary.Turn)]
 public sealed class AudioBoundaryTests
 {
     private const string Audio = "Services/Audio/";

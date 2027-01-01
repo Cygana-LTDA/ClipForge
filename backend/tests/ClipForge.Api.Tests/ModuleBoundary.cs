@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
@@ -11,13 +12,23 @@ namespace ClipForge.Api.Tests;
 /// </summary>
 internal static partial class ModuleBoundary
 {
-    /// <summary>The code of the API without comments, by its place in the project.</summary>
-    internal static List<(string Name, string Text)> ReadApi()
+    // The tests of every border read the same code, on every change of the API: it is read once, and so are its words and what the compiler kept.
+    private static readonly Lazy<List<(string Name, string Text)>> Api = new(ReadFiles);
+    private static readonly ConcurrentDictionary<string, HashSet<string>> Words = new(StringComparer.Ordinal);
+    private static readonly ConcurrentDictionary<Assembly, Lazy<(string Outer, string Inner, string Type)[]>> Variables = [];
+
+    /// <summary>The one turn of these tests: each would wait for the first to read, and count that time as its own.</summary>
+    internal const string Turn = "Fronteiras dos módulos";
+
+    /// <summary>The code of the API without comments, by its place in the project. The migrations are half of it, a tool writes them and no module is in them.</summary>
+    internal static List<(string Name, string Text)> ReadApi() => [.. Api.Value];
+
+    private static List<(string Name, string Text)> ReadFiles()
     {
         var root = RepositoryRoot.PathOf("backend", "src", "ClipForge.Api");
         return Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories)
             .Select(path => (Name: Path.GetRelativePath(root, path).Replace('\\', '/'), Path: path))
-            .Where(file => !file.Name.StartsWith("bin/") && !file.Name.StartsWith("obj/"))
+            .Where(file => !file.Name.StartsWith("bin/") && !file.Name.StartsWith("obj/") && !file.Name.Contains("/Migrations/"))
             .Select(file => (file.Name, Text: WithoutComments(File.ReadAllText(file.Path))))
             .ToList();
     }
@@ -39,12 +50,12 @@ internal static partial class ModuleBoundary
 
     internal static string[] Uses(IEnumerable<(string Name, string Text)> files, HashSet<string> types, Assembly? compiled = null)
     {
-        var used = files.ToDictionary(file => file.Name, file => Word().Matches(file.Text).Select(match => match.Value).Where(types.Contains).ToHashSet());
+        var used = files.ToDictionary(file => file.Name, file => Words.GetOrAdd(file.Text, WordsOf).Where(types.Contains).ToHashSet());
         // A type may be in several files: the link is of the one with the class inside it that keeps the variable, or of the first one,
         // unless the text of another already names it.
         var owners = files.SelectMany(file => DeclaredAnywhere().Matches(file.Text).Select(match => (Type: match.Groups[1].Value, file.Name)))
             .ToLookup(owner => owner.Type, owner => owner.Name);
-        foreach (var (outer, inner, type) in compiled is null ? [] : Kept(compiled, types))
+        foreach (var (outer, inner, type) in compiled is null ? [] : Variables.GetOrAdd(compiled, one => new(() => [.. Kept(one)])).Value.Where(link => types.Contains(link.Type)))
         {
             var there = owners[outer].Intersect(owners[inner]).DefaultIfEmpty(owners[outer].Order(StringComparer.Ordinal).FirstOrDefault()).OfType<string>().ToList();
             if (there.Count > 0 && !there.Any(name => used[name].Contains(type))) used[there[0]].Add(type);
@@ -52,19 +63,27 @@ internal static partial class ModuleBoundary
         return [.. used.Where(file => file.Value.Count > 0).Select(file => $"{file.Key}: {string.Join(' ', file.Value.Order(StringComparer.Ordinal))}").Order(StringComparer.Ordinal)];
     }
 
+    private static HashSet<string> WordsOf(string text)
+    {
+        var words = new HashSet<string>(StringComparer.Ordinal);
+        var bySpan = words.GetAlternateLookup<ReadOnlySpan<char>>();        // most words are repeated, and each one is a string only once
+        foreach (var match in Word().EnumerateMatches(text)) bySpan.Add(text.AsSpan(match.Index, match.Length));
+        return words;
+    }
+
     /// <summary>The types that each type of the assembly keeps in a variable: a local, or a field where the compiler puts the ones of an
     /// async method, an iterator and a lambda, all in types inside the one that was written.</summary>
-    private static IEnumerable<(string Outer, string Inner, string Type)> Kept(Assembly assembly, HashSet<string> types)
+    private static IEnumerable<(string Outer, string Inner, string Type)> Kept(Assembly assembly)
     {
         const BindingFlags all = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
         static string Written(Type type) => type.DeclaringType is { } outer ? Written(outer) : type.Name.Split('`')[0];
         // The compiler gives the types it makes a name with «<».
         static string Inner(Type type) => type.Name.Contains('<') && type.DeclaringType is { } outer ? Inner(outer) : type.Name.Split('`')[0];
         static IEnumerable<Type> Inside(Type type) => type.HasElementType ? Inside(type.GetElementType()!) : type.GetGenericArguments().SelectMany(Inside).Append(type);
-        return assembly.GetTypes().SelectMany(type => type.GetFields(all).Select(field => field.FieldType)
+        return assembly.GetTypes().Where(type => type.Namespace?.StartsWith("ClipForge", StringComparison.Ordinal) != false && type.Namespace?.EndsWith(".Migrations", StringComparison.Ordinal) != true).SelectMany(type => type.GetFields(all).Select(field => field.FieldType)
                 .Concat(type.GetMethods(all).Concat<MethodBase>(type.GetConstructors(all)).SelectMany(method => method.GetMethodBody()?.LocalVariables ?? []).Select(local => local.LocalType))
-                .SelectMany(Inside).Select(kept => (Written(type), Inner(type), Written(kept))))
-            .Where(link => types.Contains(link.Item3)).Distinct();
+                .Distinct().SelectMany(Inside).Distinct().Select(kept => (Written(type), Inner(type), Written(kept))))
+            .Distinct();
     }
 
     [GeneratedRegex(@"(?<!:)//.*|/\*[\s\S]*?\*/")]

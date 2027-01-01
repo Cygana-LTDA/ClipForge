@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
@@ -14,13 +15,13 @@ public sealed class ApiPipelineTests(LocalApi api)
     [Fact]
     public async Task No_route_that_writes_takes_a_request_of_another_site_nor_reads_its_body()
     {
-        var writes = Writes();
+        var writes = Routes().Where(route => route.Method != "GET").ToArray();
         Assert.True(writes.Length > 100, $"só {writes.Length} rotas de escrita na lista: o formato dela mudou?");
         var wrong = new List<string>();
         foreach (var (method, address) in writes)
         {
             using var body = new Unsent();
-            using var answer = await SendAsync(method, address, "https://outro.example", body);
+            using var answer = await SendAsync(method, Filled(address), "https://outro.example", body);
             if (answer.StatusCode != HttpStatusCode.Forbidden || body.WasRead || await CodeAsync(answer) != "foreign_origin") wrong.Add($"{method} {address}: {(int)answer.StatusCode}");
         }
         Assert.True(wrong.Count == 0, $"Aceitam escrita de outro site:\n{string.Join('\n', wrong)}");
@@ -60,12 +61,61 @@ public sealed class ApiPipelineTests(LocalApi api)
     [InlineData("POST", Typed, "application/json", """{"startSeconds":"x"}""", 400, "invalid_json", "$.startSeconds")]
     [InlineData("POST", "/api/projects/5f0c2b1e-0000-4000-8000-000000000001/sequence/color/skin-mask", "application/json", "{}", 400, "invalid_json", "Faltam campos no JSON enviado: skin.")]
     [InlineData("POST", Typed, null, null, 400, "invalid_json", "veio sem ele")]
+    [InlineData("POST", "/api/animation/projects", null, null, 415, "invalid_content_type", "Content-Type")]
+    [InlineData("POST", "/api/motion/projects", null, null, 415, "invalid_content_type", "Content-Type")]
     [InlineData("GET", "/api/projects/5f0c2b1e-0000-4000-8000-000000000001/source-frame?seconds=abc", null, null, 400, "invalid_request", "seconds")]
     public async Task What_no_route_answers_has_a_code_and_a_sentence(string method, string address, string? type, string? body, int status, string code, string says)
     {
         using var content = body is null ? null : new StringContent(body, Encoding.UTF8, type!);
         using var answer = await SendAsync(method, address, null, content);
         await AssertErrorAsync(answer, status, code, says);
+    }
+
+    /// <summary>
+    /// What does not exist answers 404 with what is missing, or is refused before anyone looks for it. The list is the official one, so a new route
+    /// is asked too. A route that is in one of the two lists and no longer needs to be is told as well.
+    /// </summary>
+    [Fact]
+    public async Task Every_route_asked_about_what_does_not_exist_answers_with_a_code_and_a_sentence()
+    {
+        Dictionary<string, int> others = new()
+        {
+            // An empty answer is the right one: there is nothing running, no clip, no analysis and no evaluation.
+            ["/api/projects/{id:guid}/jobs/active GET"] = 200,
+            ["/api/projects/{id:guid}/clips GET"] = 200,
+            ["/api/projects/{id:guid}/analyses GET"] = 200,
+            ["/api/editorial-quality/cohorts/{cohort} GET"] = 200,
+            // The limits are of the program; only the size of the recording is of the project.
+            ["/api/projects/{projectId:guid}/sequence/capabilities GET"] = 200,
+            // It looks in the manifest of the animation engine, which this API does not have.
+            ["/api/animation/brands/{brand}/guide GET"] = 503,
+        };
+        // What the services say only in the sentence, and ApiError turns into a code.
+        Dictionary<string, string> codes = new()
+        {
+            ["/api/projects/{projectId:guid}/sequence/ GET"] = "project_not_found",
+            ["/api/clips/{id:guid}/edit GET"] = "clip_not_found",
+            ["/api/candidates/{id:guid}/quality-evaluations GET"] = "candidate_not_found",
+            ["/api/motion/projects/{project:guid} GET"] = "composition_not_found",
+            ["/api/projects/{projectId:guid}/sequence/revisions/{revisionId:guid} GET"] = "sequence_revision_not_found",
+            ["/api/projects/{projectId:guid}/sequence/revisions/{revisionId:guid}/reviews/{jobId:guid} GET"] = "sequence_review_not_found",
+        };
+        var named = Routes().Where(route => route.Address.Contains('{')).ToArray();
+        Assert.True(named.Length > 150, $"só {named.Length} rotas com identificador na lista: o formato dela mudou?");
+        var wrong = new ConcurrentBag<string>();
+        // The first call of each route is the slow one, so they go together.
+        await Parallel.ForEachAsync(named, new ParallelOptions { MaxDegreeOfParallelism = 16 }, async (route, _) =>
+        {
+            var (method, address) = route;
+            using var body = method is "GET" or "DELETE" ? null : new StringContent("{}", Encoding.UTF8, "application/json");
+            using var answer = await SendAsync(method, Filled(address), null, body);
+            var (status, text) = ((int)answer.StatusCode, await answer.Content.ReadAsStringAsync());
+            var fine = others.TryGetValue($"{address} {method}", out var known) ? status == known : status is >= 400 and < 500;
+            if (fine && status >= 400) fine = ReadError(text) is ({ Length: > 0 } code, { Length: > 0 }) && (!codes.TryGetValue($"{address} {method}", out var expected) || code == expected);
+            if (!fine) wrong.Add($"{status} {method} {address}: {text[..Math.Min(text.Length, 200)]}");
+        });
+        foreach (var left in others.Keys.Concat(codes.Keys).Except(named.Select(route => $"{route.Address} {route.Method}"))) wrong.Add($"{left}: está numa lista deste teste e não é mais uma rota da API.");
+        Assert.True(wrong.Count == 0, $"Chamadas com o que não existe, respondem fora do formato (docs/index.html#api-erros):\n{string.Join('\n', wrong.Order())}");
     }
 
     [Fact]
@@ -105,10 +155,10 @@ public sealed class ApiPipelineTests(LocalApi api)
     /// <summary>A route whose body ASP.NET reads, before the code of the API.</summary>
     private const string Typed = "/api/projects/5f0c2b1e-0000-4000-8000-000000000001/clips";
 
-    private static (string Method, string Address)[] Writes() =>
+    internal static (string Method, string Address)[] Routes() =>
         [.. File.ReadLines(RepositoryRoot.PathOf("backend", "tests", "ClipForge.Api.Tests", "Fixtures", "api-routes.txt"))
             .Select(line => Regex.Match(line, @"^(/api\S*) ([A-Z,]+)$")).Where(line => line.Success)
-            .SelectMany(line => line.Groups[2].Value.Split(',').Select(method => (method, Filled(line.Groups[1].Value)))).Where(route => route.method != "GET")];
+            .SelectMany(line => line.Groups[2].Value.Split(',').Select(method => (method, line.Groups[1].Value)))];
 
     private static string Filled(string address) => Regex.Replace(address, @"\{\w+(?::(\w+))?\}", part => part.Groups[1].Value switch { "guid" => Guid.NewGuid().ToString(), "" => "x", _ => "0" });
 
@@ -118,10 +168,22 @@ public sealed class ApiPipelineTests(LocalApi api)
         if (origin is not null) request.Headers.TryAddWithoutValidation("Origin", origin);
         // The client waits for the server to ask for the body, so one that was sent is one that the server began to read.
         if (body is Unsent) request.Headers.ExpectContinue = true;
+        // Without one, half of the narrative production would refuse the request before looking for anything.
+        request.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
         return await api.Client.SendAsync(request);
     }
 
     private static string[] Allowed(HttpResponseMessage answer) => answer.Headers.TryGetValues("Access-Control-Allow-Origin", out var origins) ? [.. origins] : [];
+
+    private static (string? Code, string? Error) ReadError(string text)
+    {
+        try
+        {
+            using var body = JsonDocument.Parse(text);
+            return (body.RootElement.GetProperty("code").GetString(), body.RootElement.GetProperty("error").GetString());
+        }
+        catch (Exception error) when (error is JsonException or InvalidOperationException or KeyNotFoundException) { return default; }
+    }
 
     private static async Task<string?> CodeAsync(HttpResponseMessage answer)
     {

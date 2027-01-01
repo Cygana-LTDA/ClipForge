@@ -7,6 +7,7 @@ namespace ClipForge.Api.Tests;
 /// rest of the API is written here, as <see cref="ModuleBoundary"/> reads it: the list of folders in scripts/boundaries.json lets the base use the
 /// models, only because it takes a member with the name of a type for a link.
 /// </summary>
+[Collection(ModuleBoundary.Turn)]
 public sealed class BaseBoundaryTests
 {
     private const string Base = "Services/Base/";
