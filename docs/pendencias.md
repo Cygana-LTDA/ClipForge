@@ -472,6 +472,11 @@ cada uma, está em `artifacts/historias/shiva-hd-por-dentro/dificuldades-e-melho
     de versões que já têm essas imagens: passar a respeitar, ou oferecer como opção.
 281. **Legenda ao esticar, em dois casos raros.** Depois de mudar o tempo de uma legenda até a borda do trecho, ou de corrigi-la com menos palavras e refazer,
     a palavra cortada pela borda pode voltar como foi dita ou ficar sem legenda. (`SequenceCaptionRest.cs`: `Merge` e `Fill`)
+284. **Vídeo de série e filme repete quadros (usuário, 01/01/2027: pôr nas pendências).** A Edição exporta sempre a 30 quadros por segundo. Num original de
+    23,976, comum em série, filme e TV, um quadro em cada cinco sai repetido, e um movimento lento de câmera pode ficar menos suave. Som, corte, janela e
+    legenda continuam certos, e original de 30 ou 60 não tem isso. Exportar na cadência do original é reforma grande: o documento salvo guarda posições em
+    quadros de 30, e mudam o contrato, a prévia (27 arquivos de `frontend/src/sequence`), os gráficos do motor, que só existem a 30, o B-roll, o
+    reenquadramento e as variantes. Retomar se um clipe desses parecer travado. (`SequenceDocument.cs`: `FrameRate`)
 154. **Grupo e vínculo: o que falta.** A Edição não tem grupo nem vínculo: título, imagem e trecho se movem cada um por si.
 155. **Padrões: o que falta.** O `motion.pattern` não repete a `ui.progress-bar`: as cópias dividiriam o mesmo recorte interno, e
     a barra precisa antes de uma versão com um recorte para cada cópia. E a Edição não tem padrões.
