@@ -394,6 +394,10 @@ relato de quem produziu.
 
 ### Fila e testes
 
+327. **A validação completa refaz o que já passou** (usuário, 01/01/2027: «tem que usar se não for afetar encontrar algum problema, pra acelerar o processo de testes e nao
+    refazer o que ja foi feito»). O `--full` só reaproveita uma suíte se nenhum arquivo do repositório mudou. Fazer: partir da última completa que passou e rodar só
+    as suítes que o mapa (`CHANGE_RULES` e `RENDER_SUITE_RULES`) diz que as mudanças desde então alcançam, dizendo quais ficaram de fora e de quando é o resultado delas.
+    Um arquivo que nenhuma regra conhece, ou uma mudança no rodador ou no mapa, roda tudo. Neste pacote a conta foi feita à mão: 4 suítes de 24. (`kept_results.py`)
 288. **Trabalho pequeno com a memória cheia (o usuário disse sim em 01/01/2027; falta fazer).** Com a memória no limite, a fila segura até um trabalho de 50 MiB, e a prévia de um clipe espera o
     jogo fechar. Proposta: deixar passar um por vez, de até 256 MiB, se sobrar ao menos 1 GB livre. Muda a regra para a máquina toda.
 45. **Testes de sequência e de montagem: o que sobrou.** Falta o desfoque em tamanho menor, que muda um pouco o tom do fundo e não
