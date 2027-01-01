@@ -652,7 +652,7 @@
       "Api:VisualAssets": ["Api:Base", "Api:Data", "Api:Models", "Api:Production", "Api:Scriptwriting"],
       "Core:Animation": ["Core:(raiz)", "Core:Audio", "Core:Motion", "Core:Transcripts"],
       "Core:Color": ["Core:Editing"],
-      "Core:Editing": ["Core:(raiz)", "Core:Audio", "Core:Color", "Core:Motion"],
+      "Core:Editing": ["Core:(raiz)", "Core:Audio", "Core:Color", "Core:Motion", "Core:Transcripts"],
       "Core:VerticalAds": ["Core:Color", "Core:Editing"]
     },
     "circles": [
