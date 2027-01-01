@@ -256,6 +256,15 @@ public sealed class SequenceExtendTests
         old = JsonSerializer.Deserialize<SequenceAssembly>(JsonSerializer.Serialize(old, Json), new JsonSerializerOptions(Json) { AllowOutOfOrderMetadataProperties = true })!;
         Same(Shown(written), Shown(Apply(old, new ExtendSegment(Id, 0, 240, "ripple"))), "o documento antigo volta inteiro");
         Assert.Contains(Apply(old, new SplitSegment(Id, Next, 30), new ExtendSegment(Next, 0, 240, "ripple")).Segments[1].Input.Captions, cue => cue.Text == "Certo");
+
+        // Of when a word written as three took the place of one: the caption it names is the one after it, in those blocks, and no word comes twice.
+        for (var at = 1; at < cues.Count; at++)
+        {
+            var memory = new CaptionRest(3, Texts: [new(cues[at - 1].Words![0].Index, "a b c")], Cues: [cues[at] with { Position = new(300, 700) }]);
+            var counted = old with { Segments = [old.Segments[0] with { Rest = new(10, 20, Captions: memory) }] };
+            var spoken = Apply(counted, new ExtendSegment(Id, 0, 240, "ripple")).Segments[0].Input.Captions.SelectMany(cue => cue.Words!).Select(word => word.Index).ToArray();
+            Assert.True(spoken.Distinct().SequenceEqual(spoken), $"o bloco {at} repete palavras: {string.Join(' ', spoken)}");
+        }
     }
 
     [Fact]

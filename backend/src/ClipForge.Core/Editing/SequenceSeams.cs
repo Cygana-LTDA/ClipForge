@@ -10,7 +10,7 @@ namespace ClipForge.Core.Editing;
 public sealed record SegmentSeam([property: JsonRequired] decimal AtSeconds, [property: JsonRequired] decimal AskedSeconds);
 
 /// <summary>The one clock of a clip cut from a recording: sound, picture, window and words.</summary>
-internal static class SequenceSeams
+public static class SequenceSeams
 {
     internal const decimal Frame = 1m / 30;
     private const decimal Near = 1e-9m;
@@ -36,7 +36,7 @@ internal static class SequenceSeams
     internal static bool Same(decimal one, decimal other) => Math.Abs(one - other) < Near;
 
     /// <summary>A word of the transcript as this segment has it, or null when it is not whole inside.</summary>
-    internal static AssemblyWord? Inside(AssemblySegment entry, AssemblyWord word) =>
+    public static AssemblyWord? Inside(AssemblySegment entry, AssemblyWord word) =>
         Holds(entry.Input.StartSeconds, entry.Input.EndSeconds, entry.Seams, word) ? Fit(entry, word) : null;
 
     /// <summary>Whether a word of the transcript is whole between two edges, which count as they were asked when they are a seam.</summary>

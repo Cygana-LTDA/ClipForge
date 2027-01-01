@@ -26,6 +26,7 @@ public sealed class TranscriptionJobRunner(AppPaths paths, TranscriptService tra
         if (order.Retake is not { } retake) return whole;
         var row = await db.TranscriptRevisions.AsNoTracking().FirstOrDefaultAsync(item => item.Id == retake.RevisionId && item.ProjectId == project.Id, ct)
             ?? throw new InvalidOperationException("A transcrição em que os trechos entrariam não existe mais.");
+        if (!row.IsCurrent) throw new InvalidOperationException("A transcrição do projeto mudou depois deste pedido. Confira a atual e peça os trechos de novo.");
         // The words that stay are copied from this file: it must still be the one that was recorded.
         await snapshots.ReadAsync(AnalysisExchangeService.Source(row), ct);
         // With 4 windows at once the medium model fits in what RamMiB reserves; with 8 it takes 3.5 GB, for the same words.

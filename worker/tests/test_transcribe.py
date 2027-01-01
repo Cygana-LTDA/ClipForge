@@ -234,11 +234,13 @@ def test_hearing_a_piece_again_changes_only_its_words(tmp_path, monkeypatch):
     ("um dois tres quatro zorbba cinco", "Zorba cinco", "um dois tres quatro Zorba cinco"),                    # the pass that skipped speech
     ("eu acho que era isso", "eu Zorba isso", "eu acho que era isso"),                                            # a name nobody said
     ("ele disse sim agora", "ele falou sim agora mesmo Zorba", "ele disse sim agora"),                            # what is not a name stays
-    ("no beko azul", "no Beco Azul", "no Beco azul"),
+    ("no beko azul", "no Beco Azul", "no Beco Azul"),
+    ("then he said", "then the said", "then he said"),                                                          # a common word of «The Rock»
+    ("uma koka -kola e uma cocacola", "uma Coca -Cola e uma Coca -Cola", "uma Coca -Cola e uma Coca-Cola"),     # Whisper cuts at the hyphen
 ])
 def test_the_names_correct_the_spelling_and_never_take_or_add_a_word(plain, told, expected):
     def words(text, late=0.0):
         return [{"start": at + late, "end": at + late + 0.9, "text": word, "probability": 0.5} for at, word in enumerate(text.split())]
 
-    fixed = spoken_words.with_names(words(plain), words(told, 0.3), ["Zorba", " Beco Azul"])
+    fixed = spoken_words.with_names(words(plain), words(told, 0.3), ["Zorba", " Beco Azul", "The Rock", "Coca-Cola"])
     assert fixed == words(expected)                      # the times are those of the plain pass

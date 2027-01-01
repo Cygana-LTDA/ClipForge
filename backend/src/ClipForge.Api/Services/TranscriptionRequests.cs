@@ -43,8 +43,18 @@ public sealed class TranscriptionRequests(IDbContextFactory<AppDbContext> factor
     public const int MostPieces = 50;
     public const double ShortestPiece = .5;
 
+    /// <summary>Two requests at once would both see no job running, and the second to finish would undo the pieces of the first.</summary>
+    private readonly SemaphoreSlim asking = new(1, 1);
+
     /// <summary>The job to put in the queue, or the one that already does the same.</summary>
     public async Task<(Job Job, bool Created)> RequestAsync(Guid projectId, TranscribeRequest? request, CancellationToken ct)
+    {
+        await asking.WaitAsync(ct);
+        try { return await AskAsync(projectId, request, ct); }
+        finally { asking.Release(); }
+    }
+
+    private async Task<(Job Job, bool Created)> AskAsync(Guid projectId, TranscribeRequest? request, CancellationToken ct)
     {
         await using var db = await factory.CreateDbContextAsync(ct);
         var project = await db.Projects.FindAsync([projectId], ct) ?? throw new KeyNotFoundException();

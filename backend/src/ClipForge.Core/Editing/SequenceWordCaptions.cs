@@ -103,7 +103,8 @@ public static partial class SequenceWordCaptions
 
     /// <param name="written">The captions that say how each word was corrected, when they are more than the ones on screen: a word that somebody wrote
     /// out of a caption has nothing on screen to say so, once the rest of that caption was cut.</param>
-    internal static AssemblySegment Generate(AssemblySegment entry, WordCaptions request, AssemblyTranscript transcript, IReadOnlyList<SequenceCaption>? written = null)
+    /// <param name="byWords">Only to read a memory of before the text counted (<see cref="CaptionRest.CountsText"/>).</param>
+    internal static AssemblySegment Generate(AssemblySegment entry, WordCaptions request, AssemblyTranscript transcript, IReadOnlyList<SequenceCaption>? written = null, bool byWords = false)
     {
         if (request.MaxWords is < 1 or > MaxWordsPerBlock)
             throw new ArgumentException($"Informe de 1 a {MaxWordsPerBlock} palavras por bloco.");
@@ -131,7 +132,7 @@ public static partial class SequenceWordCaptions
         var kept = request.StartWordIndex is null ? [] : Outside(input, words);
         var usedIds = kept.Select(cue => cue.Id).ToHashSet(StringComparer.Ordinal);
         var blocks = new List<List<AssemblyWord>>();
-        var open = new OpenBlock(new(request.MaxWords, request.EndAtSentence == true, request.BreakBefore));
+        var open = new OpenBlock(new(request.MaxWords, request.EndAtSentence == true, request.BreakBefore), byWords);
         foreach (var word in words)
         {
             if (open.Takes(word, Shown(word))) blocks.Add([]);
@@ -165,7 +166,7 @@ public static partial class SequenceWordCaptions
 
     /// <summary>The block that is being filled. The one rule of where a block closes: the captions that are made follow it, and the ones a segment remembers are
     /// those that it would not give back.</summary>
-    private sealed class OpenBlock(CaptionAsk asked)
+    private sealed class OpenBlock(CaptionAsk asked, bool byWords = false)
     {
         private AssemblyWord? last;
         private int taken;
@@ -174,11 +175,12 @@ public static partial class SequenceWordCaptions
         /// <summary>Takes the word, and says whether it started another block. What counts is the text it shows, and one that alone passes the limit has a block of its own.</summary>
         public bool Takes(AssemblyWord word, string[] shows)
         {
+            var size = byWords ? Math.Min(shows.Length, 1) : shows.Length;
             var starts = last is null || word.StartSeconds - last.EndSeconds > Pause || asked.BreakBefore?.Contains(word.Index) == true ||
-                shows.Length != 0 && taken != 0 && (taken + shows.Length > asked.MaxWords || asked.EndAtSentence && SentenceEnd.Is(said, shows[0]));
+                shows.Length != 0 && taken != 0 && (taken + size > asked.MaxWords || asked.EndAtSentence && SentenceEnd.Is(said, shows[0]));
             if (starts) taken = 0;
             last = word;
-            taken += shows.Length;
+            taken += size;
             if (shows.Length != 0) said = shows[^1];
             return starts;
         }

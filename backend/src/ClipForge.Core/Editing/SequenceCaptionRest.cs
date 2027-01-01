@@ -12,6 +12,8 @@ namespace ClipForge.Core.Editing;
 /// <param name="All"><paramref name="Cues"/> is every caption, and none is made from the transcript.</param>
 /// <param name="EndAtSentence">As asked (<see cref="WordCaptions.EndAtSentence"/>), for the words that come in later.</param>
 /// <param name="BreakBefore">As asked (<see cref="WordCaptions.BreakBefore"/>).</param>
+/// <param name="CountsText"><paramref name="MaxWords"/> counts the text that is shown. Without it, and with a word written as several, the blocks that
+/// <paramref name="Cues"/> and <paramref name="Gone"/> name are those of when it counted the words themselves (before January 2027).</param>
 public sealed record CaptionRest(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? MaxWords = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] CaptionPosition? Position = null,
@@ -20,7 +22,8 @@ public sealed record CaptionRest(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? Gone = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool All = false,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool EndAtSentence = false,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<int>? BreakBefore = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<int>? BreakBefore = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool CountsText = false);
 
 /// <summary>What was asked for the captions of a segment, and that they alone may not say.</summary>
 /// <param name="MaxWords">Words in a block, when more than the captions show; 0 otherwise.</param>
@@ -54,6 +57,8 @@ public static partial class SequenceWordCaptions
         var whole = new CaptionRest(style?.MaxWords, Cues: captions, All: true, EndAtSentence: asked.EndAtSentence, BreakBefore: asked.BreakBefore);
         if (transcript is null || style is null) return whole;
         style = style with { Texts = InStep(captions, asked with { MaxWords = style.MaxWords!.Value }, transcript) };
+        // Written only where the two ways to count differ, so that every other document is the one it always was.
+        style = style with { CountsText = style.Texts?.Any(text => Pieces(text.Text).Length > 1) == true || transcript.Words.Any(word => Pieces(word.Text).Length > 1) };
         if (TryMake(style, asked.Seams, start, end, transcript) is not { } made) return whole;
         if (Same(made, captions)) return style;
         var known = made.ToDictionary(cue => cue.Id, StringComparer.Ordinal);
@@ -101,7 +106,7 @@ public static partial class SequenceWordCaptions
         if (rest is null) return [];
         if (rest.All) return rest.Cues ?? [];
         if (transcript is null) return null;
-        var made = Make(rest, seams, start, end, transcript);
+        var made = Make(rest, seams, start, end, transcript, byWords: !rest.CountsText);
         if (rest.Cues is null && rest.Gone is null) return made;
         var other = (rest.Cues ?? []).Select(cue => cue.Id).Concat(rest.Gone ?? []).ToHashSet(StringComparer.Ordinal);
         return made.Where(cue => !other.Contains(cue.Id)).Concat(rest.Cues ?? []).OrderBy(cue => cue.StartSeconds).ToArray();
@@ -325,7 +330,7 @@ public static partial class SequenceWordCaptions
         captions.Where(cue => cue.StartSeconds < start || cue.EndSeconds > end).ToArray() is { Length: > 0 } outside &&
         outside.Any(cue => cue.Words is null || Changed(cue).Any());
 
-    private static IReadOnlyList<SequenceCaption> Make(CaptionRest style, IReadOnlyList<SegmentSeam>? seams, decimal start, decimal end, AssemblyTranscript transcript)
+    private static IReadOnlyList<SequenceCaption> Make(CaptionRest style, IReadOnlyList<SegmentSeam>? seams, decimal start, decimal end, AssemblyTranscript transcript, bool byWords = false)
     {
         var words = transcript.Words.Where(word => SequenceSeams.Holds(start, end, seams, word)).ToArray();
         if (words.Length == 0) return [];
@@ -334,7 +339,7 @@ public static partial class SequenceWordCaptions
         return Generate(new(new(Guid.Empty, null, null, "", start, end, null, []), 0, null, null, true, Seams: seams),
             new(Guid.Empty, transcript.RevisionId, transcript.ContentHash, style.MaxWords!.Value, Position: style.Position,
                 Texts: style.Texts?.Where(text => inside.Contains(text.WordIndex)).ToArray(), EndAtSentence: style.EndAtSentence, BreakBefore: breaks),
-            transcript with { Words = words }).Input.Captions;
+            transcript with { Words = words }, byWords: byWords).Input.Captions;
     }
 
     private static string Rename(HashSet<string> used, SequenceCaption cue) => used.Add(cue.Id) ? cue.Id : NewId(used, cue.Words?[0].Index ?? 0);

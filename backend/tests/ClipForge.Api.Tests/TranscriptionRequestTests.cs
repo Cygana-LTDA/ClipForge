@@ -37,6 +37,21 @@ public sealed class TranscriptionRequestTests
             await Assert.ThrowsAsync<ArgumentException>(() => AskAsync(refused, finishFirst: true));
         Assert.Null((await AskAsync(new(Names: []), finishFirst: true)).RequestJson);
 
+        // Asked at the same moment, only one is taken: two would start from the same transcript, and the last to finish would undo the other.
+        await AskAsync(null, finishFirst: true);
+        await using (var db = sandbox.Factory.CreateDbContext()) await db.Jobs.ExecuteUpdateAsync(set => set.SetProperty(job => job.Status, JobStatus.Completed));
+        var together = Enumerable.Range(0, 4).Select(at => Task.Run(() => AskAsync(new(Names: [$"n{at}"])))).ToArray();
+        await Assert.ThrowsAsync<TranscriptionBusyException>(() => Task.WhenAll(together));
+        Assert.Single(together, task => task.IsCompletedSuccessfully);
+        var old = new TranscriptRevision { Id = Guid.NewGuid(), ProjectId = project.Id };
+        await using (var db = sandbox.Factory.CreateDbContext())
+        {
+            db.Add(old);
+            await db.SaveChangesAsync();
+            Assert.Contains("mudou depois deste pedido", (await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                runner.SelectionAsync(db, project, new(Retake: new(old.Id, "medium", [new(0, 5)])), default))).Message);
+        }
+
         async Task<Job> AskAsync(TranscribeRequest? request, bool finishFirst = false)
         {
             await using var db = sandbox.Factory.CreateDbContext();
