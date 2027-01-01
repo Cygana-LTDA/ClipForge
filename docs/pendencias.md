@@ -363,6 +363,7 @@ O porquê de cada um: <https://claude.ai/artifact/W4UuVFbWg7QJpqXeCizvLk>.
 325. **API: miudezas.**
     - Ainda sai texto em inglês em `performance-imports`, no detalhe de um JSON de candidatos inválido e, na tela de importar, quando a API está fora do ar.
     - Um formulário de envio cortado no meio dá 500.
+    - Disco cheio na hora de gravar no banco ainda sai como falha da API, sem dizer o motivo. No envio do vídeo já diz. (`FullDisk.cs`)
     - A frase da rota não diz o cabeçalho `Idempotency-Key`, o campo `file` do carrossel nem os valores de `profile` do render da animação; estão nas Skills.
     - Na Edição, quase todo 404 sai como `sequence_item_not_found`: separar pede exceções com código nos serviços.
     - Depois que o original é liberado, o envio repetido é comparado só pelo nome do arquivo.
