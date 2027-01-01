@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.7.3 (2027-01-01)
 
 - **O caminho do autor externo aponta o lugar certo (2027-01-01).** `references/exchange.md` tem a ordem e os comandos; o formato da resposta está no `api.md` do motor, que deixou de repetir as rotas.
 

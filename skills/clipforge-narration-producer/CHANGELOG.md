@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.14.2 (2027-01-01)
 
 - **O manual das rotas saiu (2027-01-01).** `references/narration-api.md` ganhou a ordem do trabalho e perdeu as tabelas de endereços e de códigos de erro: a API diz as duas coisas. Para que serve cada rota se procura em [`rotas-da-api.md`](../rotas-da-api.md).
 

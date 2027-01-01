@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.38.1 (2027-01-01)
 
 - **Cor pela API mais curta (2027-01-01).** Saiu o que a rota e a frase do erro já dizem; ficaram a ordem, as escolhas e as armadilhas. Para que serve cada rota se procura em [`rotas-da-api.md`](../rotas-da-api.md).
 

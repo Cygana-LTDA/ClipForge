@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.11.2 (2027-01-01)
 
 - **O manual das rotas saiu (2027-01-01).** `references/motion-api.md` ganhou a ordem do trabalho em seis passos e continua com o formato do documento. Para que serve cada rota se procura em [`rotas-da-api.md`](../rotas-da-api.md).
 

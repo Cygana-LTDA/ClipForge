@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.57.3 (2027-01-01)
 
 - **O manual das rotas saiu (2027-01-01).** `references/api.md` guarda só o que a rota não diz: perfis do render, ponteiro da revisão, catálogo velho, limites dos quadros, pastas. Para que serve cada rota se procura em [`rotas-da-api.md`](../rotas-da-api.md).
 
