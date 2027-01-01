@@ -242,19 +242,24 @@ function along({ start, end, source }: TrackItem, from: number, to: number) {
 export const onGrid = (seconds: number, round: (frames: number) => number) => { const near = Math.round(seconds * 30); return Math.abs(seconds * 30 - near) < 1e-6 ? near : round(seconds * 30) }
 /**
  * The captions of a piece in frames, from their seconds, by the rule of the server (`Project`, SequenceAssembly.cs): a block of words leaves the frame that it
- * would share with the next one. Cutting the items would keep that place empty after the next block went to the other piece.
+ * would share with the next one, and the later of two that start in the same frame waits for the following one. Cutting the items would keep that place
+ * empty after the next block went to the other piece.
  */
 function captioned(piece: Piece): Piece {
   const { segment, entry } = piece
   if (!entry) return piece
   const cues = entry.captionsEnabled ? entry.input.captions : []
-  const starts = cues.filter(cue => cue.words).map(cue => onGrid(cue.startSeconds, Math.floor)).sort((a, b) => a - b)
+  const blocks = cues.filter(cue => cue.words).sort((a, b) => a.startSeconds - b.startSeconds)
+  const starts = blocks.map(cue => onGrid(cue.startSeconds, Math.floor))
+  const length = segment.endFrame - segment.startFrame
+  for (let i = 1; i < starts.length; i++) starts[i] = Math.max(starts[i], starts[i - 1] + 1)
+  for (let i = starts.length - 1, end = length; i >= 0 && starts[i] >= end; i--) starts[i] = end -= 1
   const old = new Map(piece.items.map(({ item }) => [cueOfItem(item.id), item]))
   const items = cues.flatMap((cue): Placed[] => {
-    const from = onGrid(cue.startSeconds, Math.floor), end = onGrid(cue.endSeconds, Math.ceil)
-    const next = cue.words && starts.find(start => start > from)
-    const to = next ? Math.min(end, next) : end
-    return from < to ? [{ trackId: 'captions', item: { id: captionItemId(plain(segment.id), cue.id), segmentId: segment.id, source: null, text: cue.text, ...old.get(cue.id),
+    const place = blocks.indexOf(cue)
+    const from = starts[place] ?? onGrid(cue.startSeconds, Math.floor), end = onGrid(cue.endSeconds, Math.ceil)
+    const to = place < 0 ? end : Math.min(Math.max(end, from + 1), starts[place + 1] ?? length)
+    return from >= 0 && from < to ? [{ trackId: 'captions', item: { id: captionItemId(plain(segment.id), cue.id), segmentId: segment.id, source: null, text: cue.text, ...old.get(cue.id),
       start: segment.startFrame + from, end: segment.startFrame + to } }] : []
   })
   return { ...piece, items: [...piece.items.filter(({ item }) => !isCaptionItem(item.id)), ...items] }

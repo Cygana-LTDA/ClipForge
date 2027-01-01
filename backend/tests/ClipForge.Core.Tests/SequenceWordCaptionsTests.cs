@@ -60,6 +60,21 @@ public sealed class SequenceWordCaptionsTests
         Assert.Equal(Transcript.RevisionId, Apply(State(), Request(3)).Segments[0].Input.Transcript!.RevisionId);
     }
 
+    [Fact]
+    public void ABlockCountsWhatIsShownAndClosesWhereItIsAsked()
+    {
+        var say = Request(3) with { Texts = [new(1, "which means now since"), new(2, "then")] };
+        Assert.Equal(["O", "which means now since", "then", "gente né pessoal.", "Tchau"], Texts(say));
+        Assert.Equal(["O jogo", "acabou,", "gente", "né pessoal.", "Tchau"], Texts(Request(3) with { BreakBefore = [2, 4] }));
+        // The end is read in what is shown. A title, initials and a number are not one.
+        var ends = Request(12) with { Texts = [new(0, "Mr."), new(1, "U.S."), new(3, "1.5"), new(4, "«Fim.»")] };
+        Assert.Equal(["Mr. U.S. acabou,", "1.5 «Fim.» pessoal.", "Tchau"], Texts(ends));
+        Assert.Equal(["Mr. U.S. acabou,", "1.5 «Fim.»", "pessoal.", "Tchau"], Texts(ends with { EndAtSentence = true }));
+        Assert.Throws<AssemblyOperationException>(() => Texts(Request(3) with { BreakBefore = [40] }));
+
+        static IEnumerable<string> Texts(WordCaptions request) => Cues(Apply(State(), request)).Select(cue => cue.Text);
+    }
+
     [Theory]
     [InlineData(1)]
     [InlineData(3)]

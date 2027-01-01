@@ -1,5 +1,7 @@
+using System.Numerics;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
+using ClipForge.Core.Transcripts;
 
 namespace ClipForge.Core.Editing;
 
@@ -29,10 +31,15 @@ public sealed record CaptionWordBox([property: JsonRequired] string Color, [prop
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? EnterScale = null);
 
 /// <summary>Builds captions from the words of a transcript revision. Without the two indexes, the whole segment.</summary>
+/// <param name="MaxWords">Counted in what is shown: a word written as four takes the place of four. One that alone passes it has a block of its own.</param>
+/// <param name="EndAtSentence">A sentence also closes the block. Absent, as always, it does not.</param>
+/// <param name="BreakBefore">Words, by index, that start a block.</param>
 public sealed record WordCaptions(Guid SegmentId, [property: JsonRequired] Guid TranscriptRevisionId,
     [property: JsonRequired] string ContentHash, [property: JsonRequired] int MaxWords,
     int? StartWordIndex = null, int? EndWordIndex = null, CaptionPosition? Position = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] CaptionWordText[]? Texts = null) : AssemblyOperation;
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] CaptionWordText[]? Texts = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? EndAtSentence = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int[]? BreakBefore = null) : AssemblyOperation;
 
 /// <summary>What the viewer reads instead of a transcribed word. Empty text is a word that is heard and not written.</summary>
 public sealed record CaptionWordText([property: JsonRequired] int WordIndex, [property: JsonRequired] string Text);
@@ -102,8 +109,8 @@ public static partial class SequenceWordCaptions
             throw new ArgumentException($"Informe de 1 a {MaxWordsPerBlock} palavras por bloco.");
         var input = entry.Input;
         var words = request.StartWordIndex is int first
-            ? transcript.Words.Skip(first).Take(request.EndWordIndex!.Value - first + 1).ToArray()
-            : transcript.Words.Where(word => word.StartSeconds >= input.StartSeconds && word.EndSeconds <= input.EndSeconds).ToArray();
+            ? transcript.Words.Skip(first).Take(request.EndWordIndex!.Value - first + 1).Select(word => SequenceSeams.Fit(entry, word)).ToArray()
+            : transcript.Words.Select(word => SequenceSeams.Inside(entry, word)).OfType<AssemblyWord>().ToArray();
         if (words.Length == 0) throw new ArgumentException("A transcrição não tem palavras dentro deste trecho.");
 
         // A new block size must not throw away the text someone already corrected for these words.
@@ -128,28 +135,40 @@ public static partial class SequenceWordCaptions
             corrected[item.WordIndex] = Pieces(item.Text);
         }
 
+        foreach (var index in request.BreakBefore ?? [])
+            if (Array.FindIndex(words, word => word.Index == index) < 0) throw new ArgumentException($"A palavra {index}, que começaria um bloco, não está no intervalo legendado.");
+
         var kept = request.StartWordIndex is null ? [] : Outside(input, words);
         var usedIds = kept.Select(cue => cue.Id).ToHashSet(StringComparer.Ordinal);
         var blocks = new List<List<AssemblyWord>>();
+        var taken = 0;
+        var said = "";
         foreach (var word in words)
         {
-            var shows = Shown(word).Length != 0;
-            if (blocks.Count == 0 || word.StartSeconds - blocks[^1][^1].EndSeconds > Pause ||
-                shows && blocks[^1].Count(other => Shown(other).Length != 0) >= request.MaxWords)
+            var shows = Shown(word);
+            if (blocks.Count == 0 || word.StartSeconds - blocks[^1][^1].EndSeconds > Pause || request.BreakBefore?.Contains(word.Index) == true ||
+                shows.Length != 0 && taken != 0 && (taken + shows.Length > request.MaxWords || request.EndAtSentence == true && SentenceEnd.Is(said, shows[0])))
+            {
                 blocks.Add([]);
+                taken = 0;
+            }
             blocks[^1].Add(word);
+            taken += shows.Length;
+            if (shows.Length != 0) said = shows[^1];
         }
+        var starts = blocks.Select(block => block[0].StartSeconds).ToArray();
+        Apart(starts, SequenceSeams.Frame, input.EndSeconds);
         var cues = new List<SequenceCaption>();
         for (var i = 0; i < blocks.Count; i++)
         {
             var block = blocks[i];
             var text = string.Join(' ', block.SelectMany(Shown));
             if (text.Length == 0) continue;
-            var start = block[0].StartSeconds;
+            var start = Math.Max(input.StartSeconds, starts[i]);
             // A word without duration still needs one frame on screen.
             var end = Math.Min(input.EndSeconds, Math.Max(block.Max(word => word.EndSeconds), start + 1m / 30));
             // Transcribed words can overlap by a few hundredths: the next block takes the screen, and two are never there together.
-            if (i + 1 < blocks.Count && blocks[i + 1][0].StartSeconds is var next && next > start && next - end <= Bridge) end = next;
+            if (i + 1 < blocks.Count && starts[i + 1] is var next && next > start && next - end <= Bridge) end = next;
             cues.Add(new(NewId(usedIds, block[0].Index), start - input.StartSeconds, end - input.StartSeconds, text, request.Position,
                 block.Select(word => new CaptionWord(word.Index, word.StartSeconds - input.StartSeconds,
                     word.EndSeconds - input.StartSeconds, word.Text, Count(Shown(word).Length))).ToArray()));
@@ -161,6 +180,16 @@ public static partial class SequenceWordCaptions
         return entry with { Input = input with { Captions = cues.OrderBy(cue => cue.StartSeconds).ToArray() } };
 
         string[] Shown(AssemblyWord word) => corrected.TryGetValue(word.Index, out var pieces) ? pieces : Pieces(word.Text);
+    }
+
+    /// <summary>Gives each block a moment of its own, in order, before <paramref name="end"/>. A word without duration starts with the next one, and without
+    /// this both would be on screen: the later one waits a <paramref name="step"/>, or the earlier one comes before when the segment ends there.</summary>
+    /// <param name="starts">In order. Only the ones that collide, or that start where nothing is shown anymore, change.</param>
+    internal static void Apart<T>(T[] starts, T step, T end) where T : INumber<T>
+    {
+        for (var i = 1; i < starts.Length; i++)
+            if (starts[i] <= starts[i - 1]) starts[i] = starts[i - 1] + step;
+        for (var i = starts.Length - 1; i >= 0 && starts[i] >= end; i--) starts[i] = end -= step;
     }
 
     /// <summary>Changes what is displayed and keeps every time: only the ownership of the text is redistributed.</summary>

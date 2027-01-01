@@ -56,7 +56,10 @@ public sealed record MontageView(MontagePoint?[]? Points, double? Size);
 public sealed record MontagePoint(decimal? Seconds, double? X, double? Y, string? Curve);
 public sealed record MontageRect(double? X, double? Y, double? Width, double? Height);
 
-public sealed record MontageCaptions(int? MaxWords, FinishType? Style, CaptionHighlight? Highlight, MontageWordText?[]? Replace);
+/// <param name="EndAtSentence">The end of a sentence also closes the block. <paramref name="BreakBefore"/> lists words, by index, that start one.</param>
+public sealed record MontageCaptions(int? MaxWords, FinishType? Style, CaptionHighlight? Highlight, MontageWordText?[]? Replace,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? EndAtSentence = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int?[]? BreakBefore = null);
 public sealed record MontageSegmentCaptions(bool? Enabled, int? MaxWords, FinishType? Style, CaptionHighlight? Highlight,
     CaptionPosition? Position);
 public sealed record MontageWordText(int? Word, string? Text);
@@ -83,6 +86,7 @@ public sealed record MontageProblem(string Field, string Message,
     [JsonIgnore] public string Sentence => Reason is null ? $"{Field}: {Message}" : Message;
 }
 public sealed record MontageNote(string Code, string Field, string Message);
+/// <param name="StartSeconds">Where the segment starts in the original. Like the end, it is on the frame grid of the clip at a seam the recording crosses.</param>
 public sealed record MontagePiece(int Index, string? Label, decimal StartSeconds, decimal EndSeconds, long StartFrame, long EndFrame,
     IReadOnlyList<Guid> SegmentIds, int Words);
 
@@ -149,6 +153,8 @@ public static partial class SequenceMontage
         private readonly Dictionary<int, AssemblyTranscript> transcripts = [];
         private readonly Dictionary<int, string> replacements = [];
         private readonly HashSet<int> usedReplacements = [];
+        private readonly HashSet<int> usedBreaks = [];
+        private SegmentSeam? joint;
         private readonly decimal duration = context.Source.DurationMicroseconds / 1_000_000m;
         private readonly bool hasAudio = context.Source.Streams.Any(stream => stream.Kind == "audio");
         private readonly Guid requestId = montage.RequestId ?? Guid.Empty;
@@ -178,6 +184,8 @@ public static partial class SequenceMontage
             var music = problems.Count == 0 ? Music(cursor) : null;
             foreach (var word in replacements.Keys.Except(usedReplacements).Order())
                 notes.Add(new("replacement-unused", "captions.replace", $"A palavra {word} não aparece em nenhum trecho legendado."));
+            foreach (var word in (montage.Captions?.BreakBefore ?? []).OfType<int>().Except(usedBreaks).Order())
+                notes.Add(new("break-unused", "captions.breakBefore", $"A palavra {word} não aparece em nenhum trecho legendado."));
             if (problems.Count != 0) throw new MontageException(problems);
 
             var empty = new SequenceAssembly(0, SequenceAssembler.DefaultTracks, [], Loudness: montage.Volume?.Loudness, Format: context.Format, Original: context.Original);
@@ -217,11 +225,11 @@ public static partial class SequenceMontage
             var field = $"segments[{index}]";
             if (montage.Segments![index] is not { } segment) { Problem(field, "O trecho está vazio."); return null; }
             if (segment.Label?.Length > 120) Problem($"{field}.label", "Use até 120 caracteres.");
-            if (Range(segment, field) is not { } range) return null;
-            var (start, end, selection) = range;
-            var length = SequenceProjection.AssemblyUnits(SequenceProjection.FrameRate, end - start);
+            if (Range(segment, field) is not { } range) { joint = null; return null; }
+            var cut = OnGrid(index, range);
+            var (start, end, length, selection) = (cut.Start, cut.End, cut.Length, range.Selection);
             var before = problems.Count;
-            var layers = Layers(segment.Layout, $"{field}.layout", start, end, length);
+            var layers = Layers(segment.Layout, $"{field}.layout", cut);
             Captions(segment.Captions, $"{field}.captions");
             var volume = segment.Volume;
             var fadeIn = volume?.FadeInFrames ?? 0;
@@ -232,6 +240,7 @@ public static partial class SequenceMontage
             Holds($"{field}.voice", () => SequenceVoice.Validate(segment.Voice));
             if (problems.Count != before) return null;
 
+            var inserted = operations.Count;
             var ids = layers.Select(layer => IdFor(requestId, $"segment:{index}:{layer.Part}")).ToArray();
             var sound = hasAudio && volume?.Muted != true;
             for (var i = 0; i < layers.Length; i++)
@@ -239,7 +248,7 @@ public static partial class SequenceMontage
                 var layer = layers[i];
                 insertions[operations.Count] = new(new(ids[i], null, null, Label(segment, index, layer.Part), start, end,
                         Pin(selection), []),
-                    atFrame, new(i == 0 ? "video" : SecondTrackId), i == 0 && sound ? new("audio") : null, true, selection);
+                    atFrame, new(i == 0 ? "video" : SecondTrackId), i == 0 && sound ? new("audio") : null, true, selection, Seams: cut.Seams);
                 Add(field, new InsertSegment(ids[i], null, atFrame, "gap"));
                 if (layer.Finish is not null) Add(layer.Field, new SetVideoFinish(ids[i], layer.Finish));
             }
@@ -250,8 +259,47 @@ public static partial class SequenceMontage
                 Add(volume?.GainDb is null ? $"{field}.voice" : $"{field}.volume.gainDb",
                     new SetAudioFinish(ids[0], volume?.GainDb is { } level ? Gain(level) with { Voice = segment.Voice } : new(Voice: segment.Voice)));
             if (!sound && segment.Voice is { IsOn: true }) SilentVoice($"{field}.voice");
-            var words = Speech(segment, field, ids[0], start, end);
+            var words = Speech(segment, field, ids[0], range.Start, range.End, insertions[inserted]);
             return new(index, segment.Label, start, end, atFrame, atFrame + length, ids, words);
+        }
+
+        /// <summary>A segment as it was asked and as it is cut. They differ only at a seam that the recording crosses, and by less than a frame.</summary>
+        private sealed record Cut(decimal AskedStart, decimal AskedEnd, decimal Start, decimal End, SegmentSeam[]? Seams)
+        {
+            public long Length => SequenceProjection.AssemblyUnits(SequenceProjection.FrameRate, End - Start);
+        }
+
+        /// <summary>Where the next segment goes on from the instant this one stops, both take the same instant of the frame grid. The picture of a segment
+        /// fills whole frames and its sound stops at the exact sample, so a seam between two frames would leave up to 33 ms of silence there.</summary>
+        private Cut OnGrid(int index, (decimal Start, decimal End, WordRange? Selection) asked)
+        {
+            var first = joint;
+            // «2» and «2.0» are the same instant and not the same bytes: a seam that did not move keeps what this segment wrote.
+            var start = first is null || first.AtSeconds == asked.Start ? asked.Start : first.AtSeconds;
+            // A segment shorter than what the seam took from it still has its one frame.
+            var end = Math.Max(asked.End, Math.Min(duration, SequenceSeams.After(start, 1)));
+            if (first is null) end = asked.End;
+            joint = null;
+            if (index + 1 < montage.Segments!.Length && Peek(montage.Segments[index + 1]) == asked.End)
+            {
+                var at = SequenceSeams.After(start, Math.Max(1, SequenceSeams.FrameOf(asked.End, start)));
+                // At the very end of the recording there may be no frame to go up to: the seam stays where it was asked.
+                if (SequenceSeams.Same(at, asked.End) || at >= duration) at = end;
+                joint = new(end = at, asked.End);
+            }
+            // On the grid already, the document is the one it always was. A word without duration right there still needs to know its side.
+            var seams = new[] { first, joint }.OfType<SegmentSeam>().Where(seam => seam.AtSeconds != seam.AskedSeconds ||
+                context.Transcript?.Words.Any(word => word.StartSeconds == seam.AskedSeconds && word.EndSeconds == seam.AskedSeconds) == true).ToArray();
+            return new(asked.Start, asked.End, start, end, seams.Length == 0 ? null : seams);
+        }
+
+        /// <summary>Where a segment asks to start. Its problems are said when its turn comes.</summary>
+        private decimal? Peek(MontageSegment? segment)
+        {
+            var known = problems.Count;
+            var start = segment is null ? null : Range(segment, "")?.Start;
+            problems.RemoveRange(known, problems.Count - known);
+            return start;
         }
 
         private (decimal Start, decimal End, WordRange? Selection)? Range(MontageSegment segment, string field)

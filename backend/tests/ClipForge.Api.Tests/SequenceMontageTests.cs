@@ -91,6 +91,47 @@ public sealed partial class SequenceReviewTests
         Assert.True(At(990) is { R: < 60, B: > 200 } && At(1900) is { R: < 60, B: > 200 });
     }
 
+    /// <summary>The camera cuts at frames 16 and 33 of a recording at 23.976, and what is white goes to the other half of it. The window follows at the first
+    /// cut and the montage at the second, so one frame of either at another moment is black. The sound never stops: the seam goes to 1.4 s,
+    /// a whole millisecond, because the clock of an MKV has nothing smaller.</summary>
+    [Fact]
+    [Trait("Category", "Render")]
+    public async Task TheWindowAndTheSeamChangeWithThePictureAndTheSoundGoesOn()
+    {
+        var (project, _, factory, paths, sequences) = await SetupAsync(false, "color=black:s=192x160:r=24000/1001:d=2," +
+            "drawbox=x=0:y=0:w=96:h=160:c=white:t=fill:enable='lt(n,16)+gte(n,33)',drawbox=x=96:y=0:w=96:h=160:c=white:t=fill:enable='between(n,16,32)'",
+            "aevalsrc=0.25*sin(2*PI*440*t):s=48000:d=2", 2);
+        await using (var db = factory.CreateDbContext())
+            await db.Projects.ExecuteUpdateAsync(change => change.SetProperty(row => row.Width, 192).SetProperty(row => row.Height, 160));
+        using var json = JsonDocument.Parse($$$"""
+            {"contract":"clipforge.clip-montage","version":1,"requestId":"{{{Guid.NewGuid()}}}","expectedCurrentRevisionId":null,"name":"Emenda",
+             "segments":[
+               {"startSeconds":0.1,"endSeconds":1.376375,"layout":{"kind":"full-screen","view":{"size":0.5,"points":[
+                 {"seconds":0.1,"x":0.25,"y":0.5,"curve":"hold"},{"seconds":0.667333,"x":0.75,"y":0.5} ] } } },
+               {"startSeconds":1.376375,"endSeconds":1.9,"layout":{"kind":"full-screen","view":{"size":0.5,"points":[{"x":0.25,"y":0.5} ] } } } ] }
+            """);
+        var saved = await sequences.MontageAsync(project, SequenceMontageContract.Parse(json.RootElement), false, default);
+        var reviews = Service(factory, paths);
+        var movie = await SaveAsync(reviews, project, saved.Revision!.Id, await RunAsync(reviews, factory, project, saved.Revision.Id, Request("export")), "emenda.mp4");
+
+        var frames = await DecodeAsync(movie, "brightness.raw", ["-an", "-vf", "scale=1:1:flags=area", "-pix_fmt", "gray", "-f", "rawvideo"]);
+        Assert.Equal(saved.Document.DurationFrames, frames.Length);
+        Assert.Equal([], frames.Index().Where(frame => frame.Item < 200).Select(frame => frame.Index));
+
+        var pcm = await PcmBytesAsync(movie);
+        var seam = (int)saved.Segments[0].EndFrame * SequenceRenderPlan.SamplesPerFrame;
+        double Heard(int sample) => BitConverter.ToInt16(pcm, sample * 4) / 32768d;
+        double Recorded(int sample) => Math.Sin(2 * Math.PI * 440 * (.1 + sample / 48_000d));
+        double Likeness(int from, int to)
+        {
+            double both = 0, heard = 0, recorded = 0;
+            for (var i = from; i < to; i++) (both, heard, recorded) = (both + Heard(i) * Recorded(i), heard + Heard(i) * Heard(i), recorded + Recorded(i) * Recorded(i));
+            return both / Math.Sqrt(heard * recorded);
+        }
+        // Across the seam: a silence, a repetition or a jump of a few milliseconds would all take the wave away from the one that was recorded.
+        Assert.InRange(Likeness(seam - 2400, seam + 2400), .995, 1);
+    }
+
     private static ClipMontage Parse(Guid requestId, Guid? expected, double end = 1)
     {
         using var json = JsonDocument.Parse($$$$"""
