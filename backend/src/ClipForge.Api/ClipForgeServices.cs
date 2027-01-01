@@ -94,6 +94,8 @@ internal static class ClipForgeServices
         services.AddSingleton<ColorStyles>();
         services.AddSingleton<SequenceGraphicsAssets>();
         services.AddSingleton<VoiceCleaner>();
+        services.AddSingleton<FaceFinder>();
+        services.AddSingleton<SourceShots>();
         services.AddSingleton<SequenceReviewRenderer>();
         services.AddSingleton<SequenceReviewService>();
         services.AddSingleton(sp => SequenceReviewQueue.Definition(sp.GetRequiredService<SequenceReviewService>()));

@@ -1601,6 +1601,14 @@
   usa SourceEndpoints.RunAsync
   responde Ok SourceReleaseResult
 
+/api/projects/{projectId:guid}/source-shots GET
+  endereço projectId: Guid
+  consulta from: decimal
+  consulta to: decimal
+  consulta aspect: string?
+  usa SourceEndpoints.RunAsync
+  responde Ok SourceShotMap
+
 /api/radar/ GET
   responde Ok RadarWorkspace
 
@@ -2355,6 +2363,7 @@ SetSequenceGrade { settings: GradeDocument? obrigatório }
 SetTextFinish { segmentId: Guid; settings: TextFinish? obrigatório }
 SetTrackMix { trackId: string; settings: TrackMix? obrigatório }
 SetVideoFinish { segmentId: Guid; settings: VideoFinish? obrigatório; preserveClock: bool às vezes; unsaid: string[]? às vezes só entra }
+ShotFace { x: double; y: double; width: double; height: double }
 SkinMaskRequest { skin: SkinTone obrigatório; person: bool; face: GradeMaskPart?; e mais nada }
 SkinTone { lightness: double; chroma: double; hue: double }
 SourceFraming { points: FramingPoint[] obrigatório; size: double; aspect: double }
@@ -2363,6 +2372,9 @@ SourceRange { startSeconds: decimal; endSeconds: decimal }
 SourceReleaseResult { freedBytes: long; keptBytes: long; originalDeleted: bool; warning: string? }
 SourceReleaseState { ready: bool; notReadyBecause: string?; deletesOriginal: bool; keepsOriginalBecause: string?; sourceBytes: long; freesBytes: long }
 SourceRetentionState { id: Guid; jobId: Guid; jobStatus: string; progress: int; error: string?; bytes: long?; ranges: SourceRange[]?; createdAt: DateTimeOffset; releasedAt: DateTimeOffset? }
+SourceShot { number: int; startSeconds: double; endSeconds: double; message: string; view: MontageView; looks: SourceShotLook[] }
+SourceShotLook { seconds: double; faces: ShotFace[]; inside: int? }
+SourceShotMap { fromSeconds: decimal; toSeconds: decimal; aspect: string; facesProblem: string?; shots: SourceShot[]; sheet: string }
 SourceUse { startSeconds: decimal; endSeconds: decimal; reason: string }
 SpeakerFace { x: double?; y: double?; method: string }
 SpeakerRegion { start: double; end: double; p85: double }

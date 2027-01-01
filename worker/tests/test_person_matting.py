@@ -104,8 +104,8 @@ def test_the_application_names_its_masks_by_the_weights_the_program_runs():
 
 def test_the_application_carries_every_file_the_program_loads(tmp_path):
     """PersonCutter.Files and the copies of the project file: a missing one only fails on a computer that has no repository."""
-    loaded = subprocess.run([sys.executable, "-c", "import sys; sys.path.insert(0, sys.argv[1]); import person; "
-                             "print('\\n'.join(str(m.__file__) for m in sys.modules.values() if getattr(m, '__file__', None)))", str(ROOT / "worker" / "matting")],
+    loaded = subprocess.run([sys.executable, "-c", "import sys; sys.path[:0] = sys.argv[1:]; import person, shots; "
+                             "print('\\n'.join(str(m.__file__) for m in sys.modules.values() if getattr(m, '__file__', None)))", str(ROOT / "worker" / "matting"), str(ROOT / "worker" / "reframing")],
                             check=True, capture_output=True, text=True, cwd=tmp_path).stdout.splitlines()
     ours = {Path(name).resolve().relative_to(ROOT).as_posix() for name in loaded if Path(name).resolve().is_relative_to(ROOT) and ".venv" not in name}
     code = (ROOT / "backend/src/ClipForge.Api/Services/Editing/Color/SequencePerson.cs").read_text(encoding="utf-8")

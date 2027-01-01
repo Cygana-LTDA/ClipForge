@@ -4,13 +4,14 @@ from __future__ import annotations
 
 import argparse
 import base64
+import itertools
 import json
 import sys
 import urllib.error
 import urllib.request
 import uuid
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8")
@@ -67,12 +68,14 @@ def call(url: str, payload: Any | None = None, raw: bool = False, timeout: int =
     return content if raw else json.loads(content)
 
 
-def with_request_id(document: dict[str, Any], project: uuid.UUID) -> dict[str, Any]:
-    """The same document gets the same id, so running the command again never writes a second version."""
-    if document.get("requestId"):
+def with_request_id(document: dict[str, Any], project: uuid.UUID, turn: int = 0) -> dict[str, Any]:
+    """The same document gets the same id, so running the command again never writes a second version.
+
+    `turn` is how many times this very document was already saved over this very version."""
+    if document.get("requestId") and not turn:
         return document
     content = json.dumps(document, ensure_ascii=False, sort_keys=True)
-    return {**document, "requestId": str(uuid.uuid5(project, content))}
+    return {**document, "requestId": str(uuid.uuid5(project, content + (f"#{turn}" if turn else "")))}
 
 
 def still_frames(segments: list[dict[str, Any]], at: str | None) -> list[int]:
@@ -108,17 +111,34 @@ def number(value: float) -> str:
     return f"{value:.2f}".rstrip("0").rstrip(".").replace(".", ",")
 
 
+def loudness_advice(report: dict[str, Any]) -> str:
+    """What really moves the loudness, which is not the same thing in each case. Measured on speech with effects: past the
+    limiter, each dB more in the target gives about 0.7 dB, and less and less; without it, a target above the peak ceiling changes nothing."""
+    after, profile, limit = report["measuredAfter"]["integratedLufs"], report["profile"], report.get("limit") or {}
+    reached = f"baixar volume.loudness.targetLufs para perto de {number(after)}"
+    if after > profile["targetLufs"]:
+        return "O som saiu mais alto que o pedido. Tente: baixar volume.loudness.targetLufs pela diferença"
+    if limit.get("reason") == "gain-range":
+        return ("O ajuste já usou todo o ganho que pode (24 dB), e subir o alvo não muda nada. Tente: subir volume.gainDb no documento, "
+                f"porque a gravação é muito baixa; ou {reached}")
+    if limit.get("reason") == "true-peak":
+        return (f"O teto de pico não deixa subir os {number(limit['shortfallLu'])} dB que faltam, e subir o alvo não muda nada. Tente: "
+                f"\"limiter\": true em volume.loudness, que segura só os sons mais altos (ouça depois); ou {reached}")
+    if report.get("limiterApplied") and (report.get("afterCheck") or {}).get("withinPeak") is False:
+        return f"O limitador já segura os picos, e o pico passou do teto: subir o alvo só piora o pico. Tente: {reached}"
+    if report.get("limiterApplied"):
+        return ("O limitador segurou os picos, e isso tira volume. Tente: subir volume.loudness.targetLufs 1 ou 2 dB, que devolve só uma parte "
+                f"e achata o som (ouça depois); ou {reached}")
+    return "Tente: mudar volume.loudness.targetLufs pela diferença"
+
+
 def volume_warnings(report: dict[str, Any]) -> list[str]:
     """What the finished sound did not meet. The file is saved anyway: the person decides whether it is good enough."""
     check, profile, after = (report.get(key) or {} for key in ("afterCheck", "profile", "measuredAfter"))
     found = []
     if check.get("withinLoudness") is False:
-        advice = ("o limitador segurou os picos, e isso baixa o volume: suba um pouco volume.loudness.targetLufs"
-                  if report.get("limiterApplied") else
-                  "o teto de pico pode ter segurado o ganho: na Edição, ajuste o volume marcando «Segurar os sons mais altos» "
-                  "(na API, audioLevel.limiter), ou baixe volume.loudness.targetLufs")
         found.append(f"o volume ficou em {number(after['integratedLufs'])} LUFS, e o pedido era {number(profile['targetLufs'])} "
-                     f"com {number(profile['toleranceLufs'])} de folga. Tente: {advice}; ou aceite como está.")
+                     f"com {number(profile['toleranceLufs'])} de folga. {loudness_advice(report)}; ou aceite como está.")
     if check.get("withinPeak") is False:
         found.append(f"o pico ficou em {number(after['truePeakDbtp'])} dBTP, acima do teto de {number(profile['maxTruePeakDbtp'])}. "
                      "Tente: baixar volume.loudness.maxTruePeakDbtp em 1 ou 2 dB (a codificação do MP4 soma pico) e gravar de novo; "
@@ -148,23 +168,34 @@ def export(api: str, revision: str, target: Path, loudness: bool) -> None:
     print(f"clipe: {target.resolve()}")
 
 
-def replace_current(api: str, document: dict[str, Any], project: uuid.UUID) -> tuple[dict[str, Any], dict[str, Any] | None]:
-    """The document over the current version, and the answer when that version already is this document."""
+def replace_current(api: str, document: dict[str, Any], project: uuid.UUID) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Saves the document over the current version, unless that version already is this document. Returns what was sent and the answer."""
     state = call(api)
     current = state["currentRevisionId"]
+    known = {item["id"]: item["parentRevisionId"] for item in state["history"]}
     if current:
-        # Sent as it was when it wrote the current version: the API gives back that version, or refuses without writing, because the one it expects is not the current.
-        parent = next(item["parentRevisionId"] for item in state["history"] if item["id"] == current)
-        before = with_request_id({**document, "expectedCurrentRevisionId": parent}, project)
+        # Sent as it was when it wrote the current version: the API gives back a version, or refuses without writing, because the one it expects is not the current.
         try:
-            saved = call(f"{api}/montage/apply", before)
+            before, saved = first_turn(api, {**document, "expectedCurrentRevisionId": known[current]}, project, lambda found: found != current)
             print("--replace-current: a versão atual já é deste documento. Nada novo foi gravado.")
             return before, saved
         except Conflict:
             pass
+    sent, saved = first_turn(api, {**document, "expectedCurrentRevisionId": current}, project, lambda found: found in known)
     # Printed because with it written in the JSON, running again without the option is the same request and writes nothing new.
-    print(f"--replace-current: gravando por cima da versão {json.dumps(current)}, que fica no histórico.")
-    return {**document, "expectedCurrentRevisionId": current}, None
+    print(f"--replace-current: gravado por cima da versão {json.dumps(current)}, que fica no histórico.")
+    return sent, saved
+
+
+def first_turn(api: str, document: dict[str, Any], project: uuid.UUID, old: Callable[[str], bool]) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Someone may have gone back to an earlier version, over which this document was already saved: the API then answers with that
+    other version and writes nothing. Each answer like that moves on to the next id, so the command still repeats without duplicating."""
+    for turn in itertools.count():
+        sent = with_request_id(document, project, turn)
+        saved = call(f"{api}/montage/apply", sent)
+        if not old(saved["revision"]["id"]):
+            return sent, saved
+    raise AssertionError("unreachable")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -177,7 +208,7 @@ def main(argv: list[str] | None = None) -> int:
     elif "expectedCurrentRevisionId" not in document:
         current = call(api)["currentRevisionId"]
         raise SystemExit(f"expectedCurrentRevisionId: escreva {json.dumps(current)}, a versão atual do projeto. O clipe novo toma o lugar dela, e ela fica no histórico.")
-    document = with_request_id(document, args.project_id)
+    document = with_request_id(document, args.project_id)     # what --replace-current sent already has its own
     result = result or call(f"{api}/montage/{'apply' if args.apply else 'preview'}", document)
     for piece in result["segments"]:
         print(f"trecho {piece['index']}: {piece['startSeconds']} a {piece['endSeconds']} s do original, quadros {piece['startFrame']} a {piece['endFrame']} do clipe, {piece['words']} palavras")

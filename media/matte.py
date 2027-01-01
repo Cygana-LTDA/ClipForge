@@ -47,7 +47,6 @@ script só carrega o modelo em tempo de execução, como dado; não copia nem al
 """
 from __future__ import annotations
 
-import hashlib
 import json
 import os
 import re
@@ -55,19 +54,18 @@ import shutil
 import subprocess
 import tempfile
 import time
-import urllib.request
 from pathlib import Path
 
 import numpy as np
 
-from media import media_cache, media_tools
+from media import media_cache, media_tools, weights
 from media.keys import input_key, tool_stamp
-from media.safe_write import new_temp
+from media.weights import ModelMissing, ModelUnknown
 
 MODEL_NAME = "rvm_mobilenetv3_fp32.onnx"
 MODEL_ENV = "CLIPFORGE_RVM_MODEL"
 UNKNOWN_ENV = "CLIPFORGE_RVM_ALLOW_UNKNOWN"
-MODEL_DIR = Path.home() / ".cache" / "clipforge" / "rvm"
+MODEL_DIR = weights.folder("rvm")
 LEGACY_MODEL_SUBDIR = Path("artifacts") / "vertical-ad" / "_models" / "rvm"     # inside a checkout, before 12/2026
 RELEASE_URL = "https://github.com/PeterL1n/RobustVideoMatting/releases/download/v1.0.0/"
 MODEL_URL = RELEASE_URL + MODEL_NAME
@@ -97,14 +95,6 @@ SCAN_WIDTH = 270           # scdet runs on a small copy: the score is a mean dif
 _SCD = re.compile(r"lavfi\.scd\.time=(-?\d+(?:\.\d*)?)")
 
 
-class ModelMissing(FileNotFoundError):
-    pass
-
-
-class ModelUnknown(ModelMissing):
-    """The file is there but its SHA-256 is not in MODELS (readers treat it as no usable model)."""
-
-
 # ------------------------------------------------------------------ model
 
 def model_dirs() -> list[Path]:
@@ -115,17 +105,12 @@ def model_dirs() -> list[Path]:
 def find_model(explicit: str | os.PathLike | None = None) -> Path:
     """--model (a file or a short name of MODELS), else $CLIPFORGE_RVM_MODEL, else <MODEL_NAME> in
     model_dirs(). Only finds the file: known_model checks its SHA-256."""
-    how, name = "o lugar padrão", MODEL_NAME
+    name = MODEL_NAME
     if explicit is not None and str(explicit) in MODELS:
-        how, name, p = f"--model {explicit}", MODELS[str(explicit)][0], None
-    elif explicit:
-        p, how = Path(explicit), "--model"
-    elif os.environ.get(MODEL_ENV):
-        p, how = Path(os.environ[MODEL_ENV]), MODEL_ENV
+        how, name = f"--model {explicit}", MODELS[str(explicit)][0]
+        p = weights.in_folders(model_dirs(), name)
     else:
-        p = None
-    if p is None:
-        p = next((d / name for d in model_dirs() if (d / name).is_file()), MODEL_DIR / name)
+        p, how = weights.locate(model_dirs(), name, MODEL_ENV, explicit)
     if not p.is_file():
         raise ModelMissing(f"modelo RVM não encontrado em {p} ({how}). Coloque {name} em {MODEL_DIR}, "
                            f"aponte {MODEL_ENV} para ele ou rode matte.py --download (release oficial; "
@@ -147,32 +132,14 @@ def known_model(path: Path) -> str:
 def download_model(dest: Path | None = None, url: str = MODEL_URL, sha256: str = MODEL_SHA256) -> Path:
     """Download the official release file, check its SHA-256 and publish it atomically. Only on
     explicit request (--download); the build and the tests never download anything."""
-    name = url.rsplit("/", 1)[-1]
     if dest is None:
-        dest = next((d / name for d in model_dirs() if (d / name).is_file()), MODEL_DIR / name)
-    dest = Path(dest)
-    if dest.is_file():
-        return dest
-    tmp = new_temp(dest.parent, f".{dest.name}.", ".part")
-    try:
-        h = hashlib.sha256()
-        with urllib.request.urlopen(url, timeout=60) as r, open(tmp, "wb") as f:
-            while chunk := r.read(1 << 20):
-                h.update(chunk)
-                f.write(chunk)
-        if h.hexdigest() != sha256:
-            raise RuntimeError(f"{url}: SHA-256 {h.hexdigest()} diferente do esperado {sha256}; arquivo descartado")
-        os.replace(tmp, dest)
-    finally:
-        tmp.unlink(missing_ok=True)
-    media_tools.log(f"modelo RVM baixado em {dest} ({MODEL_LICENSE})")
-    return dest
+        dest = weights.in_folders(model_dirs(), url.rsplit("/", 1)[-1])
+    return weights.download(url, sha256, Path(dest), f"RVM ({MODEL_LICENSE})")
 
 
 def _session(model: Path):
     """The ONNX session (monkeypatched by the tests that run without the model)."""
-    import onnxruntime as ort
-    return ort.InferenceSession(str(model), providers=["CPUExecutionProvider"])
+    return weights.session(model)
 
 
 class Rvm:
