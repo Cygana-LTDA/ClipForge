@@ -58,14 +58,31 @@ public sealed class SequenceExtendTests
             var (from, to) = (random.Next(300, 700), random.Next(720, 1200));
             var (left, right) = (random.Next(0, 200), random.Next(1, 300));
             var words = new WordCaptions(Id, Words.RevisionId, Words.ContentHash, random.Next(1, 6));
+            // What a montage asks for: another text in a word, longer or with an end of sentence, and where the blocks close. Half of them on a seam of the recording.
+            SegmentSeam[]? seams = null;
+            if (round % 2 != 0)
+            {
+                to = Math.Max(to, from + 120);
+                var said = Words.Words.Where(word => word.StartSeconds >= from / 30m + .5m && word.EndSeconds <= to / 30m - .5m).ToArray();
+                AssemblyWord Any() => said[random.Next(said.Length)];
+                words = words with { EndAtSentence = random.Next(3) != 0 ? true : null, BreakBefore = random.Next(2) == 0 ? [Any().Index] : null,
+                    Texts = [.. new[] { Any(), Any() }.Select((word, at) => new CaptionWordText(word.Index, at == 0 ? "quatro palavras no lugar" : "certo.")).DistinctBy(text => text.WordIndex)] };
+                if (round % 4 == 1)
+                {
+                    var asked = Any().StartSeconds;
+                    (from, left) = ((int)decimal.Ceiling(asked * 30), 0);
+                    seams = [new(from / 30m, asked)];
+                    (words, to) = (words with { Texts = null, BreakBefore = null }, Math.Max(to, from + 60));
+                }
+            }
             var born = Apply(Cut(from - left, to + right), words, new SetFade(Id, "video", 5, 7), new SetFade(Id, "audio", 3, 4));
             var pulled = Apply(Cut(from, to), words, new SetFade(Id, "video", 5, 7), new SetFade(Id, "audio", 3, 4), new ExtendSegment(Id, left, right, "ripple"));
             // The memory of the shorter one is the only thing a segment that grew has of its own.
-            Same(Shown(born), Shown(pulled), $"{round}");
-        }
+            Same(Shown(born), Shown(pulled), $"{round}: {words}");
 
-        static SequenceAssembly Cut(int from, int to) => new(to - from, SequenceAssembler.DefaultTracks,
-            [new(new(Id, null, null, "corte", from / 30m, to / 30m, new(Words.RevisionId, Words.ContentHash, null, null, null), []), 0, new("video"), new("audio"), true)]);
+            SequenceAssembly Cut(int from, int to) => new(to - from, SequenceAssembler.DefaultTracks,
+                [new(new(Id, null, null, "corte", from / 30m, to / 30m, new(Words.RevisionId, Words.ContentHash, null, null, null), []), 0, new("video"), new("audio"), true, Seams: seams)]);
+        }
     }
 
     [Fact]
@@ -207,14 +224,15 @@ public sealed class SequenceExtendTests
         var said = Words with { Words = [.. Enumerable.Range(0, 400).Select(index => new AssemblyWord(index, index * .3m, index * .3m + .3m, $" p{index}"))] };
         var entry = Entry(0, 120);
         var cut = Run(Doc(entry), new WordCaptions(Id, said.RevisionId, said.ContentHash, 4));
-        cut = Run(cut, new PutCaption(Id, cut.Segments[0].Input.Captions[1].Id, null, null, "Menos palavras"), new LayoutCaption(Id, cut.Segments[0].Input.Captions[0].Id, null, new(300, 700)));
+        cut = Run(cut, new PutCaption(Id, cut.Segments[0].Input.Captions[1].Id, null, null, "Menos palavras"), new LayoutCaption(Id, cut.Segments[0].Input.Captions[0].Id, null, new(300, 700)),
+            new PutCaption(Id, cut.Segments[0].Input.Captions[3].Id, null, null, "Uma correção com mais palavras do que o bloco pede"));
         var one = Run(cut, new TrimSegment(Id, 30, 3600, null, "close")).Segments[0].Rest!.Captions!;
-        Assert.Equal((false, 2), (one.All, one.Cues!.Count));
+        Assert.Equal((false, 3), (one.All, one.Cues!.Count));
         Assert.Empty(one.Gone ?? []);
 
         // Nothing makes captions without words again, so here each piece has a copy of the ones near it.
         var typed = Doc(entry with { Input = entry.Input with { Captions = [.. cut.Segments[0].Input.Captions.Select((cue, index) => cue with { Id = $"c{index}", Words = null })] } });
-        foreach (var (start, most) in new[] { (cut, 2), (typed, 24) })
+        foreach (var (start, most) in new[] { (cut, 3), (typed, 24) })
         {
             var pieces = start;
             for (var at = 144; at < 3600; at += 144) pieces = Run(pieces, new SplitSegment(pieces.Segments[^1].Input.Id, Guid.NewGuid(), at));
@@ -402,7 +420,7 @@ public sealed class SequenceExtendTests
             var length = entry.Length;
             AssemblyOperation? operation = random.Next(14) switch
             {
-                0 or 1 => new WordCaptions(Id, Words.RevisionId, Words.ContentHash, random.Next(1, 6), Position: random.Next(2) == 0 ? new(500, 1500) : null),
+                0 or 1 => new WordCaptions(Id, Words.RevisionId, Words.ContentHash, random.Next(1, 6), Position: random.Next(2) == 0 ? new(500, 1500) : null, EndAtSentence: random.Next(3) == 0 ? true : null),
                 2 => new SetFade(Id, random.Next(2) == 0 ? "video" : "audio", random.NextInt64(Math.Min(20, length / 2) + 1), random.NextInt64(Math.Min(20, length / 2) + 1)),
                 3 => new SetVideoFinish(Id, new(Transition: length >= 10 && random.Next(2) == 0 ? new("dissolve", 10) : null, Keys: new Dictionary<string, FinishKey[]> { ["x"] = [new(0, 0), new(random.NextInt64(1, Math.Max(2, length)), 50)] })),
                 4 => new SetVideoFinish(Id, new(Framing: new([new(0, .2, .5), new(random.NextInt64(1, Math.Max(2, length)), .7, .4)], .6))),

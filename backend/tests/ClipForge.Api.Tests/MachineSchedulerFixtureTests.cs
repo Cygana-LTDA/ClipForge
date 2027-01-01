@@ -1,4 +1,5 @@
 using System.Text.Json;
+using ClipForge.Api.Services.Jobs;
 using ClipForge.Api.Services.Scheduling;
 
 namespace ClipForge.Api.Tests;
@@ -75,6 +76,21 @@ public sealed class MachineSchedulerFixtureTests
         }
     }
 
+    /// <summary>What a person reads for each refusal of the fixture: another text there has to be understood by <see cref="JobWaitReasons"/> too.</summary>
+    private static readonly Dictionary<string, string> Sentences = new()
+    {
+        ["alone, but other programs already use more RAM than the limit"] =
+            "Esperando memória: 13,7 de 16,0 GB em uso, e o limite da fila é 13,6 GB.",
+        ["beside a running job, declared RAM above what is left waits and says why"] =
+            "Esperando memória: 7,8 de 16,0 GB reservados por outros trabalhos, este trabalho pede 7,8 GB, e o limite da fila é 13,6 GB.",
+        ["reserved counts while a job that just started has not reached its peak"] =
+            "Esperando processador: 50% reservados por outros trabalhos, este trabalho pede 50%, e o limite da fila é 85%.",
+        ["VRAM: the example of rule 9"] =
+            "Esperando memória de vídeo: 6,9 de 8,0 GB em uso, este trabalho pede 1,1 GB, e o limite da fila é 6,8 GB.",
+        ["a stricter limit in machine.json"] =
+            "Esperando processador: 40% reservados por outros trabalhos, este trabalho pede 25%, e o limite da fila é 60%."
+    };
+
     [Fact]
     public void Admission_gives_the_same_answer_and_reasons_as_the_python_side()
     {
@@ -94,6 +110,7 @@ public sealed class MachineSchedulerFixtureTests
             Assert.True(wanted.Count == reasons.Count, $"{name}: {string.Join(" | ", reasons)}");
             for (var index = 0; index < wanted.Count; index++)
                 Assert.True(reasons[index].Contains(wanted[index], StringComparison.Ordinal), $"{name}: {reasons[index]}");
+            if (!fits) Assert.Equal(Sentences[name!], JobWaitReasons.Friendly(string.Join("; ", reasons)));
         }
     }
 

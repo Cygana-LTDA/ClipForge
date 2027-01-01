@@ -256,7 +256,7 @@ public static partial class SequenceAssembler
                         if (request.StartWordIndex is null) RequireTranscript(spoken, spokenRange, transcript);
                         else ResolveWords(spoken, spokenRange, transcript);
                         Replace(segments, PinTranscript(SequenceWordCaptions.Generate(spoken, request, transcript!, WideCaptions(spoken, transcript)), spokenRange));
-                        KeepCaptions(segments, request.SegmentId, new(transcript, recordingSeconds), request.StartWordIndex is null ? request.MaxWords : 0);
+                        KeepCaptions(segments, request.SegmentId, new(transcript, recordingSeconds), request.StartWordIndex is null ? request : null);
                         break;
                     case SetVideoFinish finish:
                         var visual = Find(segments, finish.SegmentId);

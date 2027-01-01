@@ -82,13 +82,14 @@ internal static partial class JobWaitReasons
     {
         var (resource, used, limit) = (match.Groups["resource"].Value, match.Groups["used"].Value, match.Groups["limit"].Value);
         var percent = double.Parse(match.Groups["percent"].Value, CultureInfo.InvariantCulture);
-        if (resource == "CPU") return $"processador: {used}% em uso, e o limite da fila é {match.Groups["percent"].Value}%";
+        // What is reserved is not what is in use: a job that just started holds its share before it takes it.
+        var how = match.Groups["how"].Value.StartsWith("reservados", StringComparison.Ordinal) ? "reservados por outros trabalhos" : "em uso";
+        var asked = match.Groups["asked"].Value is { Length: > 0 } declared ? $", este trabalho pede {declared}" : "";
+        if (resource == "CPU") return $"processador: {used}% {how}{asked}, e o limite da fila é {match.Groups["percent"].Value}%";
         var total = match.Groups["total"].Value;
         // The scheduler only writes the limit in GB when the job is alone; with others it writes the percentage.
         if (limit.Length == 0)
             limit = (double.Parse(total.Replace(',', '.'), CultureInfo.InvariantCulture) * percent / 100).ToString("0.0", CultureInfo.InvariantCulture).Replace('.', ',');
-        var how = match.Groups["how"].Value.StartsWith("reservados", StringComparison.Ordinal) ? "reservados por outros trabalhos" : "em uso";
-        var asked = match.Groups["asked"].Value is { Length: > 0 } declared ? $", este trabalho pede {declared}" : "";
         return $"{(resource == "RAM" ? "memória" : "memória de vídeo")}: {used} de {total} GB {how}{asked}, e o limite da fila é {limit} GB";
     }
 

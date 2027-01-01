@@ -20,6 +20,8 @@ def clip(monkeypatch, tmp_path):
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     sent = []
+    # One sequence, as the API keeps it: the current version is «atual», and each new request adds one on top of it.
+    history = [{"id": "atual", "parentRevisionId": "velha", "requestId": None}]
 
     class Answer(io.BytesIO):
         pass
@@ -29,7 +31,9 @@ def clip(monkeypatch, tmp_path):
         path = request.full_url.split("/sequence")[1]
         sent.append((path, body))
         if path == "":
-            answer = {"currentRevisionId": "atual"}
+            answer = {"currentRevisionId": history[0]["id"], "history": history}
+        elif path == "/capabilities":
+            answer = {"montage": {"maxStills": 2}}
         elif path.startswith("/montage/preview/frames"):
             asked = path.split("=")[1].split(",")
             answer = {"frames": [{"frame": int(frame), "png": base64.b64encode(b"png").decode()} for frame in asked]}
@@ -37,8 +41,16 @@ def clip(monkeypatch, tmp_path):
             if not body.get("segments"):
                 problem = {"problems": [{"field": "segments", "message": "Envie de 1 a 50 trechos."}]}
                 raise urllib.error.HTTPError(request.full_url, 400, "", {}, io.BytesIO(json.dumps(problem).encode()))
-            answer = {"revision": {"id": "r", "number": 3} if path.endswith("apply") else None, "segments": SEGMENTS, "warnings": WARNINGS}
-            if body["expectedCurrentRevisionId"] not in (None, "atual"):
+            answer = {"revision": None, "segments": SEGMENTS, "warnings": WARNINGS}
+            if path.endswith("apply"):
+                saved = next((item for item in history if item["requestId"] == body["requestId"]), None)
+                if saved is None:
+                    if body["expectedCurrentRevisionId"] not in (None, history[0]["id"]):
+                        raise urllib.error.HTTPError(request.full_url, 409, "", {}, io.BytesIO(b'{"error": "A sequencia mudou."}'))
+                    saved = {"id": "r" * len(history), "parentRevisionId": history[0]["id"], "requestId": body["requestId"]}
+                    history.insert(0, saved)
+                answer["revision"] = {"id": saved["id"], "number": 2 + len(saved["id"])}
+            elif body["expectedCurrentRevisionId"] not in (None, "atual"):
                 answer["stale"] = {"currentRevisionId": "atual", "message": "Gravar será recusado."}
         elif path.endswith("/reviews"):
             answer = {"id": body["mode"], "status": "queued"}
@@ -59,6 +71,7 @@ def clip(monkeypatch, tmp_path):
         file = tmp_path / "clipe.json"
         file.write_text(json.dumps(document), encoding="utf-8")
         return module.main([str(file), "--project-id", PROJECT, *extra])
+    run.history = history
     return run, sent, tmp_path
 
 
@@ -80,8 +93,8 @@ def test_it_only_simulates_and_repeats_with_the_same_id(clip, capsys):
 def test_looks_are_compared_on_simulated_frames_without_a_version(clip):
     run, sent, folder = clip
     run(DOCUMENT, "--frames", str(folder / "azul"), "--at", "0,1.5")
-    assert [path for path, _ in sent] == ["/montage/preview", "/montage/preview/frames?frames=0,45"]
-    assert all(body == sent[0][1] for _, body in sent)
+    assert [path for path, _ in sent] == ["/montage/preview", "/capabilities", "/montage/preview/frames?frames=0,45"]
+    assert all(body == sent[0][1] for path, body in sent if path != "/capabilities")
     assert sorted(path.name for path in (folder / "azul").iterdir()) == ["simulado-00000.png", "simulado-00045.png"]
 
 
@@ -97,7 +110,7 @@ def test_a_refusal_names_the_field_and_a_missing_version_is_never_guessed(clip):
 def test_frames_and_the_file_come_from_the_saved_version(clip, capsys):
     run, sent, folder = clip
     run({**DOCUMENT, "volume": {"loudness": {"targetLufs": -14}}}, "--apply", "--frames", str(folder / "q"), "--export", str(folder / "a.mp4"))
-    assert [path for path, _ in sent if "frames" in path] == ["/montage/preview/frames?frames=0,30,59"]
+    assert [path for path, _ in sent if "frames" in path] == ["/montage/preview/frames?frames=0,30", "/montage/preview/frames?frames=59"]
     printed = capsys.readouterr().out
     assert "aviso volume: o volume ficou em -15,17 LUFS, e o pedido era -14" in printed
     assert "aviso volume: o pico ficou em -0,46 dBTP, acima do teto de -1,5" in printed
@@ -116,6 +129,11 @@ def test_an_old_version_is_said_and_only_replaced_when_asked(clip, capsys):
     assert "Gravar será recusado. Para gravar por cima da atual, use --apply --replace-current." in capsys.readouterr().out
     run(old, "--apply", "--replace-current")
     assert sent[-1][1]["expectedCurrentRevisionId"] == "atual"
+    # The same command again is the same version, and another document on top of it is a new one.
+    run(old, "--apply", "--replace-current")
+    assert [item["id"] for item in run.history] == ["r", "atual"] and "já é deste documento" in capsys.readouterr().out
+    run({**old, "name": "Outro"}, "--apply", "--replace-current")
+    assert [(item["id"], item["parentRevisionId"]) for item in run.history[:2]] == [("rr", "r"), ("r", "atual")]
     with pytest.raises(SystemExit):
         run(old, "--replace-current")
 

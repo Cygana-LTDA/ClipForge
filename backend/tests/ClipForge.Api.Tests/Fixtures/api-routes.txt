@@ -1180,16 +1180,6 @@
   lê ClipMontage
   responde Ok MontageResponse
 
-/api/projects/{projectId:guid}/sequence/montage/preview/frame POST
-  endereço projectId: Guid
-  consulta frame: long
-  corpo input: JsonElement
-  aceita application/json JsonElement
-  até 262144 bytes
-  usa SequenceEndpoints.RunResultAsync
-  lê ClipMontage
-  responde File
-
 /api/projects/{projectId:guid}/sequence/montage/preview/frames POST
   endereço projectId: Guid
   consulta frames: string
@@ -1955,7 +1945,7 @@ CancelProductionRequest { confirmed: bool; reason: string?; actor: ProductionAct
 CandidateValidationError { code: string; path: string; message: string }
 CaptionHighlight { color: string obrigatório; scale: double obrigatório; box: CaptionWordBox? às vezes }
 CaptionPosition { x: double obrigatório; y: double obrigatório }
-CaptionRest { maxWords: int? às vezes; position: CaptionPosition? às vezes; texts: CaptionWordText[]? às vezes; cues: SequenceCaption[]? às vezes; gone: string[]? às vezes; all: bool às vezes }
+CaptionRest { maxWords: int? às vezes; position: CaptionPosition? às vezes; texts: CaptionWordText[]? às vezes; cues: SequenceCaption[]? às vezes; gone: string[]? às vezes; all: bool às vezes; endAtSentence: bool às vezes; breakBefore: int[]? às vezes }
 CaptionStyleOptions { fontName: string?; textColor: string?; highlightColor: string?; fontSize: int?; position: string? }
 CaptionWord { index: int obrigatório; startSeconds: decimal obrigatório; endSeconds: decimal obrigatório; text: string obrigatório; shown: int? às vezes }
 CaptionWordBox { color: string obrigatório; radius: double obrigatório; paddingX: double obrigatório; paddingY: double obrigatório; moveFrames: int obrigatório; overshoot: double obrigatório; border: double? às vezes; enterScale: double? às vezes }

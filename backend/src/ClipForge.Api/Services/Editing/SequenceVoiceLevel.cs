@@ -91,7 +91,7 @@ internal sealed partial record SequenceRenderPlan
         {
             var segment = segments[item.SegmentId];
             var stream = streams[item.Source!.StreamIndex];
-            var (rate, from, to) = NativeSamples(stream, item.Source!);
+            var (rate, from, to) = NativeSamples(stream, item);
             KeptSource.Require(Kept, segment.SourceStartSeconds, segment.SourceEndSeconds);
             var margin = around ? SequenceVoiceFilters.WarmSeconds * rate : 0;
             (from, to) = (from - margin, to + margin);
@@ -104,10 +104,19 @@ internal sealed partial record SequenceRenderPlan
     }
 
     // Decoder audio PTS can be expressed in samples even when container PTS are in milliseconds.
-    private static (int Rate, long From, long To) NativeSamples(SequenceSourceStream stream, SequenceSourceRange range)
+    private (int Rate, long From, long To) NativeSamples(SequenceSourceStream stream, SequenceItem item)
     {
         var rate = stream.SampleRate!.Value;
-        return (rate, NativeSample(stream, range.StartPts), NativeSample(stream, range.EndPts));
+        var (from, to) = (NativeSample(stream, item.Source!.StartPts), NativeSample(stream, item.Source.EndPts));
+        // The PTS of an MKV is a whole millisecond, and a seam on the frame grid is not: each side would start up to 1 ms late, and the sound would jump there.
+        // The exact sample is in the document. Only what a montage cut at a seam reads it, so every other document keeps the sound it had.
+        if (Document.Assembly?.Segments.FirstOrDefault(entry => entry.Input.Id == item.SegmentId) is { Seams: not null } seamed)
+        {
+            var exact = new SequenceRate(rate, 1).CeilingUnitsAt(Document.Source.OriginMicroseconds / 1_000_000m + seamed.Input.StartSeconds);
+            if (stream.StartPts is long first) exact = Math.Max(exact, NativeSample(stream, first));
+            from = Math.Min(from, exact);
+        }
+        return (rate, from, to);
     }
 
     private static long NativeSample(SequenceSourceStream stream, long pts) => new SequenceRate(stream.SampleRate!.Value, 1)

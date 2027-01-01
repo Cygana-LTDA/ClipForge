@@ -10,13 +10,22 @@ namespace ClipForge.Core.Editing;
 /// <param name="Cues">Times relative to the start of the widest range.</param>
 /// <param name="Gone">Captions the transcript would make and that somebody deleted.</param>
 /// <param name="All"><paramref name="Cues"/> is every caption, and none is made from the transcript.</param>
+/// <param name="EndAtSentence">As asked (<see cref="WordCaptions.EndAtSentence"/>), for the words that come in later.</param>
+/// <param name="BreakBefore">As asked (<see cref="WordCaptions.BreakBefore"/>).</param>
 public sealed record CaptionRest(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? MaxWords = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] CaptionPosition? Position = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<CaptionWordText>? Texts = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<SequenceCaption>? Cues = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? Gone = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool All = false);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool All = false,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool EndAtSentence = false,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<int>? BreakBefore = null);
+
+/// <summary>What was asked for the captions of a segment, and that they alone may not say.</summary>
+/// <param name="MaxWords">Words in a block, when more than the captions show; 0 otherwise.</param>
+/// <param name="Seams">Of the segment: a word at a seam is of the side that was asked.</param>
+internal readonly record struct CaptionAsk(int MaxWords, bool EndAtSentence = false, IReadOnlyList<int>? BreakBefore = null, IReadOnlyList<SegmentSeam>? Seams = null);
 
 public static partial class SequenceWordCaptions
 {
@@ -35,17 +44,17 @@ public static partial class SequenceWordCaptions
 
     /// <summary>The captions came straight from the transcript and nobody changed more than the text of a word. Those are made again whole when
     /// the segment changes size, so that they are the captions of a segment born with that size.</summary>
-    internal static bool IsBorn(IReadOnlyList<SequenceCaption> captions, int asked, decimal start, decimal end, AssemblyTranscript? transcript) =>
-        Style(captions, asked) is { } style && transcript is not null && Same(TryMake(style, start, end, transcript), captions);
+    internal static bool IsBorn(IReadOnlyList<SequenceCaption> captions, CaptionAsk asked, decimal start, decimal end, AssemblyTranscript? transcript) =>
+        Style(captions, asked) is { } style && transcript is not null && Same(TryMake(style, asked.Seams, start, end, transcript), captions);
 
-    internal static CaptionRest? Pack(IReadOnlyList<SequenceCaption> captions, int asked, decimal start, decimal end, AssemblyTranscript? transcript)
+    internal static CaptionRest? Pack(IReadOnlyList<SequenceCaption> captions, CaptionAsk asked, decimal start, decimal end, AssemblyTranscript? transcript)
     {
         if (captions.Count == 0) return null;
         var style = Style(captions, asked);
-        var whole = new CaptionRest(style?.MaxWords, Cues: captions, All: true);
+        var whole = new CaptionRest(style?.MaxWords, Cues: captions, All: true, EndAtSentence: asked.EndAtSentence, BreakBefore: asked.BreakBefore);
         if (transcript is null || style is null) return whole;
-        style = style with { Texts = InStep(captions, style.MaxWords!.Value, transcript) };
-        if (TryMake(style, start, end, transcript) is not { } made) return whole;
+        style = style with { Texts = InStep(captions, asked with { MaxWords = style.MaxWords!.Value }, transcript) };
+        if (TryMake(style, asked.Seams, start, end, transcript) is not { } made) return whole;
         if (Same(made, captions)) return style;
         var known = made.ToDictionary(cue => cue.Id, StringComparer.Ordinal);
         var ids = captions.Select(cue => cue.Id).ToHashSet(StringComparer.Ordinal);
@@ -54,33 +63,45 @@ public static partial class SequenceWordCaptions
             Cues = captions.Where(cue => !Same(known.GetValueOrDefault(cue.Id), cue)).ToArray(),
             Gone = made.Where(cue => !ids.Contains(cue.Id)).Select(cue => cue.Id).ToArray()
         };
-        return packed.Cues.Count < captions.Count && Same(Unpack(packed, start, end, transcript), captions) ? packed : whole;
+        return packed.Cues.Count < captions.Count && Same(Unpack(packed, asked.Seams, start, end, transcript), captions) ? packed : whole;
     }
 
     /// <summary>The corrections that leave the blocks after them where they are. A caption corrected with fewer words is as short as it was, but the
     /// request would complete it with the words of the next one, and so on to the next pause: that one is remembered whole, and the others are made.</summary>
-    private static CaptionWordText[]? InStep(IReadOnlyList<SequenceCaption> captions, int most, AssemblyTranscript transcript)
+    private static CaptionWordText[]? InStep(IReadOnlyList<SequenceCaption> captions, CaptionAsk asked, AssemblyTranscript transcript)
     {
         var texts = new List<CaptionWordText>();
         var places = transcript.Words.Index().ToDictionary(item => item.Item.Index, item => item.Index);
-        foreach (var cue in captions)
-        {
-            if (cue.Words is not { } words) continue;
-            var changed = Changed(cue).ToArray();
-            if (changed.Length == 0 || !changed.All(Asks)) continue;
-            var next = places.TryGetValue(words[^1].Index, out var at) && at + 1 < transcript.Words.Count ? transcript.Words[at + 1] : null;
-            if (words.Count(word => word.Shown != 0) == most || next is null || next.StartSeconds - transcript.Words[at].EndSeconds > Pause) texts.AddRange(changed);
-        }
+        for (var i = 0; i < captions.Count; i++)
+            if (Changed(captions[i]).ToArray() is { Length: > 0 } changed && changed.All(Asks) && Closes(i)) texts.AddRange(changed);
         return texts.Count == 0 ? null : [.. texts];
+
+        // The request would give this very block: none of its words starts another, and the one after it does.
+        bool Closes(int index)
+        {
+            var open = new OpenBlock(asked);
+            var first = true;
+            var last = -1;
+            foreach (var (word, shown) in Read(captions[index]))
+            {
+                if (!places.TryGetValue(word.Index, out last)) return true;
+                if (open.Takes(transcript.Words[last], shown) && !first) return false;
+                first = false;
+            }
+            if (last + 1 >= transcript.Words.Count) return true;
+            var next = transcript.Words[last + 1];
+            var follows = index + 1 < captions.Count ? Read(captions[index + 1]).FirstOrDefault(item => item.Word.Index == next.Index).Shown : null;
+            return open.Takes(next, follows ?? Pieces(next.Text));
+        }
     }
 
     /// <summary>Null when they cannot be made without the transcript.</summary>
-    internal static IReadOnlyList<SequenceCaption>? Unpack(CaptionRest? rest, decimal start, decimal end, AssemblyTranscript? transcript)
+    internal static IReadOnlyList<SequenceCaption>? Unpack(CaptionRest? rest, IReadOnlyList<SegmentSeam>? seams, decimal start, decimal end, AssemblyTranscript? transcript)
     {
         if (rest is null) return [];
         if (rest.All) return rest.Cues ?? [];
         if (transcript is null) return null;
-        var made = Make(rest, start, end, transcript);
+        var made = Make(rest, seams, start, end, transcript);
         if (rest.Cues is null && rest.Gone is null) return made;
         var other = (rest.Cues ?? []).Select(cue => cue.Id).Concat(rest.Gone ?? []).ToHashSet(StringComparer.Ordinal);
         return made.Where(cue => !other.Contains(cue.Id)).Concat(rest.Cues ?? []).OrderBy(cue => cue.StartSeconds).ToArray();
@@ -89,21 +110,20 @@ public static partial class SequenceWordCaptions
     /// <summary>The captions when a segment comes to show more of the recording: the ones it had, and the words that come in, from the same transcript.
     /// A segment without captions of words gets none, because nobody asked for them.</summary>
     /// <param name="captions">Of <c>[start, end)</c>.</param>
-    /// <param name="asked">Words in a block, when more than the captions show; 0 otherwise.</param>
-    internal static IReadOnlyList<SequenceCaption> Grow(IReadOnlyList<SequenceCaption> captions, int asked, decimal start, decimal end,
+    internal static IReadOnlyList<SequenceCaption> Grow(IReadOnlyList<SequenceCaption> captions, CaptionAsk asked, decimal start, decimal end,
         decimal newStart, decimal newEnd, AssemblyTranscript? transcript)
     {
         var lead = start - newStart;
         var moved = lead == 0 ? captions : captions.Select(cue => Move(cue, lead)).ToArray();
         if (transcript is null || Style(captions, asked) is not { } style) return moved;
-        if (IsBorn(captions, asked, start, end, transcript)) return Make(style, newStart, newEnd, transcript);
+        if (IsBorn(captions, asked, start, end, transcript)) return Make(style, asked.Seams, newStart, newEnd, transcript);
         // Somebody arranged these captions: they stay as they are, and only the words that come in get new ones.
         return Fill(moved, asked, start, end, newStart, newEnd, transcript);
     }
 
     /// <summary>Captions for the words outside <c>[start, end)</c> that have none yet.</summary>
     /// <param name="captions">Relative to <paramref name="newStart"/>.</param>
-    internal static IReadOnlyList<SequenceCaption> Fill(IReadOnlyList<SequenceCaption> captions, int asked, decimal start, decimal end,
+    internal static IReadOnlyList<SequenceCaption> Fill(IReadOnlyList<SequenceCaption> captions, CaptionAsk asked, decimal start, decimal end,
         decimal newStart, decimal newEnd, AssemblyTranscript transcript)
     {
         if (Style(captions, asked) is not { } style) return captions;
@@ -112,7 +132,7 @@ public static partial class SequenceWordCaptions
         AssemblyWord? before = null;
         foreach (var word in transcript.Words)
         {
-            if (word.StartSeconds < newStart || word.EndSeconds > newEnd || word.StartSeconds >= start && word.EndSeconds <= end || known.Contains(word.Index) ||
+            if (!SequenceSeams.Holds(newStart, newEnd, asked.Seams, word) || SequenceSeams.Holds(start, end, asked.Seams, word) || known.Contains(word.Index) ||
                 captions.Any(cue => Within(Middle(word) - newStart, cue))) { before = null; continue; }
             // A block of words from both sides of a caption that is already there would be on screen together with it.
             if (before is null || before.StartSeconds < start != word.StartSeconds < start ||
@@ -125,7 +145,7 @@ public static partial class SequenceWordCaptions
         foreach (var run in runs)
         {
             var (from, to) = run[0].StartSeconds < start ? (newStart, start) : (end, newEnd);
-            fresh.AddRange(Make(style, newStart, newEnd, transcript with { Words = run })
+            fresh.AddRange(Make(style, asked.Seams, newStart, newEnd, transcript with { Words = run })
                 .Select(cue => cue with { StartSeconds = Math.Max(cue.StartSeconds, from - newStart), EndSeconds = Math.Min(cue.EndSeconds, to - newStart) })
                 .Where(cue => cue.EndSeconds > cue.StartSeconds).SelectMany(cue => Beside(cue, captions)).Select(cue => cue with { Id = Rename(ids, cue) }));
         }
@@ -207,14 +227,14 @@ public static partial class SequenceWordCaptions
     /// <summary>The captions that a piece of a split remembers: those between two instants, and beyond them the ones that the transcript gives.
     /// Each piece with all that somebody wrote in the others would make the document grow with the pieces times the captions.</summary>
     /// <param name="captions">Of <c>[start, end)</c>; <paramref name="from"/> and <paramref name="to"/> are on their clock.</param>
-    internal static IReadOnlyList<SequenceCaption> Nearby(IReadOnlyList<SequenceCaption> captions, int asked, decimal start, decimal end,
+    internal static IReadOnlyList<SequenceCaption> Nearby(IReadOnlyList<SequenceCaption> captions, CaptionAsk asked, decimal start, decimal end,
         decimal from, decimal to, AssemblyTranscript? transcript)
     {
         var style = Style(captions, asked);
         // Without the transcript of these words, what is forgotten here would never come back.
         if (from <= 0 && to >= end - start || style is not null && transcript is null) return captions;
         var near = captions.Where(cue => cue.EndSeconds > from && cue.StartSeconds < to).ToArray();
-        if (transcript is null || style is null || TryMake(style with { Texts = null }, start, end, transcript) is not { } made) return near;
+        if (transcript is null || style is null || TryMake(style with { Texts = null }, asked.Seams, start, end, transcript) is not { } made) return near;
         foreach (var cue in near) (from, to) = (Math.Min(from, cue.StartSeconds), Math.Max(to, cue.EndSeconds));
         // What was deleted here stays so: no word of this stretch comes from the transcript.
         SequenceCaption[] here = [new("", from, to, "", Words: near.SelectMany(cue => cue.Words ?? []).ToArray())];
@@ -262,42 +282,41 @@ public static partial class SequenceWordCaptions
     }
 
     /// <summary>What a segment at its widest has to remember of <paramref name="asked"/>: nothing, when its captions show it.</summary>
-    internal static CaptionRest? Hint(IReadOnlyList<SequenceCaption> captions, int asked) =>
-        Style(captions, 0) is { } style && style.MaxWords < asked ? new(asked) : null;
+    internal static CaptionRest? Hint(IReadOnlyList<SequenceCaption> captions, CaptionAsk asked) =>
+        Style(captions, default) is { } style && (style.MaxWords < asked.MaxWords || asked.EndAtSentence || asked.BreakBefore is not null)
+            ? new(Math.Max(style.MaxWords!.Value, asked.MaxWords), EndAtSentence: asked.EndAtSentence, BreakBefore: asked.BreakBefore) : null;
 
-    internal static int MostWords(IReadOnlyList<SequenceCaption> captions, int asked) => Style(captions, asked)?.MaxWords ?? 0;
+    /// <summary>The same, with the words in a block that the captions show now: from here on they may be too few to show it.</summary>
+    internal static CaptionAsk Asked(IReadOnlyList<SequenceCaption> captions, CaptionAsk asked) => asked with { MaxWords = Style(captions, asked)?.MaxWords ?? 0 };
 
     /// <summary>How the captions of words were asked for. Null when there is none.</summary>
-    private static CaptionRest? Style(IReadOnlyList<SequenceCaption> captions, int asked)
+    private static CaptionRest? Style(IReadOnlyList<SequenceCaption> captions, CaptionAsk asked)
     {
         var spoken = captions.Where(cue => cue.Words is not null).ToArray();
         if (spoken.Length == 0) return null;
+        // Words and not pieces of text, as a block is made: the words of a block are never more than what was asked, and the pieces may be, in a word written as
+        // many, in a caption corrected by hand and in those of before the pieces counted. Where the words say less than was asked, Hint keeps it.
         var most = Math.Max(1, spoken.Max(cue => cue.Words!.Count(word => word.Shown != 0)));
         var texts = spoken.SelectMany(Changed).Where(Asks).ToArray();
         // One caption with a place of its own does not say where the others go.
-        return new(Math.Min(Math.Max(most, asked), MaxWordsPerBlock), spoken.GroupBy(cue => cue.Position).MaxBy(group => group.Count())!.Key, texts.Length == 0 ? null : texts);
+        return new(Math.Min(Math.Max(most, asked.MaxWords), MaxWordsPerBlock), spoken.GroupBy(cue => cue.Position).MaxBy(group => group.Count())!.Key, texts.Length == 0 ? null : texts,
+            EndAtSentence: asked.EndAtSentence, BreakBefore: asked.BreakBefore);
     }
 
     /// <summary>The words of a caption that say something else than the transcript.</summary>
     private static IEnumerable<CaptionWordText> Changed(SequenceCaption cue)
     {
-        var pieces = Pieces(cue.Text);
-        var at = 0;
-        foreach (var word in cue.Words ?? [])
-        {
-            var shown = string.Join(' ', pieces.Skip(at).Take(word.Shown ?? 1));
-            at += word.Shown ?? 1;
-            if (shown != string.Join(' ', Pieces(word.Text))) yield return new(word.Index, shown);
-        }
+        foreach (var (word, shown) in Read(cue))
+            if (string.Join(' ', shown) is var text && text != string.Join(' ', Pieces(word.Text))) yield return new(word.Index, text);
     }
 
     /// <summary>A sentence written over one word is more than the request takes for it: that caption is kept as it is.</summary>
     private static bool Asks(CaptionWordText text) => text.Text.Length <= 100 && !text.Text.Any(char.IsControl);
 
     /// <summary>Null when the request would be refused, which only says that the captions did not come from it.</summary>
-    private static IReadOnlyList<SequenceCaption>? TryMake(CaptionRest style, decimal start, decimal end, AssemblyTranscript transcript)
+    private static IReadOnlyList<SequenceCaption>? TryMake(CaptionRest style, IReadOnlyList<SegmentSeam>? seams, decimal start, decimal end, AssemblyTranscript transcript)
     {
-        try { return Make(style, start, end, transcript); }
+        try { return Make(style, seams, start, end, transcript); }
         catch (ArgumentException) { return null; }
     }
 
@@ -306,14 +325,16 @@ public static partial class SequenceWordCaptions
         captions.Where(cue => cue.StartSeconds < start || cue.EndSeconds > end).ToArray() is { Length: > 0 } outside &&
         outside.Any(cue => cue.Words is null || Changed(cue).Any());
 
-    private static IReadOnlyList<SequenceCaption> Make(CaptionRest style, decimal start, decimal end, AssemblyTranscript transcript)
+    private static IReadOnlyList<SequenceCaption> Make(CaptionRest style, IReadOnlyList<SegmentSeam>? seams, decimal start, decimal end, AssemblyTranscript transcript)
     {
-        var words = transcript.Words.Where(word => word.StartSeconds >= start && word.EndSeconds <= end).ToArray();
+        var words = transcript.Words.Where(word => SequenceSeams.Holds(start, end, seams, word)).ToArray();
         if (words.Length == 0) return [];
         var inside = words.Select(word => word.Index).ToHashSet();
-        return Generate(new(new(Guid.Empty, null, null, "", start, end, null, []), 0, null, null, true),
+        var breaks = style.BreakBefore?.Where(inside.Contains).ToArray();
+        return Generate(new(new(Guid.Empty, null, null, "", start, end, null, []), 0, null, null, true, Seams: seams),
             new(Guid.Empty, transcript.RevisionId, transcript.ContentHash, style.MaxWords!.Value, Position: style.Position,
-                Texts: style.Texts?.Where(text => inside.Contains(text.WordIndex)).ToArray()), transcript with { Words = words }).Input.Captions;
+                Texts: style.Texts?.Where(text => inside.Contains(text.WordIndex)).ToArray(), EndAtSentence: style.EndAtSentence, BreakBefore: breaks),
+            transcript with { Words = words }).Input.Captions;
     }
 
     private static string Rename(HashSet<string> used, SequenceCaption cue) => used.Add(cue.Id) ? cue.Id : NewId(used, cue.Words?[0].Index ?? 0);
