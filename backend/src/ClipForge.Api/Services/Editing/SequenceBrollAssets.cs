@@ -132,7 +132,7 @@ public sealed class SequenceBrollAssets(IDbContextFactory<AppDbContext> factory,
     {
         await using var db = await factory.CreateDbContextAsync(ct);
         if (!await db.Projects.AnyAsync(project => project.Id == projectId, ct))
-            throw new KeyNotFoundException("Projeto não encontrado.");
+            throw new KeyNotFoundException(NotFoundSentences.NoProject);
     }
 
     private static bool ValidId(string? id) => id is { Length: 64 } && id.All(char.IsAsciiHexDigitLower);

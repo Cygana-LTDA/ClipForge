@@ -42,7 +42,7 @@ internal static class TimelineEndpoints
         group.MapPost("/outputs/{outputId:guid}/review", (Guid id, Guid outputId, HttpRequest request, TimelineService timeline, CancellationToken ct) =>
             ProductionEditorialHttp.WriteAsync<ReviewTimelineOutputRequest, TimelineOutputDetail>(request,
                 (input, key) => timeline.ReviewOutputAsync(id, outputId, input, key, ct), ct))
-            .WithSummary("Grava a decisão de uma pessoa sobre o vídeo final. Recusa pedido de agente e não publica.").Accepts<ReviewTimelineOutputRequest>("application/json");
+            .WithSummary("Grava a decisão de uma pessoa sobre o vídeo final. Não publica. Agente não deve chamar: peça a decisão à pessoa.").Accepts<ReviewTimelineOutputRequest>("application/json");
         group.MapPost("/music", () => ApiError.Result(StatusCodes.Status410Gone, "timeline_music_retired",
             "A timeline narrativa não recebe novas faixas. Revisões e saídas históricas continuam disponíveis."))
             .WithSummary("Desligada: sempre recusa. A montagem narrativa não recebe mais música.");

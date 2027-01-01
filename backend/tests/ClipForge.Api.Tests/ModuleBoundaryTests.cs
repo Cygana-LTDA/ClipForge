@@ -1,3 +1,5 @@
+using System.Reflection;
+
 namespace ClipForge.Api.Tests;
 
 [Collection(ModuleBoundary.Turn)]
@@ -17,7 +19,7 @@ public sealed class ModuleBoundaryTests
     {
         var types = new HashSet<string> { nameof(InferredTint) };
         (string, string)[] files = [("Plan.cs", "internal static class InferredTintUser { var tints = InferredTintSource.Make(); }"), ("Other.cs", "public sealed class Other;")];
-        Assert.Equal(["Plan.cs: InferredTint"], ModuleBoundary.Uses(files, types, typeof(InferredTint).Assembly));
+        Assert.Equal(["Plan.cs: InferredTint"], ModuleBoundary.Uses(files, types, [typeof(InferredTint), typeof(InferredTintUser), .. typeof(InferredTintUser).GetNestedTypes(BindingFlags.NonPublic)]));
         Assert.Empty(ModuleBoundary.Uses(files, types));
         Assert.Equal((3, 2), (InferredTintUser.Count(), InferredTintUser.CountLaterAsync().Result));
     }

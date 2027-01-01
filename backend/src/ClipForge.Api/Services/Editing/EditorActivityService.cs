@@ -212,7 +212,7 @@ public sealed class EditorActivityService(IDbContextFactory<AppDbContext> factor
 
     private static ProductionRequestException Invalid(string code, string message) => new(StatusCodes.Status400BadRequest, code, message);
     private static ProductionRequestException Conflict(string message) => new(StatusCodes.Status409Conflict, "activity_conflict", message);
-    private static ProductionRequestException NotFound() => new(StatusCodes.Status404NotFound, "activity_project_not_found", "Projeto não encontrado.");
+    private static ProductionRequestException NotFound() => new(StatusCodes.Status404NotFound, "activity_project_not_found", NotFoundSentences.NoProject);
 }
 
 internal static class EditorActivityEndpoints

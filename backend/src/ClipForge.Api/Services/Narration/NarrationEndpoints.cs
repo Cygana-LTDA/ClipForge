@@ -70,13 +70,13 @@ internal static class NarrationEndpoints
             (Guid id, Guid revisionId, HttpRequest request, NarrationService service, CancellationToken ct) =>
                 ProductionEditorialHttp.WriteAsync<ReviewNarrationRequest, NarrationState>(request,
                     (input, key) => service.ReviewAsync(id, revisionId, null, input, key, ct), ct))
-            .WithSummary("Grava a decisão de quem ouviu a narração inteira. Recusa pedido de agente.")
+            .WithSummary("Grava a decisão de quem ouviu a narração inteira. Agente não deve chamar: peça a decisão à pessoa.")
             .Accepts<ReviewNarrationRequest>("application/json");
         group.MapPost("/revisions/{revisionId:guid}/segments/{segmentId:guid}/review",
             (Guid id, Guid revisionId, Guid segmentId, HttpRequest request, NarrationService service, CancellationToken ct) =>
                 ProductionEditorialHttp.WriteAsync<ReviewNarrationRequest, NarrationState>(request,
                     (input, key) => service.ReviewAsync(id, revisionId, segmentId, input, key, ct), ct))
-            .WithSummary("Grava a decisão de quem ouviu um trecho da narração. Recusa pedido de agente.")
+            .WithSummary("Grava a decisão de quem ouviu um trecho da narração. Agente não deve chamar: peça a decisão à pessoa.")
             .Accepts<ReviewNarrationRequest>("application/json");
     }
 

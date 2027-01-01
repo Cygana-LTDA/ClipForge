@@ -380,7 +380,7 @@ public sealed class SequenceColorMeasure(IDbContextFactory<AppDbContext> factory
     {
         await using var db = await factory.CreateDbContextAsync(ct);
         var projectId = document.Source.ProjectId;
-        var project = await db.Projects.AsNoTracking().SingleOrDefaultAsync(row => row.Id == projectId, ct) ?? throw new KeyNotFoundException("Projeto não encontrado.");
+        var project = await db.Projects.AsNoTracking().SingleOrDefaultAsync(row => row.Id == projectId, ct) ?? throw new KeyNotFoundException(NotFoundSentences.NoProject);
         var marks = await colors.ColorSourceAsync(projectId, ct);
         var edits = await SequenceReviewService.ReadRenderEditsAsync(db, projectId, document.Segments.Select(item => item.EditRevisionId).OfType<Guid>().Distinct().ToArray(), ct);
         var file = new FileInfo(project.SourcePath);

@@ -15,7 +15,7 @@ public sealed class WaveformService(
     {
         await using var db = await factory.CreateDbContextAsync(ct);
         var project = await db.Projects.AsNoTracking().FirstOrDefaultAsync(item => item.Id == projectId, ct)
-            ?? throw new KeyNotFoundException("Projeto não encontrado.");
+            ?? throw new KeyNotFoundException(NotFoundSentences.NoProject);
         if (!project.HasAudio) throw new InvalidOperationException("O projeto não possui áudio para gerar waveform.");
         var output = Path.Combine(paths.Project(projectId), "waveform.png");
         if (File.Exists(output)) return output;

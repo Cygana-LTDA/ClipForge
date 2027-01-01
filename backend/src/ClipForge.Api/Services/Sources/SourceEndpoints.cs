@@ -43,7 +43,7 @@ public static class SourceEndpoints
     private static async Task<byte[]> FrameAsync(Guid projectId, decimal seconds, IDbContextFactory<AppDbContext> factory, IExternalProcessRunner runner, CancellationToken ct)
     {
         await using var db = await factory.CreateDbContextAsync(ct);
-        var project = await db.Projects.AsNoTracking().SingleOrDefaultAsync(row => row.Id == projectId, ct) ?? throw new KeyNotFoundException("Projeto não encontrado.");
+        var project = await db.Projects.AsNoTracking().SingleOrDefaultAsync(row => row.Id == projectId, ct) ?? throw new KeyNotFoundException(NotFoundSentences.NoProject);
         if (seconds < 0 || seconds > (decimal)project.DurationSeconds) throw new ArgumentException("seconds: use um instante dentro do vídeo.");
         KeptSource.Of(project)?.Require(seconds, seconds);
         var output = Path.Combine(Path.GetTempPath(), $"clipforge-frame-{Guid.NewGuid():N}.jpg");

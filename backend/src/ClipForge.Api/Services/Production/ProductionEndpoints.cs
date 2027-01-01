@@ -36,7 +36,7 @@ internal static class ProductionEndpoints
             (Guid id, Guid revisionId, HttpRequest request, ProductionProjectService projects, CancellationToken ct) =>
                 WriteAsync<ReviewProductionRevisionRequest>(request,
                     (input, key) => projects.ReviewAsync(id, revisionId, input, key, ct), ct))
-            .WithSummary("Grava a decisão de uma pessoa sobre o briefing. Recusa pedido de agente.")
+            .WithSummary("Grava a decisão de uma pessoa sobre o briefing. Agente não deve chamar: peça a decisão à pessoa.")
             .Accepts<ReviewProductionRevisionRequest>("application/json");
         group.MapPost("/{id:guid}/cancel",
             (Guid id, HttpRequest request, ProductionProjectService projects, CancellationToken ct) =>

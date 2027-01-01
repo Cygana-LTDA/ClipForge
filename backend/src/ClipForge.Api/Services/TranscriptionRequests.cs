@@ -57,7 +57,7 @@ public sealed class TranscriptionRequests(IDbContextFactory<AppDbContext> factor
     private async Task<(Job Job, bool Created)> AskAsync(Guid projectId, TranscribeRequest? request, CancellationToken ct)
     {
         await using var db = await factory.CreateDbContextAsync(ct);
-        var project = await db.Projects.FindAsync([projectId], ct) ?? throw new KeyNotFoundException();
+        var project = await db.Projects.FindAsync([projectId], ct) ?? throw new KeyNotFoundException(NotFoundSentences.NoProject);
         if (!project.HasAudio) throw new ArgumentException("Este vídeo não possui áudio.");
         if (request?.Names is { } asked) project.TranscriptNamesJson = Checked(asked) is { Length: > 0 } names ? JsonSerializer.Serialize(names) : null;
         var order = new TranscriptionOrder(project.ReadTranscriptNames(), await RetakeAsync(db, project, request, ct)).ToJson();

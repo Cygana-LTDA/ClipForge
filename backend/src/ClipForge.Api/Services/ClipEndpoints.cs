@@ -133,7 +133,7 @@ public static class ClipEndpoints
         return endpoints;
     }
 
-    private static IResult ClipNotFound() => ApiError.NotFound("clip_not_found", "Corte não encontrado.");
+    private static IResult ClipNotFound() => ApiError.NotFound("clip_not_found", NotFoundSentences.NoClip);
     private static IResult NoVideoYet() => ApiError.NotFound("clip_video_not_found", "Este corte não tem um vídeo pronto. Renderize o corte e espere o trabalho terminar.");
 
     private static string SanitizeFileName(string value) => string.Concat(value.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c));

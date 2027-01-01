@@ -151,7 +151,7 @@ public static class AnalysisEndpoints
                 return ApiError.Invalid(ex.Message, ex is ArgumentException ? "invalid_request" : "candidate_refused");
             }
         })
-            .WithSummary("Transforma um candidato aprovado em corte e já pede o render. Repetir devolve o mesmo corte.");
+            .WithSummary("Transforma um candidato aprovado em corte e já pede o render. Repetir devolve o mesmo corte e pede o render de novo, se não houver um em andamento.");
 
         return endpoints;
     }

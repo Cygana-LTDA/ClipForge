@@ -253,7 +253,7 @@
   responde Ok { valid: bool; documentSha256: string?; manifestSha256: string?; issues: AnimationIssue[]?; buildNotice: string?; summary: object?; composition: JsonNode? }
 
 /api/candidates/{id:guid}/promote POST
-  para que serve: Transforma um candidato aprovado em corte e já pede o render. Repetir devolve o mesmo corte.
+  para que serve: Transforma um candidato aprovado em corte e já pede o render. Repetir devolve o mesmo corte e pede o render de novo, se não houver um em andamento.
   endereço id: Guid
   corpo input: PromoteCandidateRequest
   aceita application/json PromoteCandidateRequest
@@ -685,7 +685,7 @@
   responde Ok OpportunityDetail
 
 /api/opportunities/{id:guid}/review POST
-  para que serve: Grava a decisão de uma pessoa, aprovar ou rejeitar o tema. Recusa pedido de agente.
+  para que serve: Grava a decisão de uma pessoa, aprovar ou rejeitar o tema. Agente não deve chamar: peça a decisão à pessoa.
   endereço id: Guid
   aceita application/json OpportunityReviewInput
   usa ApiError.Result
@@ -734,7 +734,7 @@
   responde Ok VisualAssetMutation
 
 /api/production-projects/{id:guid}/assets/scenes/{sceneId:guid}/selection POST
-  para que serve: Grava a escolha de uma pessoa para a imagem de uma cena, ou tira a que está lá. Recusa pedido de agente.
+  para que serve: Grava a escolha de uma pessoa para a imagem de uma cena, ou tira a que está lá. Agente não deve chamar: peça a decisão à pessoa.
   endereço id: Guid
   endereço sceneId: Guid
   aceita application/json SelectVisualAssetInput
@@ -797,7 +797,7 @@
   responde Ok NarrationAudioFile
 
 /api/production-projects/{id:guid}/narration/revisions/{revisionId:guid}/review POST
-  para que serve: Grava a decisão de quem ouviu a narração inteira. Recusa pedido de agente.
+  para que serve: Grava a decisão de quem ouviu a narração inteira. Agente não deve chamar: peça a decisão à pessoa.
   endereço id: Guid
   endereço revisionId: Guid
   aceita application/json ReviewNarrationRequest
@@ -815,7 +815,7 @@
   responde Ok NarrationAudioFile
 
 /api/production-projects/{id:guid}/narration/revisions/{revisionId:guid}/segments/{segmentId:guid}/review POST
-  para que serve: Grava a decisão de quem ouviu um trecho da narração. Recusa pedido de agente.
+  para que serve: Grava a decisão de quem ouviu um trecho da narração. Agente não deve chamar: peça a decisão à pessoa.
   endereço id: Guid
   endereço revisionId: Guid
   endereço segmentId: Guid
@@ -916,7 +916,7 @@
   responde Ok PublicationRevisionDetail
 
 /api/production-projects/{id:guid}/publication/revisions/{revisionId:guid}/review POST
-  para que serve: Grava a decisão de uma pessoa sobre os textos de publicação. Recusa pedido de agente e não publica.
+  para que serve: Grava a decisão de uma pessoa sobre os textos de publicação. Não publica. Agente não deve chamar: peça a decisão à pessoa.
   endereço id: Guid
   endereço revisionId: Guid
   aceita application/json ReviewPublicationRevisionRequest
@@ -965,7 +965,7 @@
   responde Ok ResearchDossierRevisionDetail
 
 /api/production-projects/{id:guid}/research/revisions/{revisionId:guid}/review POST
-  para que serve: Grava a decisão de uma pessoa sobre os fatos do dossiê. Recusa pedido de agente.
+  para que serve: Grava a decisão de uma pessoa sobre os fatos do dossiê. Agente não deve chamar: peça a decisão à pessoa.
   endereço id: Guid
   endereço revisionId: Guid
   aceita application/json ReviewResearchDossierRequest
@@ -981,7 +981,7 @@
   lê CreateProductionRevisionRequest
 
 /api/production-projects/{id:guid}/revisions/{revisionId:guid}/review POST
-  para que serve: Grava a decisão de uma pessoa sobre o briefing. Recusa pedido de agente.
+  para que serve: Grava a decisão de uma pessoa sobre o briefing. Agente não deve chamar: peça a decisão à pessoa.
   endereço id: Guid
   endereço revisionId: Guid
   aceita application/json ReviewProductionRevisionRequest
@@ -1026,7 +1026,7 @@
   responde Ok EnglishScriptRevisionDetail
 
 /api/production-projects/{id:guid}/script/revisions/{revisionId:guid}/review POST
-  para que serve: Grava a decisão de uma pessoa sobre o roteiro. Recusa pedido de agente.
+  para que serve: Grava a decisão de uma pessoa sobre o roteiro. Agente não deve chamar: peça a decisão à pessoa.
   endereço id: Guid
   endereço revisionId: Guid
   aceita application/json ReviewEnglishScriptRequest
@@ -1061,7 +1061,7 @@
   usa ApiError.Result
 
 /api/production-projects/{id:guid}/timeline/outputs/{outputId:guid}/review POST
-  para que serve: Grava a decisão de uma pessoa sobre o vídeo final. Recusa pedido de agente e não publica.
+  para que serve: Grava a decisão de uma pessoa sobre o vídeo final. Não publica. Agente não deve chamar: peça a decisão à pessoa.
   endereço id: Guid
   endereço outputId: Guid
   aceita application/json ReviewTimelineOutputRequest
@@ -2079,7 +2079,7 @@
   responde Ok string
 
 /api/video-plans/{id:guid}/handoff POST
-  para que serve: Transforma a pauta em produção narrativa, com a confirmação de uma pessoa. Recusa pedido de agente.
+  para que serve: Transforma a pauta em produção narrativa, com a confirmação de uma pessoa. Agente não deve chamar: peça a decisão à pessoa.
   endereço id: Guid
   consulta dryRun: bool??
   aceita application/json HandoffVideoPlanRequest
@@ -2127,7 +2127,7 @@
   responde Ok VideoPlanRevisionDetail
 
 /api/video-plans/{id:guid}/theme-review POST
-  para que serve: Grava a decisão de uma pessoa sobre o tema da pauta. Recusa pedido de agente.
+  para que serve: Grava a decisão de uma pessoa sobre o tema da pauta. Agente não deve chamar: peça a decisão à pessoa.
   endereço id: Guid
   consulta dryRun: bool??
   aceita application/json ReviewVideoPlanThemeRequest

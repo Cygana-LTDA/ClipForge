@@ -38,7 +38,7 @@ internal static class OpportunityEndpoints
             .Accepts<ManualOpportunityInput>("application/json");
         group.MapPost("/{id:guid}/review", (Guid id, HttpRequest request, OpportunityService service, CancellationToken ct) =>
             ExecuteAsync(async () => await service.ReviewAsync(id, await ReadAsync<OpportunityReviewInput>(request, ct), Key(request), ct)))
-            .WithSummary("Grava a decisão de uma pessoa, aprovar ou rejeitar o tema. Recusa pedido de agente.")
+            .WithSummary("Grava a decisão de uma pessoa, aprovar ou rejeitar o tema. Agente não deve chamar: peça a decisão à pessoa.")
             .Accepts<OpportunityReviewInput>("application/json");
         // The vidIQ package (clipforge.opportunity-import v1) is no longer accepted. The two routes stay to say what replaced it.
         group.MapPost("/imports/preview", RefuseImport)

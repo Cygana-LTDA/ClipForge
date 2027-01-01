@@ -35,7 +35,7 @@ public sealed class AudioBoundaryTests
     [
         "Services/Audio/FfmpegLoudness.cs: SequenceMediaException",
         "Services/Audio/SequenceAudioProfile.cs: SequenceMediaException",
-        "Services/Audio/SequenceMusicAssets.cs: AppDbContext AppPaths Creator IExternalProcessRunner LocalVisualAssetInput ProcessFailedException ProcessResult Project SequenceMediaException VerifiedFile VisualAssetEndpoints VisualAssetValidation",
+        "Services/Audio/SequenceMusicAssets.cs: AppDbContext AppPaths Creator IExternalProcessRunner LocalVisualAssetInput NotFoundSentences ProcessFailedException ProcessResult Project SequenceMediaException VerifiedFile VisualAssetEndpoints VisualAssetValidation",
         "Services/Audio/SequenceVoiceCleaner.cs: IExternalProcessRunner ProcessFailedException ProcessResult SequenceMediaException",
     ];
 
@@ -47,7 +47,7 @@ public sealed class AudioBoundaryTests
         var rest = files.Where(file => !file.Name.StartsWith(Audio)).ToList();
         Assert.True(audio.Count > 5 && rest.Count > 10, "a pasta do som mudou de lugar: atualize este teste");
 
-        var api = typeof(WavFile).Assembly;
+        var api = ModuleBoundary.ApiTypes;
         const string between = "o som e o resto da API";
         ModuleBoundary.Check(UsesOfTheAudio, ModuleBoundary.Uses(rest, ModuleBoundary.Types(audio), api), nameof(UsesOfTheAudio), between);
         ModuleBoundary.Check(UsesOfTheRest, ModuleBoundary.Uses(audio, ModuleBoundary.Types(rest), api), nameof(UsesOfTheRest), between);

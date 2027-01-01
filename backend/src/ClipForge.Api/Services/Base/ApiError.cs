@@ -32,7 +32,7 @@ internal static class ApiError
 
     internal static IResult NotFound(string code, string error) => Result(StatusCodes.Status404NotFound, code, error);
 
-    internal static IResult ProjectNotFound() => NotFound(Missing[NoProject], NoProject);
+    internal static IResult ProjectNotFound() => NotFound(Missing[NotFoundSentences.NoProject], NotFoundSentences.NoProject);
 
     /// <summary>
     /// The services say what is missing only in the sentence. What many routes look for is told by it, so one address may say that the project is
@@ -41,16 +41,14 @@ internal static class ApiError
     internal static IResult NotFound(KeyNotFoundException error, string code, object? more = null) =>
         Result(StatusCodes.Status404NotFound, Missing.GetValueOrDefault(error.Message, code), error.Message, more: more);
 
-    private const string NoProject = "Projeto não encontrado.";
-
     private static readonly Dictionary<string, string> Missing = new()
     {
-        [NoProject] = "project_not_found",
-        ["Corte não encontrado."] = "clip_not_found",
-        ["Candidato não encontrado."] = "candidate_not_found",
-        ["Composição não encontrada."] = "composition_not_found",
-        ["Versão da sequência não encontrada neste projeto."] = "sequence_revision_not_found",
-        ["Pedido de revisão de mídia não encontrado."] = "sequence_review_not_found",
+        [NotFoundSentences.NoProject] = "project_not_found",
+        [NotFoundSentences.NoClip] = "clip_not_found",
+        [NotFoundSentences.NoCandidate] = "candidate_not_found",
+        [NotFoundSentences.NoComposition] = "composition_not_found",
+        [NotFoundSentences.NoSequenceRevision] = "sequence_revision_not_found",
+        [NotFoundSentences.NoSequenceReview] = "sequence_review_not_found",
     };
 
     /// <summary>Without a Content-Type, <c>ReadFromJsonAsync</c> fails as a defect of the API would. This is the answer of any route that gets the wrong one.</summary>

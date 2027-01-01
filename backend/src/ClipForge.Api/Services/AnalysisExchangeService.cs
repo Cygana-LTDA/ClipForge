@@ -49,7 +49,7 @@ public sealed class AnalysisExchangeService(
         var limits = chosen ?? CandidateLimits.Default;
         await using var db = await factory.CreateDbContextAsync(ct);
         var project = await db.Projects.AsNoTracking().FirstOrDefaultAsync(item => item.Id == projectId, ct)
-            ?? throw new KeyNotFoundException("Projeto não encontrado.");
+            ?? throw new KeyNotFoundException(NotFoundSentences.NoProject);
         var revision = await db.TranscriptRevisions.AsNoTracking()
             .SingleOrDefaultAsync(item => item.ProjectId == projectId && item.IsCurrent, ct)
             ?? throw new InvalidOperationException("O projeto ainda não possui uma revisão de transcrição atual.");
@@ -154,7 +154,7 @@ public sealed class AnalysisExchangeService(
 
         await using var db = await factory.CreateDbContextAsync(ct);
         var project = await db.Projects.AsNoTracking().FirstOrDefaultAsync(item => item.Id == routeProjectId, ct)
-            ?? throw new KeyNotFoundException("Projeto não encontrado.");
+            ?? throw new KeyNotFoundException(NotFoundSentences.NoProject);
         var revision = await db.TranscriptRevisions.AsNoTracking()
             .FirstOrDefaultAsync(item => item.Id == reference.TranscriptRevisionId, ct);
         if (revision is null || revision.ProjectId != routeProjectId)

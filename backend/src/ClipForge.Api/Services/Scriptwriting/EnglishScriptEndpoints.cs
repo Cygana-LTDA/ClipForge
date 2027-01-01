@@ -30,7 +30,7 @@ internal static class EnglishScriptEndpoints
             (Guid id, Guid revisionId, HttpRequest request, EnglishScriptService scripts, CancellationToken ct) =>
                 ProductionEditorialHttp.WriteAsync<ReviewEnglishScriptRequest, EnglishScriptMutation>(request,
                     (input, key) => scripts.ReviewAsync(id, revisionId, input, key, ct), ct))
-            .WithSummary("Grava a decisão de uma pessoa sobre o roteiro. Recusa pedido de agente.")
+            .WithSummary("Grava a decisão de uma pessoa sobre o roteiro. Agente não deve chamar: peça a decisão à pessoa.")
             .Accepts<ReviewEnglishScriptRequest>("application/json");
     }
 }

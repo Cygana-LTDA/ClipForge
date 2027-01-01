@@ -47,12 +47,12 @@ internal static class VideoPlanEndpoints
         group.MapPost("/{id:guid}/theme-review", (Guid id, HttpRequest request, bool? dryRun, VideoPlanService plans, CancellationToken ct) =>
             WriteOrPreviewAsync<ReviewVideoPlanThemeRequest>(request, dryRun, (input, key) => plans.ReviewThemeAsync(id, input, key, ct),
                 input => plans.PreviewThemeReviewAsync(id, input, ct), ct))
-            .WithSummary("Grava a decisão de uma pessoa sobre o tema da pauta. Recusa pedido de agente.")
+            .WithSummary("Grava a decisão de uma pessoa sobre o tema da pauta. Agente não deve chamar: peça a decisão à pessoa.")
             .Accepts<ReviewVideoPlanThemeRequest>("application/json");
         group.MapPost("/{id:guid}/handoff", (Guid id, HttpRequest request, bool? dryRun, VideoPlanService plans, CancellationToken ct) =>
             WriteOrPreviewAsync<HandoffVideoPlanRequest>(request, dryRun, (input, key) => plans.HandoffAsync(id, input, key, ct),
                 input => plans.PreviewHandoffAsync(id, input, ct), ct))
-            .WithSummary("Transforma a pauta em produção narrativa, com a confirmação de uma pessoa. Recusa pedido de agente.")
+            .WithSummary("Transforma a pauta em produção narrativa, com a confirmação de uma pessoa. Agente não deve chamar: peça a decisão à pessoa.")
             .Accepts<HandoffVideoPlanRequest>("application/json");
         group.MapPost("/{id:guid}/package/preview", (Guid id, HttpRequest request, VideoPlanService plans, CancellationToken ct) =>
             WithBodyAsync<ApplyVideoPlanPackageRequest>(request, async input => Results.Ok(await plans.PreviewPackageAsync(id, input, ct)), ct))

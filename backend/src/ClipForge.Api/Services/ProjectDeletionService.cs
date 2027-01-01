@@ -19,7 +19,7 @@ public sealed class ProjectDeletionService(
             .Where(item => item.Id == projectId)
             .Select(item => new { item.Id, item.Name, item.SourcePath, item.SourceIsExternal })
             .FirstOrDefaultAsync(ct)
-            ?? throw new KeyNotFoundException("Projeto não encontrado.");
+            ?? throw new KeyNotFoundException(NotFoundSentences.NoProject);
 
         var clipIds = await db.Clips.AsNoTracking().Where(item => item.ProjectId == projectId)
             .Select(item => item.Id).ToArrayAsync(ct);

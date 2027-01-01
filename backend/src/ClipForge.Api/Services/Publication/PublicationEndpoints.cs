@@ -45,7 +45,7 @@ internal static class PublicationEndpoints
             (Guid id, Guid revisionId, HttpRequest request, PublicationService service, CancellationToken ct) =>
                 ProductionEditorialHttp.WriteAsync<ReviewPublicationRevisionRequest, PublicationRevisionMutation>(request,
                     (input, key) => service.ReviewAsync(id, revisionId, input, key, ct), ct))
-            .WithSummary("Grava a decisão de uma pessoa sobre os textos de publicação. Recusa pedido de agente e não publica.")
+            .WithSummary("Grava a decisão de uma pessoa sobre os textos de publicação. Não publica. Agente não deve chamar: peça a decisão à pessoa.")
             .Accepts<ReviewPublicationRevisionRequest>("application/json");
         group.MapPost("/packages", (Guid id, bool? dryRun, HttpRequest request, PublicationService service, CancellationToken ct) =>
             dryRun == true ? ProductionEditorialHttp.WithBodyAsync<ExportPublicationPackageRequest>(request,

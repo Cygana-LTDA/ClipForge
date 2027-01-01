@@ -33,7 +33,7 @@ internal static class VisualAssetEndpoints
             (Guid id, Guid sceneId, HttpRequest request, VisualAssetService assets, CancellationToken ct) =>
                 ProductionEditorialHttp.WriteAsync<SelectVisualAssetInput, VisualSelectionMutation>(request,
                     (input, key) => assets.SelectAsync(id, sceneId, input, key, ct), ct))
-            .WithSummary("Grava a escolha de uma pessoa para a imagem de uma cena, ou tira a que está lá. Recusa pedido de agente.")
+            .WithSummary("Grava a escolha de uma pessoa para a imagem de uma cena, ou tira a que está lá. Agente não deve chamar: peça a decisão à pessoa.")
             .Accepts<SelectVisualAssetInput>("application/json");
     }
 

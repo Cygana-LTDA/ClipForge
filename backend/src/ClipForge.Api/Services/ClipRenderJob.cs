@@ -43,7 +43,7 @@ public sealed class ClipRenderJob(AppPaths paths, MediaService media, RenderVali
 
     private async Task RunAsync(AppDbContext db, Job job, CancellationToken ct)
     {
-        var clip = await db.Clips.Include(c => c.Project).FirstOrDefaultAsync(c => c.Id == job.ClipId, ct) ?? throw new InvalidOperationException("Corte não encontrado.");
+        var clip = await db.Clips.Include(c => c.Project).FirstOrDefaultAsync(c => c.Id == job.ClipId, ct) ?? throw new InvalidOperationException(NotFoundSentences.NoClip);
         clip.Status = "rendering"; clip.ErrorMessage = null; await db.SaveChangesAsync(ct);
         var editRevision = job.EditRevisionId is Guid revisionId
             ? await db.EditRevisions.AsNoTracking().FirstOrDefaultAsync(item => item.Id == revisionId && item.ClipId == clip.Id, ct)

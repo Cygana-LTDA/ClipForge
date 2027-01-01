@@ -28,7 +28,7 @@ internal static class ResearchDossierEndpoints
             (Guid id, Guid revisionId, HttpRequest request, ResearchDossierService research, CancellationToken ct) =>
                 ProductionEditorialHttp.WriteAsync<ReviewResearchDossierRequest, ResearchDossierDetail>(request,
                     (input, key) => research.ReviewAsync(id, revisionId, input, key, ct), ct))
-            .WithSummary("Grava a decisão de uma pessoa sobre os fatos do dossiê. Recusa pedido de agente.")
+            .WithSummary("Grava a decisão de uma pessoa sobre os fatos do dossiê. Agente não deve chamar: peça a decisão à pessoa.")
             .Accepts<ReviewResearchDossierRequest>("application/json");
     }
 }

@@ -15,7 +15,10 @@ internal static partial class ModuleBoundary
     // The tests of every border read the same code, on every change of the API: it is read once, and so are its words and what the compiler kept.
     private static readonly Lazy<List<(string Name, string Text)>> Api = new(ReadFiles);
     private static readonly ConcurrentDictionary<string, HashSet<string>> Words = new(StringComparer.Ordinal);
-    private static readonly ConcurrentDictionary<Assembly, Lazy<(string Outer, string Inner, string Type)[]>> Variables = [];
+    private static readonly ConcurrentDictionary<Type[], Lazy<(string Outer, string Inner, string Type)[]>> Variables = [];
+
+    /// <summary>The types of the API as compiled, for <see cref="Uses"/>. Out of them: the migrations and what other tools write.</summary>
+    internal static readonly Type[] ApiTypes = [.. typeof(AppPaths).Assembly.GetTypes().Where(type => type.Namespace?.StartsWith("ClipForge", StringComparison.Ordinal) != false && type.Namespace?.EndsWith(".Migrations", StringComparison.Ordinal) != true)];
 
     /// <summary>The one turn of these tests: each would wait for the first to read, and count that time as its own.</summary>
     internal const string Turn = "Fronteiras dos módulos";
@@ -48,7 +51,7 @@ internal static partial class ModuleBoundary
 
     internal static HashSet<string> Types(IEnumerable<(string Name, string Text)> files) => files.SelectMany(file => Declared().Matches(file.Text)).Select(match => match.Groups[1].Value).ToHashSet();
 
-    internal static string[] Uses(IEnumerable<(string Name, string Text)> files, HashSet<string> types, Assembly? compiled = null)
+    internal static string[] Uses(IEnumerable<(string Name, string Text)> files, HashSet<string> types, Type[]? compiled = null)
     {
         var used = files.ToDictionary(file => file.Name, file => Words.GetOrAdd(file.Text, WordsOf).Where(types.Contains).ToHashSet());
         // A type may be in several files: the link is of the one with the class inside it that keeps the variable, or of the first one,
@@ -71,18 +74,18 @@ internal static partial class ModuleBoundary
         return words;
     }
 
-    /// <summary>The types that each type of the assembly keeps in a variable: a local, or a field where the compiler puts the ones of an
+    /// <summary>The types of the same assembly that each of these keeps in a variable: a local, or a field where the compiler puts the ones of an
     /// async method, an iterator and a lambda, all in types inside the one that was written.</summary>
-    private static IEnumerable<(string Outer, string Inner, string Type)> Kept(Assembly assembly)
+    private static IEnumerable<(string Outer, string Inner, string Type)> Kept(Type[] compiled)
     {
         const BindingFlags all = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
         static string Written(Type type) => type.DeclaringType is { } outer ? Written(outer) : type.Name.Split('`')[0];
         // The compiler gives the types it makes a name with «<».
         static string Inner(Type type) => type.Name.Contains('<') && type.DeclaringType is { } outer ? Inner(outer) : type.Name.Split('`')[0];
         static IEnumerable<Type> Inside(Type type) => type.HasElementType ? Inside(type.GetElementType()!) : type.GetGenericArguments().SelectMany(Inside).Append(type);
-        return assembly.GetTypes().Where(type => type.Namespace?.StartsWith("ClipForge", StringComparison.Ordinal) != false && type.Namespace?.EndsWith(".Migrations", StringComparison.Ordinal) != true).SelectMany(type => type.GetFields(all).Select(field => field.FieldType)
+        return compiled.SelectMany(type => type.GetFields(all).Select(field => field.FieldType)
                 .Concat(type.GetMethods(all).Concat<MethodBase>(type.GetConstructors(all)).SelectMany(method => method.GetMethodBody()?.LocalVariables ?? []).Select(local => local.LocalType))
-                .Distinct().SelectMany(Inside).Distinct().Select(kept => (Written(type), Inner(type), Written(kept))))
+                .Distinct().SelectMany(Inside).Where(kept => kept.Assembly == type.Assembly).Distinct().Select(kept => (Written(type), Inner(type), Written(kept))))
             .Distinct();
     }
 
