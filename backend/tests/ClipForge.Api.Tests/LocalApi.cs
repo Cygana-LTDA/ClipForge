@@ -61,7 +61,12 @@ public sealed class LocalApi : IAsyncLifetime
         app.MapGet(AnswersNothing, () => Results.NotFound());
         app.MapGet(Refuses, () => ApiError.Result(StatusCodes.Status409Conflict, "test_refused", "Não.", issues: new[] { new { Path = "a" } }, more: new { ProjectId = 7, Expected = (string?)null }));
         await app.StartAsync();
-        Client = new HttpClient { BaseAddress = new Uri(app.Urls.Single()) };
+        // By itself the client sends the body after one second without an answer. A test that asks for it to stay unsent would then depend on how busy
+        // the machine is, so here it goes only when the server asks for it.
+        Client = new HttpClient(new SocketsHttpHandler { Expect100ContinueTimeout = Timeout.InfiniteTimeSpan }) { BaseAddress = new Uri(app.Urls.Single()) };
+        // Whoever asks first pays for what opens with the first request, the routes and the database: here, and not in the time of one of the tests.
+        using var first = await Client.GetAsync("/api/projects");
+        first.EnsureSuccessStatusCode();
     }
 
     public async Task DisposeAsync()

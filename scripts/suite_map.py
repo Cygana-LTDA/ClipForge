@@ -244,7 +244,7 @@ RUNNER_TESTS = sorted({name for tests in RUNNER_PARTS.values() for name in tests
 
 # Folders of the API that few others use, and the tests a change there can break, by class or by name: the ones that name a type of the folder, or of a file that uses
 # it (test_api_folders.py counts them again and fails when one is missing). Any other folder runs the whole suite, and --full runs it for all of them.
-API_ALWAYS = ("ClipForgeServicesTests", "RouteRecordTests", "JobDefinitionTests", "BoundaryTests")
+API_ALWAYS = ("ClipForgeServicesTests", "RouteRecordTests", "JobDefinitionTests", "BoundaryTests", "ApiPipelineTests")
 API_FOLDERS = {
     "Narration": ("NarrationServiceTests", "NarrationWorkerGpuTests", "MachineSchedulerProtocolTests", "MachineSchedulerHeavyWorkGateTests", "MachineSchedulerJobQueueTests", "TimelineServiceTests",
                   "AnimationAssetTests", "AnimationAudioEndToEndTests", "AnimationAudioMixerTests", "AnimationEndToEndTests", "AnimationExchangeTests", "AnimationLintEndToEndTests",
