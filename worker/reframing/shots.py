@@ -1,6 +1,6 @@
 """What is in a stretch of a recording that nobody knows yet: where the camera cuts and where the faces are (docs/index.html#mapa-planos).
 
-    python shots.py shots <recording> --from A --to B --pictures <new.rgb>     the shots of [A, B), seconds of the file
+    python shots.py shots <recording> --from A --to B --fps F --pictures <new.rgb>     the shots of [A, B), seconds of the file
     python shots.py faces <pictures.rgb> --size 270x480                        the faces of pictures that are ready
 
 Prints one line of JSON and decides nothing: whoever asked proposes the window. `problem` is null, or says why no face was looked for: the cuts
@@ -23,6 +23,7 @@ from media import matte, media_tools  # noqa: E402
 from media.face_net import SIDE, FaceNet  # noqa: E402
 from media.weights import ModelMissing  # noqa: E402
 
+APART = 1 / 30        # the montage takes two points of a window only this far from each other, in seconds
 STEP = .25            # seconds between two looks inside a shot: someone who walks is not lost from one to the next
 _TIME = re.compile(r"\bpts_time:(-?\d+(?:\.\d*)?)")
 
@@ -55,14 +56,16 @@ def either(terms: list[str]) -> str:
 def looks(source: str, start: float, end: float, cuts: list[float], size: tuple[int, int], chain: list[str], frame: float):
     """(seconds, RGB) of the first and the last frame of each shot and of one every STEP between them, from a single decode."""
     firsts = ["isnan(prev_selected_t)", f"gte(t-prev_selected_t,{STEP})"]
-    # the frame that crosses an instant: the cut itself, and one and a half frames before it or before the end, which is the last of a shot
-    for at in [*cuts, *(c - 1.5 * frame for c in [*cuts, end])]:
+    # the frame that crosses an instant: the cut itself, and a little before it or before the end, which is the last of a shot. In a recording of
+    # 50 or 60 frames that one is not the very last: its point in the window has to be APART from the one of the next shot.
+    for at in [*cuts, *(c - .5 * frame - max(frame, APART) for c in [*cuts, end])]:
         firsts.append(f"gte(t,{at - start:.4f}-0.0005)*not(gte(prev_t,{at - start:.4f}-0.0005))")
-    with tempfile.TemporaryFile() as said:
+    with tempfile.TemporaryDirectory(prefix="clipforge-looks-") as work, open(Path(work) / "said.txt", "w+b") as said:
+        # In a file: with hundreds of cuts it is longer than a command line of Windows.
+        graph = Path(work) / "looks.ffgraph"
+        graph.write_text(",".join([f"select='{either(firsts)}'", "showinfo=checksum=0", *chain, f"scale={size[0]}:{size[1]}:flags=area", "format=rgb24"]), encoding="utf-8")
         run = subprocess.Popen(["ffmpeg", "-hide_banner", "-nostdin", "-nostats", "-v", "info", "-protocol_whitelist", "file",
-                                "-ss", f"{start:.4f}", "-t", f"{end - start:.4f}", "-i", source, "-an", "-vf",
-                                ",".join([f"select='{either(firsts)}'", "showinfo=checksum=0", *chain, f"scale={size[0]}:{size[1]}:flags=area", "format=rgb24"]),
-                                "-fps_mode", "passthrough", "-f", "rawvideo", "-"], stdout=subprocess.PIPE, stderr=said)
+                                "-ss", f"{start:.4f}", "-t", f"{end - start:.4f}", "-i", source, "-an", "-/filter:v", str(graph), "-fps_mode", "passthrough", "-f", "rawvideo", "-"], stdout=subprocess.PIPE, stderr=said)
         pictures, length = [], size[0] * size[1] * 3
         try:
             while len(data := run.stdout.read(length)) == length:
@@ -78,9 +81,11 @@ def looks(source: str, start: float, end: float, cuts: list[float], size: tuple[
     return list(zip(times, pictures))
 
 
-def shots(source: str, start: float, end: float, pictures: Path) -> dict:
+def shots(source: str, start: float, end: float, fps: float, pictures: Path) -> dict:
+    """`fps` is the rate of the recording when it was imported. The file is not asked: one that kept only some pieces has the clock of the
+    original with holes in it, and its average rate comes out tens of times lower."""
     info = media_tools.probe_source(source)
-    frame = 1 / (info.get("fps") or 30)
+    frame = 1 / fps
     cuts = [c for c in matte.detect_cuts(source, start, end) if start + frame / 2 < c < end - frame / 2]
     scale = SIDE / max(info["width"], info["height"])
     size = (round(info["width"] * scale / 2) * 2, round(info["height"] * scale / 2) * 2)
@@ -113,12 +118,13 @@ def main(argv: list[str] | None = None) -> None:
     one.add_argument("recording")
     one.add_argument("--from", dest="start", type=float, required=True)
     one.add_argument("--to", dest="end", type=float, required=True)
+    one.add_argument("--fps", type=float, required=True)
     one.add_argument("--pictures", type=Path, required=True, help="new file: the first, the middle and the last picture of each shot, in RGB")
     two = kinds.add_parser("faces")
     two.add_argument("pictures", type=Path)
     two.add_argument("--size", required=True, type=lambda text: tuple(int(v) for v in text.split("x")))
     args = parser.parse_args(argv)
-    answer = shots(args.recording, args.start, args.end, args.pictures) if args.kind == "shots" else faces(args.pictures, *args.size)
+    answer = shots(args.recording, args.start, args.end, args.fps, args.pictures) if args.kind == "shots" else faces(args.pictures, *args.size)
     print(json.dumps(answer, allow_nan=False, separators=(",", ":")))     # ASCII: whoever reads it may be on another code page
 
 

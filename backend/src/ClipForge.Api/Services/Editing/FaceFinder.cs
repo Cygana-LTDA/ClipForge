@@ -19,8 +19,9 @@ public sealed class FaceFinder(IExternalProcessRunner runner, IConfiguration? co
         RunAsync(["faces", pictures, "--size", $"{width}x{height}"], work, TimeSpan.FromSeconds(30), root => new FoundFaces(Problem(root),
             root.GetProperty("pictures").EnumerateArray().Select(Faces).ToArray()), ct);
 
-    internal Task<FoundShots> ShotsAsync(string source, decimal from, decimal to, string pictures, string work, CancellationToken ct) =>
-        RunAsync(["shots", source, "--from", Text(from), "--to", Text(to), "--pictures", pictures], work, TimeSpan.FromMinutes(2), root => new FoundShots(Problem(root),
+    /// <param name="fps">Of the recording when it was imported: a file that kept only some pieces no longer says it.</param>
+    internal Task<FoundShots> ShotsAsync(string source, double fps, decimal from, decimal to, string pictures, string work, CancellationToken ct) =>
+        RunAsync(["shots", source, "--from", Text(from), "--to", Text(to), "--fps", (fps > 0 ? fps : 30).ToString("0.####", CultureInfo.InvariantCulture), "--pictures", pictures], work, TimeSpan.FromMinutes(2), root => new FoundShots(Problem(root),
             root.GetProperty("width").GetInt32(), root.GetProperty("height").GetInt32(), root.GetProperty("pictureWidth").GetInt32(), root.GetProperty("pictureHeight").GetInt32(),
             root.GetProperty("shots").EnumerateArray().Select(shot => new FoundShot(shot.GetProperty("start").GetDouble(), shot.GetProperty("end").GetDouble(),
                 shot.GetProperty("looks").EnumerateArray().Select(look => new ShotLook(look.GetProperty("seconds").GetDouble(), Faces(look.GetProperty("faces")))).ToArray())).ToArray()), ct);

@@ -39,7 +39,7 @@ public sealed class SourceShots(IDbContextFactory<AppDbContext> factory, IExtern
         {
             await slot.WaitAsync(ct);
             mine = true;
-            var found = await finder.ShotsAsync(project.SourcePath, from, to, Path.Combine(work, "quadros.rgb"), work, ct);
+            var found = await finder.ShotsAsync(project.SourcePath, project.Fps, from, to, Path.Combine(work, "quadros.rgb"), work, ct);
             var shots = found.Shots.Select((shot, index) => Describe(found, shot, index + 1, shape)).ToArray();
             return new(from, to, aspect, found.Problem, shots, Convert.ToBase64String(await SheetAsync(found, shots, shape, work, ct)));
         }

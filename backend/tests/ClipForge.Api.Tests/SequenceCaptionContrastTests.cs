@@ -65,6 +65,13 @@ public sealed partial class SequenceReviewTests
             Assert.All(map.Shots, shot => Assert.StartsWith("Rosto não conferido", shot.Message));
             Assert.Contains("--download", map.FacesProblem);
             Assert.Equal([0xFF, 0xD8], Convert.FromBase64String(map.Sheet)[..2]);
+
+            // A recording that kept only two pieces: the average rate of the file says 1.25 frames a second, and the cut near the start of the piece is still a cut.
+            var kept = Path.Combine(_root, "pedacos.mkv");
+            await _runner.RunAsync("ffmpeg", ["-v", "error", "-nostdin", "-f", "lavfi", "-i", "color=white:s=108x192:r=30:d=60,drawbox=c=0x202020:t=fill:enable='gte(t,58.3)',select='lt(t,.5)+gte(t,58)'",
+                "-fps_mode", "passthrough", "-c:v", "libx264", "-preset", "ultrafast", kept], default);
+            var pieces = await finder.ShotsAsync(kept, 30, 58, 60, Path.Combine(_root, "pedacos.rgb"), _root, default);
+            Assert.Equal([58, 58.3], pieces.Shots.Select(shot => Math.Round(shot.Start, 2)));
         }
         finally { Environment.SetEnvironmentVariable("CLIPFORGE_YUNET_MODEL", null); }
 
