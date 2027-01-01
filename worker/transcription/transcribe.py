@@ -9,6 +9,7 @@ import re
 import sys
 import threading
 import time
+import wave
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -136,13 +137,47 @@ def in_stretches(model, audio: str, groups: list[list[dict]], hotwords: str, opt
 SAMPLE_RATE = 16_000
 
 
-def voice_in(samples) -> list[float]:
+def sound_of(audio: str):
+    """The number of samples of a recording and a function that reads a piece of it.
+
+    The API always sends a WAV as Whisper hears it, so a piece comes from the file: hours of sound do not fit in memory next to the
+    model. Any other file, given by hand, is decoded whole."""
+    import numpy as np
+
+    try:
+        with wave.open(audio) as file:
+            if (file.getnchannels(), file.getsampwidth(), file.getframerate()) == (1, 2, SAMPLE_RATE):
+                def read(first: int, last: int):
+                    with wave.open(audio) as file:
+                        file.setpos(first)
+                        return np.frombuffer(file.readframes(last - first), np.int16).astype(np.float32) / 32768
+                return file.getnframes(), read
+    except (wave.Error, EOFError):
+        pass
+    from faster_whisper.audio import decode_audio
+    samples = decode_audio(audio, sampling_rate=SAMPLE_RATE)
+    return len(samples), lambda first, last: samples[first:last]
+
+
+# The detector remembers what it just heard, so each block starts a minute before: in 43 minutes of speech one word of 6,548 moved,
+# by one frame, from where the whole at once put it. With 10 s, four did, one of them by 0.2 s.
+VOICE_BLOCK_FRAMES = 18_750      # 10 minutes
+VOICE_WARM_UP_FRAMES = 1_875
+
+
+def voice_in(read, first: int, last: int) -> list[float]:
     """The chance of a voice in each frame of `spoken_words.FRAME_SECONDS`, by the detector that comes with faster-whisper."""
     import numpy as np
     from faster_whisper.vad import get_vad_model
 
     size = round(SAMPLE_RATE * spoken_words.FRAME_SECONDS)
-    return np.asarray(get_vad_model()(np.pad(samples, (0, -len(samples) % size)))).reshape(-1).tolist()
+    chances: list[float] = []
+    for at in range(first, last, VOICE_BLOCK_FRAMES * size):
+        begin = max(first, at - VOICE_WARM_UP_FRAMES * size)
+        part = read(begin, min(last, at + VOICE_BLOCK_FRAMES * size))
+        heard = np.asarray(get_vad_model()(np.pad(part, (0, -len(part) % size)))).reshape(-1)
+        chances.extend(heard[(at - begin) // size:].tolist())
+    return chances
 
 
 def words_of(segment, whole_numbers: bool) -> list[dict]:
@@ -173,20 +208,19 @@ def named(pipeline, source, words: list[dict], names: str, options: dict, progre
 
 def heard_again(pipeline, audio: str, retake: dict, model: str, options: dict, names: str = "") -> dict:
     """The transcript that exists with only the pieces asked for heard again, each alone."""
-    from faster_whisper.audio import decode_audio
-
     document = json.loads(Path(retake["transcript"]).read_text(encoding="utf-8"))
-    samples = decode_audio(audio, sampling_rate=SAMPLE_RATE)
+    length, read = sound_of(audio)
     words = [word for segment in document["segments"] for word in segment.get("words") or []]
     done = []
     for at, piece in enumerate(retake["pieces"]):
-        first, last, start, end = spoken_words.span(words, piece["start"], piece["end"], len(samples) / SAMPLE_RATE)
-        part = samples[round(start * SAMPLE_RATE):round(end * SAMPLE_RATE)]
+        first, last, start, end = spoken_words.span(words, piece["start"], piece["end"], length / SAMPLE_RATE)
+        begin, finish = round(start * SAMPLE_RATE), round(end * SAMPLE_RATE)
+        part = read(begin, finish)
         heard = [word for segment in moved(pipeline.transcribe(part, **options)[0], start) for word in words_of(segment, True)]
         if last > first and not heard:
             raise ValueError(f"O modelo {model} não ouviu fala de {piece['start']:.2f} a {piece['end']:.2f} s, onde a transcrição tem palavras. Nada mudou.")
         heard = named(pipeline, part, sorted(heard, key=lambda word: word["start"]), names, options)
-        heard = spoken_words.starts_at_the_voice(heard, voice_in(part), start)
+        heard = spoken_words.starts_at_the_voice(heard, voice_in(read, begin, finish), start)
         words[first:last] = spoken_words.within(heard, start, end)
         done.append({**piece, "model": model, "wordsBefore": last - first, "wordsAfter": len(heard), **({"names": names} if names else {})})
         report_progress("transcribing", (at + 1) * 99.5 / len(retake["pieces"]))
@@ -334,10 +368,6 @@ def main() -> int:
         print(json.dumps({"ok": True, "segments": len(document["segments"]), "words": len(words), "language": document.get("language")}))
         return 0
     source = str(audio)
-    if args.recording:
-        # Read once, for Whisper and for the voice detector: hours of sound do not fit twice.
-        from faster_whisper.audio import decode_audio
-        source = decode_audio(source, sampling_rate=SAMPLE_RATE)
     if stretches and args.sequential:
         whole = len(model.hf_tokenizer.encode(" " + hint).ids) <= HINT_TOKENS
         generated, info = in_stretches(model, str(audio), [stretches] if whole else hint_groups(stretches), args.hotwords.strip(), options)
@@ -368,7 +398,8 @@ def main() -> int:
     report_progress("finalizing", 100, 0)
     if all_words:
         if args.recording:
-            all_words = spoken_words.starts_at_the_voice(all_words, voice_in(source))
+            length, read = sound_of(source)
+            all_words = spoken_words.starts_at_the_voice(all_words, voice_in(read, 0, length))
         segments = segments_from_words(all_words)
         all_words = [word for segment in segments for word in segment["words"]]
     else:

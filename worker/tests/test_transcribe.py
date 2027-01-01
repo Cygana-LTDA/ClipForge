@@ -1,11 +1,18 @@
 import json
 import sys
+import wave
 from types import SimpleNamespace
 
 import pytest
 
 from transcription import install_model, spoken_words, transcribe
 from transcription.transcribe import captions_from_words, join_words, report_progress, segments_from_words, srt_time
+
+
+def silence(path, seconds):
+    with wave.open(str(path), "wb") as file:
+        file.setparams((1, 2, transcribe.SAMPLE_RATE, 0, "NONE", ""))
+        file.writeframes(bytes(round(seconds * transcribe.SAMPLE_RATE) * 2))
 
 
 def test_srt_time():
@@ -64,10 +71,15 @@ def test_transcript_segments_order_overlapping_batched_words_chronologically():
     assert [word["start"] for word in flattened] == [648.14, 648.74]
 
 
-@pytest.mark.parametrize(("options", "engine", "batch"), [([], "batch", 8), (["--sequential", "--local-files-only"], "model", 1)])
+@pytest.mark.parametrize(("options", "engine", "batch"), [
+    ([], "batch", 8), (["--sequential", "--local-files-only"], "model", 1), (["--recording", "--names", "Zorba"], "batch", 8)])
 def test_the_pass_without_the_batch_and_the_model_that_is_only_local(tmp_path, monkeypatch, capsys, options, engine, batch):
     calls = {}
-    word = SimpleNamespace(word=" Pronto.", start=0.0, end=0.5, probability=0.9)
+    recording = "--recording" in options
+
+    def said(settings):
+        texts = [" $5", ",000", " Zorba" if settings["hotwords"] else " zurba"]
+        return [SimpleNamespace(word=text, start=at * 0.5, end=(at + 1) * 0.5, probability=0.9) for at, text in enumerate(texts)]
 
     class Engine:
         name = "model"
@@ -78,8 +90,8 @@ def test_the_pass_without_the_batch_and_the_model_that_is_only_local(tmp_path, m
 
         def transcribe(self, audio, **settings):
             calls.update(engine=self.name, settings=settings)
-            segment = SimpleNamespace(start=0.0, end=0.5, text=" Pronto.", words=[word])
-            return iter([segment]), SimpleNamespace(language="pt", language_probability=1.0, duration=0.6)
+            segment = SimpleNamespace(start=0.0, end=1.5, text=" Pronto.", words=said(settings))
+            return iter([segment]), SimpleNamespace(language="pt", language_probability=1.0, duration=1.5)
 
     class Batch(Engine):
         name = "batch"
@@ -87,14 +99,19 @@ def test_the_pass_without_the_batch_and_the_model_that_is_only_local(tmp_path, m
     monkeypatch.setitem(sys.modules, "faster_whisper", SimpleNamespace(WhisperModel=Engine, BatchedInferencePipeline=Batch, download_model=lambda name, **_: tmp_path))
     for name in ("model.bin", "config.json", "tokenizer.json"):
         (tmp_path / name).touch()
-    (tmp_path / "fala.wav").write_bytes(b"RIFF")
+    silence(tmp_path / "fala.wav", 1.5)
+    monkeypatch.setattr(transcribe, "voice_in", lambda read, first, last: [0.05 if 1.0 <= at * 0.032 < 1.28 else 0.9 for at in range(len(read(first, last)) // 512)])
     monkeypatch.setattr(sys, "argv", ["transcribe.py", "--audio", str(tmp_path / "fala.wav"), "--output-dir", str(tmp_path), "--language", "pt", *options])
 
     assert transcribe.main() == 0
 
-    assert (calls["engine"], calls["local"], calls["model"]) == (engine, bool(options), str(tmp_path) if options else "small")
-    assert ("batch_size" in calls["settings"]) == (not options)
-    assert json.loads((tmp_path / "transcript.json").read_text(encoding="utf-8"))["processing"]["batchSize"] == batch
+    assert (calls["engine"], calls["local"], calls["model"]) == (engine, engine == "model", str(tmp_path) if engine == "model" else "small")
+    assert ("batch_size" in calls["settings"]) == (engine == "batch")
+    document = json.loads((tmp_path / "transcript.json").read_text(encoding="utf-8"))
+    assert document["processing"]["batchSize"] == batch
+    # Only a recording has its numbers joined, its names written right and its words moved to the voice.
+    assert [(word["text"], word["start"]) for segment in document["segments"] for word in segment["words"]] == (
+        [("$5,000", 0.0), ("Zorba", 1.28)] if recording else [("$5", 0.0), (",000", 0.5), ("zurba", 1.0)])
 
 
 @pytest.mark.parametrize("partial", [False, True])
@@ -187,8 +204,8 @@ def test_a_word_starts_when_the_voice_comes_back_and_never_after_its_end(name, w
 
 
 def test_hearing_a_piece_again_changes_only_its_words(tmp_path, monkeypatch):
-    monkeypatch.setitem(sys.modules, "faster_whisper.audio", SimpleNamespace(decode_audio=lambda audio, sampling_rate: [0] * 10 * sampling_rate))
-    monkeypatch.setattr(transcribe, "voice_in", lambda samples: [0.9] * (len(samples) // 512))
+    silence(tmp_path / "fala.wav", 10)
+    monkeypatch.setattr(transcribe, "voice_in", lambda read, first, last: [0.9] * ((last - first) // 512))
     old = [{"start": float(at), "end": at + 1.0, "text": text, "probability": 1} for at, text in enumerate(["um", "dois", "treis", "quatro", "cinco"])]
     (tmp_path / "old.json").write_text(json.dumps({"language": "pt", "duration": 10, "processing": {"model": "small"}, "segments": [{"words": old}]}), encoding="utf-8")
     said = [SimpleNamespace(word=" três,", start=0.1, end=0.9, probability=1), SimpleNamespace(word=" quatro", start=0.9, end=2.4, probability=1)]
@@ -199,7 +216,7 @@ def test_hearing_a_piece_again_changes_only_its_words(tmp_path, monkeypatch):
         return iter([SimpleNamespace(start=0.0, end=2.4, text="", words=said)]), None
 
     retake = {"transcript": str(tmp_path / "old.json"), "pieces": [{"start": 2.5, "end": 3.5}]}
-    document = transcribe.heard_again(SimpleNamespace(transcribe=hear), "fala.wav", retake, "medium", {"hotwords": None}, "Zorba")
+    document = transcribe.heard_again(SimpleNamespace(transcribe=hear), str(tmp_path / "fala.wav"), retake, "medium", {"hotwords": None}, "Zorba")
 
     assert heard == [2.0, 2.0]                                # the two words the piece touches, whole, and again for the names
     words = [word for segment in document["segments"] for word in segment["words"]]
@@ -209,7 +226,7 @@ def test_hearing_a_piece_again_changes_only_its_words(tmp_path, monkeypatch):
         {"start": 2.5, "end": 3.5, "model": "medium", "wordsBefore": 2, "wordsAfter": 2, "names": "Zorba"}]}
     said.clear()
     with pytest.raises(ValueError, match="não ouviu fala"):
-        transcribe.heard_again(SimpleNamespace(transcribe=hear), "fala.wav", retake, "medium", {"hotwords": None})
+        transcribe.heard_again(SimpleNamespace(transcribe=hear), str(tmp_path / "fala.wav"), retake, "medium", {"hotwords": None})
 
 
 @pytest.mark.parametrize(("plain", "told", "expected"), [

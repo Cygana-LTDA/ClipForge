@@ -39,7 +39,7 @@ public sealed class WhisperNarrationTranscriber(TranscriptService transcripts, I
     : INarrationTranscriber
 {
     public const string PortugueseLanguage = "pt";
-    private const string LargerModel = "medium";
+    private const string LargerModel = WhisperSelection.LargerModel;
     private const string SmallerModel = "small";
 
     public WhisperSelection Select(string profileLanguage) => SelectFor(configuration, profileLanguage, installed);

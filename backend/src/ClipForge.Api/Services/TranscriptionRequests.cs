@@ -33,7 +33,7 @@ public sealed class TranscriptionBusyException() : InvalidOperationException(
 /// <summary>Turns a request into a queued job (docs/index.html#transcricao).</summary>
 public sealed class TranscriptionRequests(IDbContextFactory<AppDbContext> factory)
 {
-    public const string SecondModel = "medium";
+    public const string SecondModel = WhisperSelection.LargerModel;
 
     // Whisper keeps about 220 tokens of a hint, and the longer it is, the more speech the pass with the names skips: a name said
     // there stays as it was heard. So the list must be short.

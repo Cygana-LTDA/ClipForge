@@ -477,7 +477,10 @@ public sealed record WhisperSelection(string Model, string Language, bool Sequen
     /// The memory of a job of this model, when it is not the one of its row in the machine's table (measured for the small one):
     /// medium int8 took 2.6 GB with the script as the hint and 2.3 GB checking the voice, from 102 s of speech on.
     /// </summary>
-    internal static double? RamMiB(string model) => model == "medium" ? 2700 : null;
+    internal static double? RamMiB(string model) => model == LargerModel ? 2700 : null;
+
+    /// <summary>The model for what the small one hears badly: a narration in Portuguese, and the pieces of a recording heard again.</summary>
+    internal const string LargerModel = "medium";
 
     public string NotInstalledMessage => NotInstalled("a narração nunca baixa modelos sozinha");
 
