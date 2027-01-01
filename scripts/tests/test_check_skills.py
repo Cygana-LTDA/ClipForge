@@ -523,6 +523,44 @@ def test_a_route_is_taught_by_its_verb_and_its_address(tmp_path, without, missin
     assert found == missing
 
 
+def test_a_route_that_says_what_it_is_for_needs_no_skill(tmp_path):
+    record = "/api/demos GET\n  para que serve: Lista as demonstrações.\n  responde Ok Demo[]\n\n/api/demos POST\n  para que serve:\n  responde Ok Demo\n"
+    found = check_skills.Checker(make_code(make_repo(tmp_path), skills_catalog.ROUTES, record)).run()
+    assert len(found) == 1 and "[untaught]" in found[0] and "POST /api/demos" in found[0]
+
+
+# --- a route that a Skill names and the API does not have -----------------------------------------
+
+EXPLAINED = "\n".join(f"{line}\n  para que serve: Frase.\n" for line in [*ROUTES.splitlines()[1:], "/api/fontes/{nome} GET", "/api/filmes/{id:guid}/quadros/{n:int} GET"])
+
+
+@pytest.mark.parametrize("line, wrong", [
+    ("Use `/api/demos/{id}/apagar` no fim.", "/api/demos/{id}/apagar"),
+    ("| Apagar | `DELETE /api/demos` |", "DELETE /api/demos (esse endereço só aceita GET, POST)"),
+    ("`GET` ou `PUT` `http://127.0.0.1:5187/api/demos/{id}`", "PUT /api/demos/{id} (esse endereço só aceita DELETE, GET)"),
+    ("`GET /api/demos/recentes` traz as novas.", "GET /api/demos/recentes"),
+    ("Peça `POST …/pausar`.", "POST …/pausar"),
+    ("Em `/demos/{id}/cancel` ou `…/pausar`, à escolha.", "…/pausar"),
+    ("Abra `/demos/{id}/trechos`.", "/demos/{id}/trechos"),
+    ('Invoke-RestMethod "$api/demos/$($d.id)/trechos" -Method Post', "POST /demos/$($d.id)/trechos"),
+])
+def test_a_skill_that_names_a_route_that_does_not_exist_fails(tmp_path, line, wrong):
+    repo = make_code(make_repo(tmp_path, skill=f"{SKILL}\n{line}\n"), skills_catalog.ROUTES, EXPLAINED)
+    found = check_skills.Checker(repo).run()
+    assert len(found) == 1 and f"[route] rota que a API não tem: {wrong}. As que" in found[0]
+
+
+@pytest.mark.parametrize("line", [
+    *(f"`POST /api/demos/{name}/cancel`" for name in ("{demoId}", "{id:guid}", "<id da demo>", "$id", "$($d.id)", "…", "ID", ":id", "0d4f7a52-5d1e-4d0b-9a35-2f1c6b8e4a10")),
+    "Tudo fica sob `/api/filmes/{id}`; `…/cancel` para.", "Base: http://127.0.0.1:5187/api.", "`GET /api/demos?limite=3`.", "`GET /filmes/{id}/quadros/12` e `GET /fontes/Exo%202`",
+    "`GET http://127.0.0.1:5187/api/health` e `GET /openapi/v1.json`", "`GET, POST /demos`", "Na área `/filmes/{id}/…`, tudo.", "`POST D/{id}/cancel`",
+    # what may be something else: a page, a file, a place in a document, the API of another site
+    "`/editor/{id}`, `/historias/<nome>/video.py`, `…/layers/j/props`, `/pausar`", "`GET https://example.org/api/users`",
+])
+def test_an_address_that_exists_or_that_may_be_something_else_passes(tmp_path, line):
+    assert rules(make_code(make_repo(tmp_path, skill=f"{SKILL}\n{line}\n"), skills_catalog.ROUTES, EXPLAINED)) == []
+
+
 @pytest.mark.parametrize("text, fails", [
     ("Veja também `tools/faz.py`.", True),
     ("Veja também `tools/faz.py`.\nOutra frase, comprida, sobre um assunto qualquer.", True),
