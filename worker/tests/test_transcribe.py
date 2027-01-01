@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from transcription import install_model, transcribe
+from transcription import install_model, spoken_words, transcribe
 from transcription.transcribe import captions_from_words, join_words, report_progress, segments_from_words, srt_time
 
 
@@ -37,6 +37,13 @@ def test_word_captions_are_short_and_follow_real_timestamps():
 
 def test_word_joining_repairs_punctuation_spacing():
     assert join_words([{"text": "$100"}, {"text": ",000"}, {"text": "world"}, {"text": "-class"}]) == "$100,000 world-class"
+    # In a recording the pieces of a number are one word, from the start of the first to the end of the last; nothing else is joined.
+    pieces = [" $100", ",000", ".", " 24", "-hour", " 7", " ,5", " up", ",3"]
+    segment = SimpleNamespace(words=[SimpleNamespace(word=text, start=at / 10, end=at / 10 + 0.1, probability=1 - at / 10) for at, text in enumerate(pieces)])
+    joined = transcribe.words_of(segment, True)
+    assert [word["text"] for word in joined] == ["$100,000", ".", "24", "-hour", "7", ",5", "up", ",3"]
+    assert joined[0] == {"start": 0.0, "end": 0.2, "text": "$100,000", "probability": 0.9}
+    assert [word["text"] for word in transcribe.words_of(segment, False)] == [text.strip() for text in pieces]      # a narration keeps them
 
 
 def test_caption_never_starts_with_attached_punctuation():
@@ -158,3 +165,63 @@ def test_each_stretch_gets_its_own_text_and_one_unlike_it_is_heard_again_in_halv
         ("um", 0), ("dois", 1), ("tres", 2), ("quatro", 25), ("cinco", 26), ("seis", 32), ("sete", 33)]
     assert asked == [(25, "Lotus, Um, dois tres."), (15, "Lotus, quatro cinco seis sete"), (15, "Lotus"), (7, "Lotus, quatro cinco"), (8, "Lotus, seis sete")]
     assert (info.duration, info.language) == (40, "pt")
+
+
+@pytest.mark.parametrize(("name", "words", "voice", "expected"), [
+    # Each frame of `voice` is 32 ms: s silence, v voice, d doubt.
+    ("the pause is at the start of the word", [(0.0, 0.64)], "s" * 10 + "v" * 10, [(0.32, 0.64)]),
+    ("the word before still sounds", [(0.0, 0.64)], "vvvv" + "s" * 8 + "v" * 8, [(0.384, 0.64)]),
+    ("a consonant closes the mouth", [(0.0, 0.64)], "v" * 6 + "s" * 5 + "v" * 9, [(0.0, 0.64)]),
+    ("the detector only doubts", [(0.0, 0.64)], "d" * 10 + "v" * 10, [(0.0, 0.64)]),
+    ("the voice is of the next word", [(0.0, 0.3), (0.5, 0.8)], "s" * 16 + "v" * 10, [(0.0, 0.3), (0.5, 0.8)]),
+    ("a few hundredths", [(0.0, 0.1), (0.26, 0.64)], "v" + "s" * 9 + "v" * 10, [(0.0, 0.1), (0.26, 0.64)]),
+    ("a whole word in the pause goes to right before the voice", [(0.3, 0.8), (0.8, 1.28)], "s" * 30 + "v" * 10, [(0.76, 0.96), (0.96, 1.28)]),
+    ("the voice never comes", [(0.0, 0.64)], "s" * 20, [(0.0, 0.64)]),
+])
+def test_a_word_starts_when_the_voice_comes_back_and_never_after_its_end(name, words, voice, expected):
+    chances = [{"s": 0.05, "d": 0.4, "v": 0.9}[frame] for frame in voice]
+    for offset in (0.0, 100.0):                          # a piece of the video has its own sound, and the times of the whole
+        spoken = [{"start": start + offset, "end": end + offset, "text": "x", "probability": 1} for start, end in words]
+        fixed = spoken_words.starts_at_the_voice(spoken, chances, offset)
+        assert [(round(word["start"] - offset, 3), round(word["end"] - offset, 3)) for word in fixed] == expected, name
+
+
+def test_hearing_a_piece_again_changes_only_its_words(tmp_path, monkeypatch):
+    monkeypatch.setitem(sys.modules, "faster_whisper.audio", SimpleNamespace(decode_audio=lambda audio, sampling_rate: [0] * 10 * sampling_rate))
+    monkeypatch.setattr(transcribe, "voice_in", lambda samples: [0.9] * (len(samples) // 512))
+    old = [{"start": float(at), "end": at + 1.0, "text": text, "probability": 1} for at, text in enumerate(["um", "dois", "treis", "quatro", "cinco"])]
+    (tmp_path / "old.json").write_text(json.dumps({"language": "pt", "duration": 10, "processing": {"model": "small"}, "segments": [{"words": old}]}), encoding="utf-8")
+    said = [SimpleNamespace(word=" três,", start=0.1, end=0.9, probability=1), SimpleNamespace(word=" quatro", start=0.9, end=2.4, probability=1)]
+    heard = []
+
+    def hear(part, **options):
+        heard.append(len(part) / transcribe.SAMPLE_RATE)
+        return iter([SimpleNamespace(start=0.0, end=2.4, text="", words=said)]), None
+
+    retake = {"transcript": str(tmp_path / "old.json"), "pieces": [{"start": 2.5, "end": 3.5}]}
+    document = transcribe.heard_again(SimpleNamespace(transcribe=hear), "fala.wav", retake, "medium", {"hotwords": None}, "Zorba")
+
+    assert heard == [2.0, 2.0]                                # the two words the piece touches, whole, and again for the names
+    words = [word for segment in document["segments"] for word in segment["words"]]
+    assert [words[0], words[1], words[4]] == [old[0], old[1], old[4]]
+    assert [(word["text"], word["start"], word["end"]) for word in words[2:4]] == [("três,", 2.1, 2.9), ("quatro", 2.9, 4.0)]
+    assert document["processing"] == {"model": "small", "retakes": [
+        {"start": 2.5, "end": 3.5, "model": "medium", "wordsBefore": 2, "wordsAfter": 2, "names": "Zorba"}]}
+    said.clear()
+    with pytest.raises(ValueError, match="não ouviu fala"):
+        transcribe.heard_again(SimpleNamespace(transcribe=hear), "fala.wav", retake, "medium", {"hotwords": None})
+
+
+@pytest.mark.parametrize(("plain", "told", "expected"), [
+    ("eu vi a zurba, ontem", "eu vi a Zorba. ontem", "eu vi a Zorba, ontem"),                                         # only the letters
+    ("um dois tres quatro zorbba cinco", "Zorba cinco", "um dois tres quatro Zorba cinco"),                    # the pass that skipped speech
+    ("eu acho que era isso", "eu Zorba isso", "eu acho que era isso"),                                            # a name nobody said
+    ("ele disse sim agora", "ele falou sim agora mesmo Zorba", "ele disse sim agora"),                            # what is not a name stays
+    ("no beko azul", "no Beco Azul", "no Beco azul"),
+])
+def test_the_names_correct_the_spelling_and_never_take_or_add_a_word(plain, told, expected):
+    def words(text, late=0.0):
+        return [{"start": at + late, "end": at + late + 0.9, "text": word, "probability": 0.5} for at, word in enumerate(text.split())]
+
+    fixed = spoken_words.with_names(words(plain), words(told, 0.3), ["Zorba", " Beco Azul"])
+    assert fixed == words(expected)                      # the times are those of the plain pass

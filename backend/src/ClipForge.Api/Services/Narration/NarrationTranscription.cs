@@ -57,12 +57,6 @@ public sealed class WhisperNarrationTranscriber(TranscriptService transcripts, I
         return new(model, PortugueseLanguage, LocalOnly: true);
     }
 
-    /// <summary>
-    /// The memory of a job of this model, when it is not the one of its row in the machine's table (measured for the small one):
-    /// medium int8 took 2.6 GB with the script as the hint and 2.3 GB checking the voice, from 102 s of speech on.
-    /// </summary>
-    internal static double? RamMiB(string model) => model == LargerModel ? 2700 : null;
-
     public IReadOnlyList<WhisperSelection> Attempts(string profileLanguage, IReadOnlyList<string> script) =>
         AttemptsFor(Select(profileLanguage), script);
 

@@ -1039,8 +1039,11 @@
 
 /api/projects/{id:guid}/transcribe POST
   endereço id: Guid
+  corpo request: TranscribeRequest?
+  aceita application/json TranscribeRequest
   responde Accepted JobDto
   responde BadRequest { error: string? }
+  responde Conflict { error: string? }
   responde NotFound
 
 /api/projects/{id:guid}/transcript GET
@@ -2176,7 +2179,7 @@ ProductionHumanGate { kind: string; revisionId: Guid }
 ProductionRevisionDetail { id: Guid; number: int; brief: ProductionBrief; status: string; createdAt: DateTimeOffset; artifact: ProductionArtifact }
 ProductionState { id: Guid; status: string; stageStatus: string; createdAt: DateTimeOffset; updatedAt: DateTimeOffset; currentRevisionId: Guid; approvedRevisionId: Guid?; brief: ProductionBrief; capabilities: ProductionCapabilities; pendingHumanGate: ProductionHumanGate?; contract: string; version: int; stage: string }
 ProjectDeletionResult { name: string; removedClips: int; filesRemoved: bool; warning: string? }
-ProjectDetailsDto { id: Guid; name: string; originalFileName: string; durationSeconds: double; width: int; height: int; fps: double; videoCodec: string; audioCodec: string?; hasAudio: bool; fileSizeBytes: long; hasTranscript: bool; createdAt: DateTimeOffset; originalCreator: string; sourceReference: string; authorizationType: string; authorizationNotes: string; clips: ClipDto[] }
+ProjectDetailsDto { id: Guid; name: string; originalFileName: string; durationSeconds: double; width: int; height: int; fps: double; videoCodec: string; audioCodec: string?; hasAudio: bool; fileSizeBytes: long; hasTranscript: bool; createdAt: DateTimeOffset; originalCreator: string; sourceReference: string; authorizationType: string; authorizationNotes: string; transcriptNames: string[]; clips: ClipDto[] }
 ProjectDto { id: Guid; name: string; originalFileName: string; durationSeconds: double; width: int; height: int; fps: double; videoCodec: string; audioCodec: string?; hasAudio: bool; fileSizeBytes: long; hasTranscript: bool; createdAt: DateTimeOffset; clips: ClipDto[] }
 PromoteCandidateRequest { subtitlesEnabled: bool; captionStyle: string; captionStyleOptions: CaptionStyleOptions?; appearance: ClipAppearance? }
 ProposedControl { name: string; value: double; reason: string; confidence: double }
@@ -2401,6 +2404,8 @@ TimelineTemplate { document: TimelineDocument; sceneSpans: TimelineSceneSpan[] }
 TimelineVideoFile { absolutePath: string; sha256: string }
 TrackMix { gain: double; pan: double; muted: bool; voice: VoiceFinish? às vezes }
 TranscribeNarrationRequest { actor: ProductionActor?; e mais nada }
+TranscribePiece { startSeconds: double; endSeconds: double }
+TranscribeRequest { names: string[]?; pieces: TranscribePiece[]?; model: string? }
 TrendsCollectionInput { region: string?; e mais nada }
 TrendsCollectionStatus { scheduleEnabled: bool; regions: string[]; intervalMinutes: int }
 TrimSegment { segmentId: Guid; fromFrame: long?; toFrame: long?; words: WordRange?; gap: string }

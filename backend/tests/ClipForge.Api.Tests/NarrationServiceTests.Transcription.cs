@@ -109,6 +109,7 @@ public sealed partial class NarrationServiceTests
                 { Stretches = [new(Guid.Empty, "Um disco.", 0, 1.5)] });
             await transcripts.TranscribeAsync(audio, root.FullName, Ct, whisper: new("small", "pt", Hint: "Um disco."));
             await transcripts.TranscribeAsync(audio, root.FullName, Ct, whisper: new("small", "pt", Unprompted: true) { MostWindows = 4 });
+            await transcripts.TranscribeAsync(audio, root.FullName, Ct, whisper: new("medium", "en") { Recording = true, Names = ["Zorba", "Beco Azul"], Retake = new("velha.json", [new(1, 2.5)]) });
 
             var hints = Path.Combine(root.FullName, "hints.json");
             // A long script in the command line would keep Windows from starting the worker.
@@ -116,6 +117,10 @@ public sealed partial class NarrationServiceTests
             Assert.Equal("""[{"text":"Um disco.","start":0,"end":1.5}]""", File.ReadAllText(hints));
             Assert.Equal(["--batch-size", "8", "--hotwords", "Lotus, Um disco."], runner.Calls[1][^4..]);
             Assert.Equal(["--batch-size", "4", "--hotwords", ""], runner.Calls[2][^4..]);
+            // Only a recording asks for its words to be corrected: the calls of a narration, above, never do.
+            var retake = Path.Combine(root.FullName, "retake.json");
+            Assert.Equal(["--hotwords", "Lotus", "--recording", "--names", "Zorba, Beco Azul", "--retake", retake], runner.Calls[3][^7..]);
+            Assert.Equal("""{"transcript":"velha.json","pieces":[{"start":1,"end":2.5}]}""", File.ReadAllText(retake));
         }
         finally { root.Delete(recursive: true); }
     }
