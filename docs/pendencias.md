@@ -105,6 +105,14 @@ intervalo e arrastar a janela no celular. (PRO S37)
 96. **Uma ideia dos agentes, que ele não pediu.** Importar só um trecho de um arquivo do computador, sem transcrever a live
     inteira (PRO S38). Fazer?
 97. **Som do clipe feito num pedido só.** Ninguém ouviu `artifacts/melhorias-ondas/clipes-3/clipe-num-pedido.mp4` (35 s). Está bom?
+285. **Os cinco clipes do Beast Games refeitos.** A correção do som nas emendas, da janela e da legenda foi medida, e ninguém viu nem ouviu. Estão em
+    `artifacts/clipes-beast-games-refeitos/`. Dizer se estão bons. Onde o corte salta para outro ponto do episódio, e não só continua, ainda pode
+    haver até 33 ms de silêncio, porque o fim pedido é respeitado.
+286. **Nomes do vídeo e «ouvir de novo» na tela (decisão do usuário).** A transcrição já aceita os nomes do vídeo e refaz só um trecho com um modelo
+    maior, mas só pela API (`docs/index.html#transcricao`). Na tela faltam o campo de nomes, o botão para ouvir de novo um trecho, a contagem de palavras
+    antes e depois, e o aviso de que já há uma transcrição em andamento. Fazer?
+287. **Transcrição: o que falta.** Fala baixa, que o detector de voz não ouve, continua com a legenda adiantada («Because», no Beast Games). Os nomes
+    alongam a transcrição em perto de metade. Falta conferir num vídeo em português, num episódio inteiro e numa live de horas.
 
 ## Áudio
 
@@ -333,6 +341,8 @@ relato de quem produziu.
 
 ### Fila e testes
 
+288. **Trabalho pequeno com a memória cheia (decisão do usuário).** Com a memória no limite, a fila segura até um trabalho de 50 MiB, e a prévia de um clipe espera o
+    jogo fechar. Proposta: deixar passar um por vez, de até 256 MiB, se sobrar ao menos 1 GB livre. Muda a regra para a máquina toda. Fazer?
 45. **Testes de sequência e de montagem: o que sobrou.** Falta o desfoque em tamanho menor, que muda um pouco o tom do fundo e não
     foi aprovado. Guardar o resultado do FFmpeg e
     conferir o plano do anúncio sem gerar vídeo ficaram de fora.
@@ -477,6 +487,8 @@ cada uma, está em `artifacts/historias/shiva-hd-por-dentro/dificuldades-e-melho
     legenda continuam certos, e original de 30 ou 60 não tem isso. Exportar na cadência do original é reforma grande: o documento salvo guarda posições em
     quadros de 30, e mudam o contrato, a prévia (27 arquivos de `frontend/src/sequence`), os gráficos do motor, que só existem a 30, o B-roll, o
     reenquadramento e as variantes. Retomar se um clipe desses parecer travado. (`SequenceDocument.cs`: `FrameRate`)
+289. **Legenda ao esticar: `breakBefore` fora do trecho.** Uma palavra pedida para começar bloco, e que está fora do trecho na hora do pedido, não é lembrada
+    quando o trecho é esticado até ela. (`SequenceCaptionRest.cs`)
 154. **Grupo e vínculo: o que falta.** A Edição não tem grupo nem vínculo: título, imagem e trecho se movem cada um por si.
 155. **Padrões: o que falta.** O `motion.pattern` não repete a `ui.progress-bar`: as cópias dividiriam o mesmo recorte interno, e
     a barra precisa antes de uma versão com um recorte para cada cópia. E a Edição não tem padrões.
