@@ -14,7 +14,20 @@ internal static class ProjectUpload
     // Looking for the project, giving the original its name and writing the row are one step: two equal requests at once make one project.
     private static readonly SemaphoreSlim Placing = new(1, 1);
 
+    /// <summary>The disk may fill in the temporary folder of the system, where a big form is kept while it is read, or here, in the write and in the move.</summary>
     internal static async Task<IResult> ReceiveAsync(HttpRequest request, AppPaths paths, MediaService media, IDbContextFactory<AppDbContext> factory,
+        IConfiguration config, CancellationToken ct)
+    {
+        try { return await MakeAsync(request, paths, media, factory, config, ct); }
+        catch (IOException error) when (FullDisk.Stopped(error))
+        {
+            // A browser that is still sending some gigabytes loses the connection before it reads an early answer, and shows a failure of the network.
+            await request.Body.CopyToAsync(Stream.Null, ct);
+            return ApiError.Result(StatusCodes.Status422UnprocessableEntity, "disk_full", "Falta espaço em disco para receber este vídeo. Libere espaço e envie de novo.");
+        }
+    }
+
+    private static async Task<IResult> MakeAsync(HttpRequest request, AppPaths paths, MediaService media, IDbContextFactory<AppDbContext> factory,
         IConfiguration config, CancellationToken ct)
     {
         if (!request.HasFormContentType) return ApiError.Invalid("Envie o vídeo como multipart/form-data.", "invalid_content_type");

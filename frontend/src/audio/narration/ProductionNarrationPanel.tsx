@@ -52,16 +52,16 @@ function NarrationReviewDialog({ target, onClose, onConfirm }: {
   </dialog>
 }
 
-function JobStatus({ job, locked, onCancel }: { job: NarrationJob; locked: boolean; onCancel: () => void }) {
+function JobStatus({ job, stopping = false, locked, onCancel }: { job: NarrationJob; stopping?: boolean; locked: boolean; onCancel: () => void }) {
   return <div className="production-media-item">
     <div className="production-media-heading">
-      <strong>{jobLabels[job.status] ?? job.status}</strong>
+      <strong>{stopping ? jobLabels.cancelling : jobLabels[job.status] ?? job.status}</strong>
       <time dateTime={job.createdAt}>{dateTimeFormat.format(new Date(job.createdAt))}</time>
     </div>
     {narrationJobActive(job) && <label className="production-media-progress">Progresso <progress value={job.progress} max={100} /> {job.progress}%</label>}
     <JobWaitReason jobId={job.id} status={job.status} />
     {job.errorMessage && <p role={job.status === 'failed' ? 'alert' : 'status'}>{job.errorMessage}</p>}
-    {(job.status === 'queued' || job.status === 'running') && <button type="button" className="production-button is-danger" disabled={locked} onClick={onCancel}>Cancelar geração</button>}
+    {!stopping && (job.status === 'queued' || job.status === 'running') && <button type="button" className="production-button is-danger" disabled={locked} onClick={onCancel}>Cancelar geração</button>}
   </div>
 }
 
@@ -330,6 +330,8 @@ export default function ProductionNarrationPanel({ projectId, language = 'en', r
 
   const activeJob = state?.jobs.find(narrationJobActive)
   const activeId = activeJob?.id
+  // A cancelled job stays `running` until its program stops, and `canGenerate` already takes another. Only one is ever still wanted, the newest.
+  const stopping = (job: NarrationJob) => narrationJobActive(job) && (!!state?.capabilities.canGenerate || job !== activeJob)
   // The Whisper pass runs after the narration job; keep polling until its transcript is published.
   const transcribing = transcriptionActive(state?.currentRevision?.transcript)
   useEffect(() => {
@@ -448,18 +450,18 @@ export default function ProductionNarrationPanel({ projectId, language = 'en', r
           if (state.scriptRevisionId) void run({ key: crypto.randomUUID(), operation: { action: 'profile', expectedScriptRevisionId: state.scriptRevisionId, ...profile } })
         }} />}
       <GenerationForm key={`${state.scriptRevisionId}:${state.currentRevisionId}:${latestJob?.id ?? ''}`} projectId={projectId} state={state}
-        disabled={locked || !state.capabilities.canGenerate || !!activeJob} onGenerate={generation => void run({ key: crypto.randomUUID(), operation: { ...generation, action: 'generate' } })} />
+        disabled={locked || !state.capabilities.canGenerate} onGenerate={generation => void run({ key: crypto.randomUUID(), operation: { ...generation, action: 'generate' } })} />
       {/* The API only takes a choice for the narration of the approved script, said by the voice it already has. */}
       {revision && revision.scriptRevisionId === state.scriptRevisionId && <NarrationTakes key={revision.id} projectId={projectId} revision={revision}
-        seeds={pref?.document.seed != null} disabled={locked || !state.capabilities.canGenerate || !!activeJob}
+        seeds={pref?.document.seed != null} disabled={locked || !state.capabilities.canGenerate}
         onGenerate={generation => void run({ key: crypto.randomUUID(), operation: { ...generation, action: 'generate' } })} />}
       {latestJob && <div className="production-media-group">
         <h3>Tarefas de narração</h3>
-        <JobStatus job={activeJob ?? latestJob} locked={disabled || busy} onCancel={() => void cancel(activeJob ?? latestJob)} />
+        <JobStatus job={activeJob ?? latestJob} stopping={stopping(activeJob ?? latestJob)} locked={disabled || busy} onCancel={() => void cancel(activeJob ?? latestJob)} />
         {state.jobs.length > 1 && <details className="production-media-collapse">
           <summary>Histórico de tarefas</summary>
           <ul className="production-media-list">{state.jobs.filter(job => job.id !== (activeJob ?? latestJob).id).map(job => <li key={job.id}>
-            <JobStatus job={job} locked onCancel={() => undefined} />
+            <JobStatus job={job} stopping={stopping(job)} locked onCancel={() => undefined} />
           </li>)}</ul>
         </details>}
       </div>}

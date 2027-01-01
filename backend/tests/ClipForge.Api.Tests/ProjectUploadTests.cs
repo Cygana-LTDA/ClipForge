@@ -1,7 +1,9 @@
 using System.Net;
 using System.Text.Json;
 using ClipForge.Api.Services;
+using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace ClipForge.Api.Tests;
@@ -81,6 +83,47 @@ public sealed class ProjectUploadTests : IDisposable
         api.Ffprobe = _ => Task.FromResult(Video);
         Assert.Equal((HttpStatusCode.Created, id), await ProjectAsync(Other));
         await AssertOnlyTheFirstAsync(Other);
+    }
+
+    /// <summary>The errors of Windows for a disk without space, in each place that may fill: reading the form, writing the file and what comes after it.</summary>
+    [Theory]
+    [InlineData("form", 0x70)]
+    [InlineData("file", 0x27)]
+    [InlineData("after", 0x70)]
+    public async Task A_full_disk_asks_for_space_and_leaves_nothing(string place, int windowsError)
+    {
+        var full = new IOException(@"segredo em C:\Users\alguem", unchecked((int)0x80070000) | windowsError);
+        if (place == "after") api.Ffprobe = _ => throw full;
+        var body = new FillsTheDisk(place == "form" ? full : null);
+        var context = new DefaultHttpContext { RequestServices = api.Services, Request = { Method = "POST", ContentType = "multipart/form-data; boundary=x", Body = body } };
+        if (place != "form")
+            context.Request.Form = new FormCollection(new() { ["authorizationConfirmed"] = "true", ["requestId"] = id.ToString() },
+                new FormFileCollection { new FormFile(new FillsTheDisk(place == "file" ? full : null), 0, First.Length, "file", "gravacao.mp4") });
+        using var answer = new MemoryStream();
+        context.Response.Body = answer;
+
+        var result = await ProjectUpload.ReceiveAsync(context.Request, paths, api.Services.GetRequiredService<MediaService>(), api.Database,
+            api.Services.GetRequiredService<IConfiguration>(), CancellationToken.None);
+        await result.ExecuteAsync(context);
+
+        var error = JsonElement.Parse(answer.ToArray());
+        Assert.Equal((422, "disk_full", "Falta espaço em disco para receber este vídeo. Libere espaço e envie de novo."),
+            (context.Response.StatusCode, error.GetProperty("code").GetString(), error.GetProperty("error").GetString()));
+        // A browser only reads the answer after it sent everything.
+        Assert.Equal(body.Length, body.Position);
+        Assert.False(Directory.Exists(paths.Project(id)));
+        Assert.Empty(Directory.GetFiles(Path.GetDirectoryName(paths.Project(id))!));
+    }
+
+    /// <summary>The bytes of the video, with the error of the disk in the first read: for who copies it, the same as in the write.</summary>
+    private sealed class FillsTheDisk(IOException? full) : MemoryStream(First)
+    {
+        private IOException? full = full;
+
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken ct = default) => Fail() ?? base.ReadAsync(buffer, ct);
+        public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken ct) => Fail()?.AsTask() ?? base.ReadAsync(buffer, offset, count, ct);
+        public override Task CopyToAsync(Stream destination, int bufferSize, CancellationToken ct) => Fail()?.AsTask() ?? base.CopyToAsync(destination, bufferSize, ct);
+        private ValueTask<int>? Fail() => Interlocked.Exchange(ref full, null) is { } error ? ValueTask.FromException<int>(error) : null;
     }
 
     private async Task AssertOnlyTheFirstAsync(byte[]? bytes = null)
