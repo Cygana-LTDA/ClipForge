@@ -222,10 +222,12 @@ internal static class EditorActivityEndpoints
         var group = endpoints.MapGroup("/api/editor-activity");
         group.MapPost("/events", (HttpRequest request, EditorActivityService activity, CancellationToken ct) =>
             ProductionEditorialHttp.WithBodyAsync<EditorActivityEventsRequest>(request,
-                async input => Results.Ok(await activity.RecordAsync(input, ct)), ct)).Accepts<EditorActivityEventsRequest>("application/json");
+                async input => Results.Ok(await activity.RecordAsync(input, ct)), ct))
+            .WithSummary("Registra o que a pessoa fez num editor da tela, para medir o tempo de trabalho. Agente não precisa usar.").Accepts<EditorActivityEventsRequest>("application/json");
         group.MapGet("/report", (string? surface, Guid projectId, int? idleSeconds, string? format, EditorActivityService activity, CancellationToken ct) =>
             ProductionEditorialHttp.ReadAsync(() => activity.ReportAsync(surface, projectId, idleSeconds, ct),
                 report => format == "text"
-                    ? Results.Text(EditorActivityService.ToText(report), "text/plain", Encoding.UTF8) : Results.Ok(report)));
+                    ? Results.Text(EditorActivityService.ToText(report), "text/plain", Encoding.UTF8) : Results.Ok(report)))
+            .WithSummary("Mostra o tempo ativo e as correções feitas por uma pessoa num projeto, em JSON ou texto.");
     }
 }
