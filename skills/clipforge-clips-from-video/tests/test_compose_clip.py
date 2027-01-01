@@ -31,7 +31,7 @@ def clip(monkeypatch, tmp_path):
         path = request.full_url.split("/sequence")[1]
         sent.append((path, body))
         if path == "":
-            answer = {"currentRevisionId": history[0]["id"], "history": history}
+            answer = {"currentRevisionId": run.current, "history": history}
         elif path == "/capabilities":
             answer = {"montage": {"maxStills": 2}}
         elif path.startswith("/montage/preview/frames"):
@@ -45,10 +45,11 @@ def clip(monkeypatch, tmp_path):
             if path.endswith("apply"):
                 saved = next((item for item in history if item["requestId"] == body["requestId"]), None)
                 if saved is None:
-                    if body["expectedCurrentRevisionId"] not in (None, history[0]["id"]):
+                    if body["expectedCurrentRevisionId"] not in (None, run.current):
                         raise urllib.error.HTTPError(request.full_url, 409, "", {}, io.BytesIO(b'{"error": "A sequencia mudou."}'))
-                    saved = {"id": "r" * len(history), "parentRevisionId": history[0]["id"], "requestId": body["requestId"]}
+                    saved = {"id": "r" * len(history), "parentRevisionId": run.current, "requestId": body["requestId"]}
                     history.insert(0, saved)
+                    run.current = saved["id"]
                 answer["revision"] = {"id": saved["id"], "number": 2 + len(saved["id"])}
             elif body["expectedCurrentRevisionId"] not in (None, "atual"):
                 answer["stale"] = {"currentRevisionId": "atual", "message": "Gravar será recusado."}
@@ -71,7 +72,7 @@ def clip(monkeypatch, tmp_path):
         file = tmp_path / "clipe.json"
         file.write_text(json.dumps(document), encoding="utf-8")
         return module.main([str(file), "--project-id", PROJECT, *extra])
-    run.history = history
+    run.history, run.current, run.module = history, "atual", module
     return run, sent, tmp_path
 
 
@@ -113,6 +114,15 @@ def test_frames_and_the_file_come_from_the_saved_version(clip, capsys):
     assert [path for path, _ in sent if "frames" in path] == ["/montage/preview/frames?frames=0,30", "/montage/preview/frames?frames=59"]
     printed = capsys.readouterr().out
     assert "aviso volume: o volume ficou em -15,17 LUFS, e o pedido era -14" in printed
+    assert "subir o alvo só piora o pico" in printed
+    # What the line tells to try is what moves that case: the ceiling, the range of the gain, or the limiter itself.
+    low = {"profile": {"targetLufs": -14, "toleranceLufs": 1, "maxTruePeakDbtp": -1.5}, "measuredAfter": {"integratedLufs": -17},
+           "afterCheck": {"withinLoudness": False, "withinPeak": True}}
+    for cause, said, never in (({"limit": {"reason": "true-peak", "shortfallLu": 3}}, '"limiter": true', "gainDb"),
+                               ({"limit": {"reason": "gain-range", "shortfallLu": 3}}, "volume.gainDb", "limiter"),
+                               ({"limiterApplied": True}, "targetLufs 1 ou 2 dB", "não muda nada")):
+        line, = run.module.volume_warnings({**low, **cause})
+        assert said in line and never not in line and "perto de -17" in line
     assert "aviso volume: o pico ficou em -0,46 dBTP, acima do teto de -1,5" in printed
     assert sorted(path.name for path in (folder / "q").iterdir()) == ["v3-00000.png", "v3-00030.png", "v3-00059.png"]
     assert (folder / "a.mp4").read_bytes().endswith(b"audio-level/mp4?download=true")
@@ -134,6 +144,13 @@ def test_an_old_version_is_said_and_only_replaced_when_asked(clip, capsys):
     assert [item["id"] for item in run.history] == ["r", "atual"] and "já é deste documento" in capsys.readouterr().out
     run({**old, "name": "Outro"}, "--apply", "--replace-current")
     assert [(item["id"], item["parentRevisionId"]) for item in run.history[:2]] == [("rr", "r"), ("r", "atual")]
+    # Back to «atual» on the screen: the same request would only get «r» back, which is not the current version, and write nothing.
+    run.current = "atual"
+    run(old, "--apply", "--replace-current")
+    assert (run.history[0]["id"], run.history[0]["parentRevisionId"], run.current) == ("rrr", "atual", "rrr")
+    assert "gravado por cima" in capsys.readouterr().out
+    run(old, "--apply", "--replace-current")
+    assert len(run.history) == 4 and "já é deste documento" in capsys.readouterr().out
     with pytest.raises(SystemExit):
         run(old, "--replace-current")
 
