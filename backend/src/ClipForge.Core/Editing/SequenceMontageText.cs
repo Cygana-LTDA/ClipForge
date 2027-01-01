@@ -5,7 +5,8 @@ public static partial class SequenceMontage
 {
     private sealed partial class Compiler
     {
-        private int Speech(MontageSegment segment, string field, Guid id, decimal start, decimal end)
+        /// <param name="start">As asked, like <paramref name="end"/>: a seam that went to the frame grid did not change which words are of each side.</param>
+        private int Speech(MontageSegment segment, string field, Guid id, decimal start, decimal end, AssemblySegment entry)
         {
             var own = segment.Captions;
             if (montage.Captions is not { } common)
@@ -19,7 +20,7 @@ public static partial class SequenceMontage
                     Problem("transcript", "A legenda exige a transcrição: o tempo de cada palavra vem dela.");
                 return 0;
             }
-            var spoken = transcript.Words.Where(word => word.StartSeconds >= start && word.EndSeconds <= end).ToArray();
+            var spoken = transcript.Words.Where(word => SequenceSeams.Inside(entry, word) is not null).ToArray();
             if (own?.Enabled == false) return spoken.Length;
             // A cut through a word takes it out of the caption. A word the transcript only grazes says nothing worth a note.
             foreach (var word in transcript.Words.Where(word => word.StartSeconds < end && word.EndSeconds > end && end - word.StartSeconds >= .1m ||
@@ -34,9 +35,12 @@ public static partial class SequenceMontage
             }
             var texts = spoken.Where(word => replacements.ContainsKey(word.Index)).Select(word => new CaptionWordText(word.Index, replacements[word.Index])).ToArray();
             usedReplacements.UnionWith(texts.Select(item => item.WordIndex));
+            var breaks = spoken.Select(word => word.Index).Where(word => common.BreakBefore?.Contains(word) == true).ToArray();
+            usedBreaks.UnionWith(breaks);
             transcripts[operations.Count] = transcript;
             Add($"{field}.captions", new WordCaptions(id, transcript.RevisionId, transcript.ContentHash, own?.MaxWords ?? common.MaxWords ?? 0,
-                Position: own?.Position, Texts: texts.Length == 0 ? null : texts));
+                Position: own?.Position, Texts: texts.Length == 0 ? null : texts,
+                EndAtSentence: common.EndAtSentence == true ? true : null, BreakBefore: breaks.Length == 0 ? null : breaks));
             var style = own?.Style ?? common.Style;
             var highlight = own?.Highlight ?? common.Highlight;
             if (style is not null || highlight is not null)
@@ -49,6 +53,9 @@ public static partial class SequenceMontage
             if (captions is null) return;
             if (captions.MaxWords is null) Problem($"{field}.maxWords", $"Diga quantas palavras aparecem por vez, de 1 a {SequenceWordCaptions.MaxWordsPerBlock}.");
             Check(captions.MaxWords, captions.Style, captions.Highlight, field);
+            for (var i = 0; i < (captions.BreakBefore?.Length ?? 0); i++)
+                if (captions.BreakBefore![i] is not { } word || word < 0 || context.Transcript is { } transcript && word >= transcript.Words.Count)
+                    Problem($"{field}.breakBefore[{i}]", "Informe o índice de uma palavra da transcrição.");
         }
 
         private void Captions(MontageSegmentCaptions? captions, string field)

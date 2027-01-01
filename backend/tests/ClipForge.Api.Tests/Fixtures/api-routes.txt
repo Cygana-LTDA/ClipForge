@@ -1931,7 +1931,7 @@ AssemblyFade { inFrames: long; outFrames: long }
 AssemblyOperation { op=split: SplitSegment; op=trim: TrimSegment; op=extend: ExtendSegment; op=move: MoveSegment; op=insert: InsertSegment; op=delete: DeleteSegment; op=add-track: AddTrack; op=route: RouteSegment; op=fade: SetFade; op=captions: SetCaptions; op=put-caption: PutCaption; op=layout-caption: LayoutCaption; op=delete-caption: DeleteCaption; op=word-captions: WordCaptions; op=finish-video: SetVideoFinish; op=zoom: ZoomSegment; op=finish-audio: SetAudioFinish; op=finish-text: SetTextFinish; op=mix-track: SetTrackMix; op=put-broll: PutBroll; op=delete-broll: DeleteBroll; op=put-graphics: PutGraphics; op=delete-graphics: DeleteGraphics; op=put-title: PutTitle; op=delete-title: DeleteTitle; op=put-music: PutMusic; op=delete-music: DeleteMusic; op=fast-fade: SetFastFade; op=grade-sequence: SetSequenceGrade; op=undo: UndoAssembly; op=redo: RedoAssembly }
 AssemblyResult { revision: SequenceRevisionInfo?; document: SequenceDocument; diff: AssemblyDiff; zoomPreviews: AssemblyZoomPreview[]? às vezes; captionPreviews: AssemblyCaptionPreview[]? às vezes; warnings: SequenceTextWarning[]? às vezes }
 AssemblyRoute { trackId: string; fade: AssemblyFade? }
-AssemblySegment { input: SequenceSegmentInput; startFrame: long; video: AssemblyRoute?; audio: AssemblyRoute?; captionsEnabled: bool; wordSelection: WordRange?; videoFinish: TimedFinish<VideoFinish>? às vezes; audioFinish: TimedFinish<AudioFinish>? às vezes; textFinish: TimedFinish<TextFinish>? às vezes; fastFade: bool? às vezes; rest: SegmentRest? às vezes; length: long às vezes só entra; endFrame: long às vezes só entra }
+AssemblySegment { input: SequenceSegmentInput; startFrame: long; video: AssemblyRoute?; audio: AssemblyRoute?; captionsEnabled: bool; wordSelection: WordRange?; videoFinish: TimedFinish<VideoFinish>? às vezes; audioFinish: TimedFinish<AudioFinish>? às vezes; textFinish: TimedFinish<TextFinish>? às vezes; fastFade: bool? às vezes; rest: SegmentRest? às vezes; seams: SegmentSeam[]? às vezes; length: long às vezes só entra; endFrame: long às vezes só entra }
 AssemblyTrack { id: string; kind: string; name: string; mix: TrackMix? às vezes }
 AssemblyTranscriptInfo { id: Guid; contentHash: string; wordCount: int; isCurrent: bool }
 AssemblyWord { index: int; startSeconds: decimal; endSeconds: decimal; text: string }
@@ -2076,7 +2076,7 @@ LocalSourceRequest { requestId: Guid; path: string?; name: string?; authorizatio
 LocalVisualAssetInput { title: string?; creator: string?; sourceUrl: string?; license: string?; licenseUrl: string?; accessedAt: DateOnly; authorization: string?; authorized: bool; restrictions: string?; reviewFlags: string[]?; actor: ProductionActor?; e mais nada }
 ManualOpportunityInput { term: string?; region: string?; language: string?; actor: ProductionActor?; sourceUrl: string?; observedAt: string?; e mais nada }
 MaskGap { startFrame: long obrigatório; endFrame: long obrigatório; reason: string obrigatório; e mais nada }
-MontageCaptions { maxWords: int?; style: FinishType?; highlight: CaptionHighlight?; replace: MontageWordText[]? }
+MontageCaptions { maxWords: int?; style: FinishType?; highlight: CaptionHighlight?; replace: MontageWordText[]?; endAtSentence: bool? às vezes; breakBefore: int?[]? às vezes }
 MontageKey { seconds: decimal?; value: double?; curve: string? }
 MontageLayout { kind: string?; background: string?; view: MontageView?; top: MontageView?; bottom: MontageView?; dividerY: int?; gap: int?; camera: MontageRect?; faceX: double?; cameraHeight: int?; game: MontageView?; allowCameraInGame: bool?; left: MontageView? às vezes; right: MontageView? às vezes; dividerX: int? às vezes; cameraWidth: int? às vezes; cameraSide: string? às vezes }
 MontageMusic { assetId: string?; gainDb: double?; startSeconds: decimal?; endSeconds: decimal?; fromSeconds: decimal?; fadeInFrames: int?; fadeOutFrames: int?; duckDb: double?; loop: bool? }
@@ -2268,6 +2268,7 @@ RouteSegment { segmentId: Guid; kind: string; trackId: string? obrigatório }
 SandboxPerformanceImportResult { batchId: Guid; observationCount: int; alreadyImported: bool; provider: string; synthetic: bool }
 SaveSequenceRequest { requestId: Guid; expectedCurrentRevisionId: Guid? obrigatório; name: string; segments: SequenceSegmentRequest[]; format: string?; original: PictureFit?; e mais nada }
 SegmentRest { startSeconds: decimal; endSeconds: decimal; video: AssemblyFade? às vezes; audio: AssemblyFade? às vezes; transition: FinishTransition? às vezes; wordSelection: WordRange? às vezes; captions: CaptionRest? às vezes; steps: SegmentStep[]? às vezes; forgot: ForgottenPart[]? às vezes }
+SegmentSeam { atSeconds: decimal obrigatório; askedSeconds: decimal obrigatório }
 SegmentStep { startSeconds: decimal; endSeconds: decimal; video: AssemblyFade? às vezes; audio: AssemblyFade? às vezes; transition: FinishTransition? às vezes; wordSelection: WordRange? às vezes; born: bool às vezes; rest: SegmentRest? às vezes }
 SelectEditRevisionRequest { revisionId: Guid; expectedCurrentRevisionId: Guid? }
 SelectSequenceRequest { revisionId: Guid; expectedCurrentRevisionId: Guid; e mais nada }
@@ -2448,7 +2449,7 @@ VisualScene { id: Guid; sectionId: Guid; sectionTitle: string; text: string; key
 VisualSceneSelectionView { id: Guid; assetId: Guid?; selectedAt: DateTimeOffset; reason: string? }
 VisualSelectionMutation { selection: VisualSceneSelectionView; replayed: bool }
 VoiceFinish { lowCut: int? às vezes; noise: int? às vezes; body: int? às vezes; clarity: int? às vezes; deEss: int? às vezes; compress: int? às vezes; clean: int? às vezes; isOn: bool às vezes só entra }
-WordCaptions { segmentId: Guid; transcriptRevisionId: Guid obrigatório; contentHash: string obrigatório; maxWords: int obrigatório; startWordIndex: int?; endWordIndex: int?; position: CaptionPosition?; texts: CaptionWordText[]? às vezes }
+WordCaptions { segmentId: Guid; transcriptRevisionId: Guid obrigatório; contentHash: string obrigatório; maxWords: int obrigatório; startWordIndex: int?; endWordIndex: int?; position: CaptionPosition?; texts: CaptionWordText[]? às vezes; endAtSentence: bool? às vezes; breakBefore: int[]? às vezes }
 WordRange { transcriptRevisionId: Guid obrigatório; contentHash: string obrigatório; startWordIndex: int obrigatório; endWordIndex: int obrigatório }
 YoutubeDownloadRequest { url: string; quality: string?; authorizationConfirmed: bool; authorizationType: string; authorizationNotes: string?; format: string; startSeconds: double?; endSeconds: double? }
 YoutubeMetadataRequest { url: string }

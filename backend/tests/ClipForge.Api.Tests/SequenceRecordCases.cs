@@ -168,7 +168,8 @@ internal static partial class SequenceRecordCases
                 ("opacity", [new(0, 0), new(6, 1)])))),
             Spoken(2, 5), new SetTextFinish(ids[2], new(CaptionStyle: new(Size: 80), Highlight: new("#FFE800", 1.2))),
             Spoken(3, 3, new(540, 700)), new SetTextFinish(ids[3], new(CaptionStyle: new(Size: 64, Box: true, Align: "left", X: 80), Highlight: new("#FFE800", 1.3))),
-            Spoken(4, 3, null, new CaptionWordText(3, "TERRA nova"), new CaptionWordText(2, "")),
+            // Four pieces of text in the block, the two of «TERRA nova» included.
+            Spoken(4, 4, null, new CaptionWordText(3, "TERRA nova"), new CaptionWordText(2, "")),
             new SetTextFinish(ids[4], new(CaptionStyle: new(Size: 92, Outline: 4, Shadow: 0, Weight: SequenceFinishing.HeavyWeight, Align: "right", X: 1000),
                 Highlight: new("#101010", 1.15, new("#FFD400", 14, 16, 4, 6, .12)))),
             Spoken(5, 1), new SetTextFinish(ids[5], new(CaptionStyle: new(Size: 110), Highlight: new("#FFFFFF", 1.25, new("#69FF47", 20, 18, 8, 5, .1, 6, .6)))),

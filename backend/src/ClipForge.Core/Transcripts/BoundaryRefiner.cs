@@ -57,19 +57,13 @@ public sealed class BoundaryRefiner : IBoundaryRefiner
         IReadOnlyList<TranscriptWordSnapshot> words,
         int index,
         double pauseSeconds) =>
-        index == 0 || IsSentenceEnd(words[index - 1].Text) ||
+        index == 0 || SentenceEnd.Is(words[index - 1].Text, words[index].Text) ||
         words[index].StartSeconds - words[index - 1].EndSeconds >= pauseSeconds;
 
     private static bool IsEndBoundary(
         IReadOnlyList<TranscriptWordSnapshot> words,
         int index,
         double pauseSeconds) =>
-        index == words.Count - 1 || IsSentenceEnd(words[index].Text) ||
+        index == words.Count - 1 || SentenceEnd.Is(words[index].Text, words[index + 1].Text) ||
         words[index + 1].StartSeconds - words[index].EndSeconds >= pauseSeconds;
-
-    private static bool IsSentenceEnd(string text)
-    {
-        var trimmed = text.TrimEnd();
-        return trimmed.EndsWith('.') || trimmed.EndsWith('!') || trimmed.EndsWith('?');
-    }
 }
