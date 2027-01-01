@@ -254,7 +254,8 @@ API_FOLDERS = {
     "Opportunities": ("OpportunityServiceTests",),
     "Radar": ("RadarStoreTests", "DownloadBatchServiceTests"),
     # the tests of these two are among the others of SequenceReviewTests, a class of 28 files
-    "Sources": ("AFileOfTheUserBecomesOneProject", "AReleaseNeverDeletesAFile", "AReleasedOriginalStillRenders", "TheRetentionMigrationOnlyAdds"),
+    "Sources": ("AFileOfTheUserBecomesOneProject", "AReleaseNeverDeletesAFile", "AReleasedOriginalStillRenders", "TheRetentionMigrationOnlyAdds",
+                "TheMontageAndTheReviewSayWhichColour", "OnlyChosenColoursAreMeasured"),
     "Timeline": ("TimelineServiceTests", "NarrativeRendererTests", "NarrativeParityTests", "PublicationArchiveTests"),
     "Publication": ("PublicationArchiveTests", "AccountVariant", "StreamHashParser", "SequencePiecesStoreTests", "AStretchThatFailsEndsTheJob", "AnInterruptedExportDoesOnly",
                     "CancellingOrRunningOutOfDisk", "EveryFrameAndEverySampleOfThePieces", "TheColorsOfAFullRangeOriginal", "TheCoverOfAHorizontalVariant"),
