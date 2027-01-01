@@ -1,7 +1,6 @@
 using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text;
-using ClipForge.Api.Data;
 using ClipForge.Api.Services.Audio;
 using ClipForge.Api.Services;
 using ClipForge.Api.Services.Editing;
@@ -26,10 +25,9 @@ public sealed class SequenceMusicAssetsTests : IDisposable
     public SequenceMusicAssetsTests()
     {
         paths = new(Path.Combine(folder, "data"));
-        var contexts = new Contexts(Path.Combine(paths.Root, "database", "music.db"));
+        var contexts = TestDatabase.New(Path.Combine(paths.Root, "database", "music.db"));
         using (var db = contexts.CreateDbContext())
         {
-            db.Database.EnsureCreated();
             db.Projects.Add(new() { Id = project, Name = "Tom", OriginalFileName = "fonte.mov", SourcePath = "fonte.mov", DurationSeconds = 1 });
             db.SaveChanges();
         }
@@ -133,10 +131,4 @@ public sealed class SequenceMusicAssetsTests : IDisposable
     }
 
     public void Dispose() => Directory.Delete(folder, recursive: true);
-
-    private sealed class Contexts(string path) : IDbContextFactory<AppDbContext>
-    {
-        public AppDbContext CreateDbContext() =>
-            new(new DbContextOptionsBuilder<AppDbContext>().UseSqlite($"Data Source={path};Pooling=False").Options);
-    }
 }

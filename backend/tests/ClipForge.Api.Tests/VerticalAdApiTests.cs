@@ -11,7 +11,6 @@ using ClipForge.Api.Services.VerticalAds;
 using ClipForge.Core.VerticalAds;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -615,13 +614,9 @@ internal sealed class VerticalAdSandbox : IAsyncDisposable
             ["VerticalAds:WorkspaceRoot"] = "artifacts/vertical-ad",
         });
         var paths = new AppPaths(Path.Combine(Root, "data"));
-        var connection = new SqliteConnectionStringBuilder
-        {
-            DataSource = Path.Combine(paths.Root, "database", "clipforge.db"), Pooling = false, ForeignKeys = true,
-        }.ToString();
         var services = builder.Services;
         services.AddSingleton(paths);
-        services.AddDbContextFactory<AppDbContext>(options => options.UseSqlite(connection));
+        services.AddSingleton<IDbContextFactory<AppDbContext>>(TestDatabase.New(Path.Combine(paths.Root, "database", "clipforge.db")));
         services.AddSingleton<IExternalProcessRunner, UnexpectedProcessRunner>();
         services.AddSingleton<MediaService>();
         services.AddSingleton<TranscriptService>();
@@ -639,8 +634,6 @@ internal sealed class VerticalAdSandbox : IAsyncDisposable
         services.AddHostedService(provider => provider.GetRequiredService<JobQueue>());
 
         var application = builder.Build();
-        await using (var db = await application.Services.GetRequiredService<IDbContextFactory<AppDbContext>>().CreateDbContextAsync())
-            await db.Database.MigrateAsync();
         application.MapVerticalAdEndpoints();
         application.MapJobEndpoints();
         await application.StartAsync();
@@ -738,7 +731,6 @@ internal sealed class VerticalAdSandbox : IAsyncDisposable
             await app.StopAsync();
             await app.DisposeAsync();
         }
-        SqliteConnection.ClearAllPools();
         foreach (var folder in new[] { root, outside }) TempFolder.Delete(folder.FullName);
     }
 

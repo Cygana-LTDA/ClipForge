@@ -295,6 +295,7 @@ public sealed class AnalysisExchangeServiceTests : IAsyncLifetime
     };
 }
 
+/// <summary>In memory, with the one connection that keeps it alive: there is no file for <see cref="TestDatabase"/> to copy.</summary>
 file sealed class TestExchangeDbFactory(DbContextOptions<AppDbContext> options) : IDbContextFactory<AppDbContext>
 {
     public AppDbContext CreateDbContext() => new(options);

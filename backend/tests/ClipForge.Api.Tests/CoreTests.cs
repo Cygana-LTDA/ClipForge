@@ -1,6 +1,5 @@
 using System.Text;
 using System.Text.Json;
-using ClipForge.Api.Data;
 using ClipForge.Api.Models;
 using ClipForge.Api.Services;
 using Microsoft.Data.Sqlite;
@@ -512,16 +511,15 @@ public sealed class PersistenceTests
         var file = Path.Combine(Path.GetTempPath(), $"clipforge-{Guid.NewGuid():N}.db");
         try
         {
-            var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlite($"Data Source={file}").Options;
-            await using (var db = new AppDbContext(options))
+            var database = TestDatabase.New(file);
+            await using (var db = database.CreateDbContext())
             {
-                await db.Database.EnsureCreatedAsync();
                 db.Projects.Add(new Project { Id = Guid.NewGuid(), Name = "Persistência", SourcePath = "video.mp4", OriginalFileName = "video.mp4" });
                 await db.SaveChangesAsync();
             }
-            await using (var db = new AppDbContext(options)) Assert.Equal("Persistência", (await db.Projects.SingleAsync()).Name);
+            await using (var db = database.CreateDbContext()) Assert.Equal("Persistência", (await db.Projects.SingleAsync()).Name);
         }
-        finally { SqliteConnection.ClearAllPools(); if (File.Exists(file)) File.Delete(file); }
+        finally { if (File.Exists(file)) File.Delete(file); }
     }
 
     [Fact]
@@ -530,14 +528,13 @@ public sealed class PersistenceTests
         var file = Path.Combine(Path.GetTempPath(), $"clipforge-unique-import-{Guid.NewGuid():N}.db");
         try
         {
-            var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlite($"Data Source={file}").Options;
-            await using (var setup = new AppDbContext(options)) { await setup.Database.MigrateAsync(); }
+            var database = TestDatabase.New(file);
             static Project Imported(string name) => new() { Id = Guid.NewGuid(), Name = name, OriginalFileName = "source.mp4", SourcePath = name + ".mp4", ExternalProvider = MediaProviders.Youtube, ExternalMediaId = "same-id" };
-            await using (var first = new AppDbContext(options)) { first.Projects.Add(Imported("first")); await first.SaveChangesAsync(); }
-            await using var second = new AppDbContext(options); second.Projects.Add(Imported("second"));
+            await using (var first = database.CreateDbContext()) { first.Projects.Add(Imported("first")); await first.SaveChangesAsync(); }
+            await using var second = database.CreateDbContext(); second.Projects.Add(Imported("second"));
             await Assert.ThrowsAsync<DbUpdateException>(() => second.SaveChangesAsync());
         }
-        finally { SqliteConnection.ClearAllPools(); if (File.Exists(file)) File.Delete(file); }
+        finally { if (File.Exists(file)) File.Delete(file); }
     }
 }
 
@@ -560,8 +557,8 @@ public sealed class TranscriptRevisionTests
                 """{"language":"en","duration":10,"wordTimestamps":true,"segments":[{"start":0,"end":2,"text":"First second","words":[{"start":1.0,"end":1.2,"text":"First"},{"start":0.99,"end":1.4,"text":"second"}]}]}""");
             await File.WriteAllTextAsync(rejectedJson,
                 """{"language":"en","duration":10,"wordTimestamps":true,"segments":[{"start":0,"end":2,"text":"First second","words":[{"start":1.0,"end":1.2,"text":"First"},{"start":0.9,"end":1.4,"text":"second"}]}]}""");
-            var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlite("Data Source=:memory:").Options;
-            var service = new TranscriptRevisionService(new TestDbContextFactory(options),
+            var database = new TestDatabase(":memory:");        // never opened: inspecting a file does not ask the database
+            var service = new TranscriptRevisionService(database,
                 new ConfigurationBuilder().Build(), NullLogger<TranscriptRevisionService>.Instance);
             var project = new Project { Id = Guid.NewGuid(), SourcePath = source, DurationSeconds = 10 };
 
@@ -600,8 +597,7 @@ public sealed class TranscriptRevisionTests
                 await command.ExecuteNonQueryAsync();
             }
 
-            var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlite($"Data Source={file}").Options;
-            await using var db = new AppDbContext(options);
+            await using var db = new TestDatabase(file).CreateDbContext();
             await db.Database.MigrateAsync();
 
             var migrations = (await db.Database.GetAppliedMigrationsAsync()).ToArray();
@@ -646,10 +642,9 @@ public sealed class TranscriptRevisionTests
             await File.WriteAllTextAsync(modernSrt, "1\n00:00:00,000 --> 00:00:01,000\nHello\n");
             await File.WriteAllTextAsync(legacySrt, "1\n00:00:00,000 --> 00:00:01,000\nHello\n");
 
-            var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlite($"Data Source={file}").Options;
-            await using (var db = new AppDbContext(options))
+            var database = TestDatabase.New(file);
+            await using (var db = database.CreateDbContext())
             {
-                await db.Database.MigrateAsync();
                 db.Projects.AddRange(
                     RevisionProject("Modern", source, modernJson, modernSrt),
                     RevisionProject("Legacy", source, legacyJson, legacySrt));
@@ -661,10 +656,10 @@ public sealed class TranscriptRevisionTests
                 ["Worker:WhisperModel"] = "small.en",
                 ["Worker:Language"] = "en"
             }).Build();
-            var service = new TranscriptRevisionService(new TestDbContextFactory(options), configuration, NullLogger<TranscriptRevisionService>.Instance);
+            var service = new TranscriptRevisionService(database, configuration, NullLogger<TranscriptRevisionService>.Instance);
             await service.BackfillExistingAsync(default);
 
-            await using var verification = new AppDbContext(options);
+            await using var verification = database.CreateDbContext();
             var revisions = await verification.TranscriptRevisions.Include(r => r.Project).OrderBy(r => r.Project.Name).ToListAsync();
             Assert.Equal(2, revisions.Count);
             var legacy = revisions[0]; var modern = revisions[1];
@@ -677,7 +672,7 @@ public sealed class TranscriptRevisionTests
                 legacy.Project, Guid.NewGuid(), legacyJson, legacySrt, true, default));
             Assert.Equal(2, await verification.TranscriptRevisions.CountAsync());
         }
-        finally { SqliteConnection.ClearAllPools(); Directory.Delete(folder, true); }
+        finally { Directory.Delete(folder, true); }
     }
 
     [Fact]
@@ -688,33 +683,33 @@ public sealed class TranscriptRevisionTests
         try
         {
             var source = Path.Combine(folder, "source.mp4"); await File.WriteAllBytesAsync(source, [1, 2, 3, 4]);
-            var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlite($"Data Source={file}").Options;
+            var database = TestDatabase.New(file);
             var project = RevisionProject("Promotion", source, null!, null!);
-            await using (var setup = new AppDbContext(options))
+            await using (var setup = database.CreateDbContext())
             {
-                await setup.Database.MigrateAsync(); setup.Projects.Add(project); await setup.SaveChangesAsync();
+                setup.Projects.Add(project); await setup.SaveChangesAsync();
             }
-            var service = new TranscriptRevisionService(new TestDbContextFactory(options), new ConfigurationBuilder().Build(), NullLogger<TranscriptRevisionService>.Instance);
+            var service = new TranscriptRevisionService(database, new ConfigurationBuilder().Build(), NullLogger<TranscriptRevisionService>.Instance);
             var paths = new List<(string Json, string Srt)>();
             for (var index = 1; index <= 2; index++)
             {
                 var json = Path.Combine(folder, $"revision-{index}.json"); var srt = Path.Combine(folder, $"revision-{index}.srt");
                 await File.WriteAllTextAsync(json, $$"""{"language":"en","duration":10,"wordTimestamps":true,"segments":[{"start":0,"end":1,"text":"Word{{index}}","words":[{"start":0,"end":1,"text":"Word{{index}}"}]}]}""");
                 await File.WriteAllTextAsync(srt, $"1\n00:00:00,000 --> 00:00:01,000\nWord{index}\n"); paths.Add((json, srt));
-                await using var db = new AppDbContext(options);
+                await using var db = database.CreateDbContext();
                 var trackedProject = await db.Projects.FindAsync(project.Id) ?? throw new InvalidOperationException();
                 var revision = await service.InspectAsync(trackedProject, Guid.NewGuid(), json, srt, true, default);
                 await TranscriptRevisionService.PromoteAsync(db, trackedProject, revision, default);
             }
 
-            await using var verification = new AppDbContext(options);
+            await using var verification = database.CreateDbContext();
             var revisions = (await verification.TranscriptRevisions.ToListAsync()).OrderBy(r => r.CreatedAt).ToList();
             var storedProject = await verification.Projects.FindAsync(project.Id);
             Assert.Equal(2, revisions.Count); Assert.Single(revisions, r => r.IsCurrent); Assert.False(revisions[0].IsCurrent); Assert.True(revisions[1].IsCurrent);
             Assert.Equal(paths[1].Json, storedProject!.TranscriptJsonPath); Assert.Equal(paths[1].Srt, storedProject.TranscriptSrtPath);
             Assert.All(paths, path => { Assert.True(File.Exists(path.Json)); Assert.True(File.Exists(path.Srt)); });
         }
-        finally { SqliteConnection.ClearAllPools(); Directory.Delete(folder, true); }
+        finally { Directory.Delete(folder, true); }
     }
 
     [Fact]
@@ -737,13 +732,11 @@ public sealed class TranscriptRevisionTests
             var jsonBefore = await File.ReadAllBytesAsync(currentJson);
             var srtBefore = await File.ReadAllBytesAsync(currentSrt);
 
-            var database = Path.Combine(root, "test.db");
-            var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlite($"Data Source={database}").Options;
+            var database = TestDatabase.New(Path.Combine(root, "test.db"));
             var projectId = Guid.NewGuid();
             var revisionId = Guid.NewGuid();
-            await using (var setup = new AppDbContext(options))
+            await using (var setup = database.CreateDbContext())
             {
-                await setup.Database.MigrateAsync();
                 setup.Projects.Add(new Project
                 {
                     Id = projectId,
@@ -768,9 +761,9 @@ public sealed class TranscriptRevisionTests
                 await setup.SaveChangesAsync();
             }
 
-            var service = new TranscriptRevisionService(new TestDbContextFactory(options),
+            var service = new TranscriptRevisionService(database,
                 new ConfigurationBuilder().Build(), NullLogger<TranscriptRevisionService>.Instance);
-            await using (var lookup = new AppDbContext(options))
+            await using (var lookup = database.CreateDbContext())
             {
                 var project = await lookup.Projects.AsNoTracking().SingleAsync();
                 await Assert.ThrowsAnyAsync<Exception>(() =>
@@ -783,7 +776,7 @@ public sealed class TranscriptRevisionTests
 
             Assert.Equal(jsonBefore, await File.ReadAllBytesAsync(currentJson));
             Assert.Equal(srtBefore, await File.ReadAllBytesAsync(currentSrt));
-            await using var verification = new AppDbContext(options);
+            await using var verification = database.CreateDbContext();
             var current = Assert.Single(await verification.TranscriptRevisions.Where(item => item.IsCurrent).ToListAsync());
             Assert.Equal(revisionId, current.Id);
             var projectAfter = await verification.Projects.SingleAsync();
@@ -792,7 +785,6 @@ public sealed class TranscriptRevisionTests
         }
         finally
         {
-            SqliteConnection.ClearAllPools();
             Directory.Delete(root, true);
         }
     }
@@ -1124,10 +1116,4 @@ file sealed class StubProcessRunner(
             ? (stream ?? run)(executable, materialized, ct)
             : streamWithCallbacks(executable, materialized, onStandardOutput, onStandardError, ct);
     }
-}
-
-file sealed class TestDbContextFactory(DbContextOptions<AppDbContext> options) : IDbContextFactory<AppDbContext>
-{
-    public AppDbContext CreateDbContext() => new(options);
-    public Task<AppDbContext> CreateDbContextAsync(CancellationToken cancellationToken = default) => Task.FromResult(CreateDbContext());
 }

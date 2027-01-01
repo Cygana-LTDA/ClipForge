@@ -1,5 +1,4 @@
 using System.Security.Cryptography;
-using ClipForge.Api.Data;
 using ClipForge.Api.Models;
 using ClipForge.Api.Services;
 using ClipForge.Api.Services.Narration;
@@ -10,7 +9,6 @@ using ClipForge.Api.Services.Scriptwriting;
 using ClipForge.Api.Services.Timeline;
 using ClipForge.Api.Services.VisualAssets;
 using ClipForge.Api.Services.NarrationVoices;
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
 namespace ClipForge.Api.Tests;
@@ -143,17 +141,13 @@ public sealed class TimelineServiceTests
     {
         private readonly DirectoryInfo root = Directory.CreateTempSubdirectory("clipforge-timeline-test-");
         private readonly AppPaths paths;
-        private readonly Factory factory;
+        private readonly TestDatabase factory;
         private readonly Probe probe = new();
 
         public TimelineSandbox()
         {
             paths = new AppPaths(Path.Combine(root.FullName, "data"));
-            var connection = new SqliteConnectionStringBuilder
-            {
-                DataSource = Path.Combine(paths.Root, "database", "clipforge.db"), Pooling = false, ForeignKeys = true,
-            };
-            factory = new Factory(new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection.ToString()).Options);
+            factory = TestDatabase.New(Path.Combine(paths.Root, "database", "clipforge.db"));
             Renderer = new FakeRenderer(paths);
         }
 
@@ -210,8 +204,6 @@ public sealed class TimelineServiceTests
 
         public async Task<Guid> SeedAsync()
         {
-            await using (var db = factory.CreateDbContext())
-                await db.Database.MigrateAsync(Ct);
             var clock = TimeProvider.System;
             var production = new ProductionProjectService(factory, new ProductionArtifactStore(paths), clock);
             var brief = (await production.CreateAsync(new(new("Timeline Test", "en", "Viewers", "16:9", 30), null), "project", Ct)).Detail;
@@ -265,11 +257,6 @@ public sealed class TimelineServiceTests
         }
 
         public void Dispose() => root.Delete(recursive: true);
-    }
-
-    private sealed class Factory(DbContextOptions<AppDbContext> options) : IDbContextFactory<AppDbContext>
-    {
-        public AppDbContext CreateDbContext() => new(options);
     }
 
     private sealed class FakeRenderer(AppPaths paths) : INarrativeRenderer

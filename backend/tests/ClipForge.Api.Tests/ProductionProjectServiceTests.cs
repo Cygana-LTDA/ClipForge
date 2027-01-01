@@ -1,10 +1,8 @@
 using System.Security.Cryptography;
 using System.Text.Json;
-using ClipForge.Api.Data;
 using ClipForge.Api.Models;
 using ClipForge.Api.Services;
 using ClipForge.Api.Services.Production;
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
 namespace ClipForge.Api.Tests;
@@ -19,7 +17,7 @@ public sealed class ProductionProjectServiceTests
     {
         using var store = new TestStore();
         var ct = CancellationToken.None;
-        await store.MigrateAsync(ct);
+        TestDatabase.New(store.DatabasePath);
         async Task<JsonElement> ArtifactAsync(ProductionDetail detail) =>
             JsonDocument.Parse(await File.ReadAllBytesAsync(Path.Combine(store.Paths.Root, detail.Revisions[0].Artifact.Path), ct)).RootElement;
 
@@ -42,7 +40,7 @@ public sealed class ProductionProjectServiceTests
     {
         using var store = new TestStore();
         var ct = CancellationToken.None;
-        await store.MigrateAsync(ct);
+        TestDatabase.New(store.DatabasePath);
         var created = await store.OpenService().CreateAsync(new(Brief, Agent), "create", ct);
         var id = created.Detail.Id;
         var firstId = created.Detail.CurrentRevisionId;
@@ -119,7 +117,7 @@ public sealed class ProductionProjectServiceTests
     {
         using var store = new TestStore();
         var ct = CancellationToken.None;
-        await store.MigrateAsync(ct);
+        TestDatabase.New(store.DatabasePath);
         var service = store.OpenService();
         var initial = (await service.CreateAsync(new(Brief, null), "create", ct)).Detail;
         var next = (await service.CreateRevisionAsync(initial.Id, new(Brief, initial.CurrentRevisionId, null), "revise", ct)).Detail;
@@ -149,7 +147,7 @@ public sealed class ProductionProjectServiceTests
     {
         using var store = new TestStore();
         var ct = CancellationToken.None;
-        await store.MigrateAsync(ct);
+        TestDatabase.New(store.DatabasePath);
         var results = await Task.WhenAll(
             Task.Run(() => store.OpenService().CreateAsync(new(Brief, Agent), "shared", ct), ct),
             Task.Run(() => store.OpenService().CreateAsync(new(Brief, Agent), "shared", ct), ct));
@@ -179,7 +177,7 @@ public sealed class ProductionProjectServiceTests
         var projectId = Guid.NewGuid();
         var revisionId = Guid.NewGuid();
         var clipId = Guid.NewGuid();
-        await using (var historical = new AppDbContext(TestStore.Options(source)))
+        await using (var historical = new TestDatabase(source).CreateDbContext())
         {
             await historical.Database.MigrateAsync("20261115220052_AddResourceAwarePipeline", ct);
             // Today's model writes columns this schema did not have yet, so these rows are written as the application of then did.
@@ -207,10 +205,10 @@ public sealed class ProductionProjectServiceTests
         var sourceHash = SHA256.HashData(await File.ReadAllBytesAsync(source, ct));
         File.Copy(source, store.DatabasePath);
 
-        await store.MigrateAsync(ct);
+        await using var migrated = new TestDatabase(store.DatabasePath).CreateDbContext();
+        await migrated.Database.MigrateAsync(ct);
         await store.OpenService().CreateAsync(new(Brief, null), "create-in-copy", ct);
 
-        await using var migrated = new AppDbContext(TestStore.Options(store.DatabasePath));
         var project = await migrated.Projects.SingleAsync(ct);
         Assert.Equal(("source.mp4", null), (project.SourcePath, project.TranscriptNamesJson));
         var clip = await migrated.Clips.SingleAsync(ct);
@@ -233,22 +231,8 @@ public sealed class ProductionProjectServiceTests
         public AppPaths Paths { get; }
         public string DatabasePath => Path.Combine(Paths.Root, "database", "clipforge.db");
         public ProductionProjectService OpenService() =>
-            new(new TestFactory(Options(DatabasePath)), new ProductionArtifactStore(Paths), TimeProvider.System);
-
-        public async Task MigrateAsync(CancellationToken ct)
-        {
-            await using var db = new AppDbContext(Options(DatabasePath));
-            await db.Database.MigrateAsync(ct);
-        }
-
-        public static DbContextOptions<AppDbContext> Options(string path) => new DbContextOptionsBuilder<AppDbContext>()
-            .UseSqlite(new SqliteConnectionStringBuilder { DataSource = path, Pooling = false }.ToString()).Options;
+            new(new TestDatabase(DatabasePath), new ProductionArtifactStore(Paths), TimeProvider.System);
 
         public void Dispose() => Directory.Delete(root, recursive: true);
-    }
-
-    private sealed class TestFactory(DbContextOptions<AppDbContext> options) : IDbContextFactory<AppDbContext>
-    {
-        public AppDbContext CreateDbContext() => new(options);
     }
 }

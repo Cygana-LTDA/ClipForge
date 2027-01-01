@@ -3,7 +3,6 @@ using ClipForge.Api.Data;
 using ClipForge.Api.Models;
 using ClipForge.Api.Services;
 using ClipForge.Core.Transcripts;
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
 namespace ClipForge.Api.Tests;
@@ -18,12 +17,10 @@ public sealed class PerformanceImportServiceTests : IAsyncLifetime
 
     public async Task InitializeAsync()
     {
-        var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlite($"Data Source={_database}").Options;
-        _factory = new PerformanceDbFactory(options);
+        _factory = TestDatabase.New(_database);
         _service = new(_factory);
         _sandbox = new(_service);
         await using var db = await _factory.CreateDbContextAsync();
-        await db.Database.MigrateAsync();
         var projectId = Guid.NewGuid(); var revisionId = Guid.NewGuid(); var runId = Guid.NewGuid(); var candidateId = Guid.NewGuid();
         _clipId = Guid.NewGuid();
         db.Projects.Add(new Project { Id = projectId, Name = "performance" });
@@ -99,7 +96,6 @@ public sealed class PerformanceImportServiceTests : IAsyncLifetime
 
     public Task DisposeAsync()
     {
-        SqliteConnection.ClearAllPools();
         if (File.Exists(_database)) File.Delete(_database);
         return Task.CompletedTask;
     }
@@ -118,10 +114,4 @@ public sealed class PerformanceImportServiceTests : IAsyncLifetime
             }
         }
     });
-
-    private sealed class PerformanceDbFactory(DbContextOptions<AppDbContext> options) : IDbContextFactory<AppDbContext>
-    {
-        public AppDbContext CreateDbContext() => new(options);
-        public Task<AppDbContext> CreateDbContextAsync(CancellationToken cancellationToken = default) => Task.FromResult(CreateDbContext());
-    }
 }

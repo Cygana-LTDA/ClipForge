@@ -1,6 +1,5 @@
 using System.Net;
 using System.Text;
-using ClipForge.Api.Data;
 using ClipForge.Api.Models;
 using ClipForge.Api.Services;
 using ClipForge.Api.Services.Opportunities;
@@ -8,13 +7,15 @@ using ClipForge.Api.Services.Production;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
-using Microsoft.Data.Sqlite;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
 namespace ClipForge.Api.Tests;
 
-public sealed class OpportunityServiceTests(MigratedDatabase migrated) : IClassFixture<MigratedDatabase>
+public sealed class OpportunityServiceTests
 {
     private static readonly CancellationToken Ct = CancellationToken.None;
     private static readonly ProductionActor Agent = new("request-01", "run-01", "clipforge-opportunity-researcher", "1.0.0");
@@ -22,7 +23,7 @@ public sealed class OpportunityServiceTests(MigratedDatabase migrated) : IClassF
     [Fact]
     public async Task Manual_theme_is_resumable_without_external_sources_and_requires_a_human_decision()
     {
-        using var store = new TestStore(migrated);
+        using var store = new TestStore();
         var service = store.OpenService();
         var created = await service.CreateManualAsync(new("Plâncton  costeiro", "br", "pt-BR", Agent), "manual-01", Ct);
         var id = created.Opportunity.Id;
@@ -65,7 +66,7 @@ public sealed class OpportunityServiceTests(MigratedDatabase migrated) : IClassF
     [Fact]
     public async Task Manual_theme_keeps_the_source_link_and_date_of_each_visit()
     {
-        using var store = new TestStore(migrated);
+        using var store = new TestStore();
         var service = store.OpenService();
         const string page = "https://trends.google.com/trends/explore?q=plankton";
         var input = new ManualOpportunityInput("Plankton", "US", "en", Agent, page, "2026-11-20T12:00:00-03:00");
@@ -92,7 +93,7 @@ public sealed class OpportunityServiceTests(MigratedDatabase migrated) : IClassF
     [Fact]
     public async Task VidIq_observations_already_saved_still_list_open_and_take_a_decision()
     {
-        using var store = new TestStore(migrated);
+        using var store = new TestStore();
         var hash = new string('a', 64);
         var saved = await store.SaveVidIqAsync(hash);
         var service = store.OpenService();
@@ -131,7 +132,7 @@ public sealed class OpportunityServiceTests(MigratedDatabase migrated) : IClassF
     [Fact]
     public async Task Trends_collection_serializes_retries_and_filters_only_source_reported_languages()
     {
-        using var store = new TestStore(migrated);
+        using var store = new TestStore();
         var service = store.OpenService();
         var fixture = await FixtureAsync("google-trends.rss.xml");
         using var client = new HttpClient(new TrendsFixtureHandler(fixture));
@@ -166,20 +167,14 @@ public sealed class OpportunityServiceTests(MigratedDatabase migrated) : IClassF
     {
         private readonly string root = Path.Combine(Path.GetTempPath(), $"clipforge-opportunities-{Guid.NewGuid():N}");
 
-        public TestStore(MigratedDatabase migrated)
+        public TestStore()
         {
             Paths = new AppPaths(Path.Combine(root, "data"));
-            var connection = new SqliteConnectionStringBuilder
-            {
-                DataSource = Path.Combine(Paths.Root, "database", "opportunities.db"),
-                Pooling = false,
-            };
-            migrated.CopyTo(connection.DataSource);
-            Factory = new TestDbFactory(new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection.ToString()).Options);
+            Factory = TestDatabase.New(Path.Combine(Paths.Root, "database", "opportunities.db"));
         }
 
         public AppPaths Paths { get; }
-        private TestDbFactory Factory { get; }
+        private TestDatabase Factory { get; }
         public OpportunityService OpenService() => new(Factory, Paths, TimeProvider.System);
 
         /// <summary>The rows that the removed vidIQ import left in a database.</summary>
@@ -203,11 +198,6 @@ public sealed class OpportunityServiceTests(MigratedDatabase migrated) : IClassF
         }
 
         public void Dispose() => Directory.Delete(root, recursive: true);
-    }
-
-    private sealed class TestDbFactory(DbContextOptions<AppDbContext> options) : IDbContextFactory<AppDbContext>
-    {
-        public AppDbContext CreateDbContext() => new(options);
     }
 
     private sealed class TestClientFactory(HttpClient client) : IHttpClientFactory

@@ -1,6 +1,5 @@
 using System.Text;
 using System.Text.Json.Nodes;
-using ClipForge.Api.Data;
 using ClipForge.Api.Models;
 using ClipForge.Api.Services;
 using ClipForge.Api.Services.Animation;
@@ -46,8 +45,7 @@ public sealed class SequenceGraphicsEndToEndTests
         {
             var runner = new ProcessRunner(NullLogger<ProcessRunner>.Instance);
             var paths = new AppPaths(Path.Combine(folder, "data"));
-            var factory = new SqliteFactory(Path.Combine(folder, "e2e.db"));
-            await using (var db = factory.CreateDbContext()) await db.Database.MigrateAsync();
+            var factory = TestDatabase.New(Path.Combine(folder, "e2e.db"));
 
             // Animation side: a layers scene with three alpha-capable elements, rendered as an overlay of frames [0, 60). The
             // hand annotation (F5 diagram.*) draws a full-frame SVG whose guard rect is fully transparent: it must keep the
@@ -154,7 +152,6 @@ public sealed class SequenceGraphicsEndToEndTests
         }
         finally
         {
-            SqliteConnection.ClearAllPools();
             await AnimationRendering.DeleteDirectoryAsync(folder);
         }
     }
@@ -174,7 +171,7 @@ public sealed class SequenceGraphicsEndToEndTests
     private static readonly string LyingDocument = Document.Replace("\"version\":1,\"width\":1080,\"height\":1920", "\"version\":2,\"width\":1920,\"height\":1080")
         .Replace("\"y\":420", "\"y\":330").Replace("\"y\":1200", "\"y\":760").Replace("\"x\":180,\"y\":340", "\"x\":600,\"y\":250");
 
-    private static async Task<Guid> RenderOverlayAsync(AnimationRendering rendering, SqliteFactory factory, Guid project, Guid revision)
+    private static async Task<Guid> RenderOverlayAsync(AnimationRendering rendering, TestDatabase factory, Guid project, Guid revision)
     {
         var job = await rendering.CreateOverlayAsync(project, revision, OverlayStart, OverlayEnd, default);
         await rendering.ProcessAsync(job.Id, default);
@@ -184,7 +181,7 @@ public sealed class SequenceGraphicsEndToEndTests
         return job.Id;
     }
 
-    private static async Task<string> ReviewAsync(SequenceReviewService reviews, SqliteFactory factory, Guid projectId, Guid revisionId,
+    private static async Task<string> ReviewAsync(SequenceReviewService reviews, TestDatabase factory, Guid projectId, Guid revisionId,
         string mode, long? start, string folder, string name)
     {
         var scheduled = await reviews.ScheduleAsync(projectId, revisionId,
@@ -268,11 +265,5 @@ public sealed class SequenceGraphicsEndToEndTests
             }
         return new(transparent, transparentError / Math.Max(1, transparent * 3), opaque, opaqueError / Math.Max(1, opaque * 3),
             edge, edge == 0 ? 0 : between / (double)edge);
-    }
-
-    private sealed class SqliteFactory(string path) : IDbContextFactory<AppDbContext>
-    {
-        public AppDbContext CreateDbContext() => new(new DbContextOptionsBuilder<AppDbContext>()
-            .UseSqlite(new SqliteConnectionStringBuilder { DataSource = path, Pooling = false }.ToString()).Options);
     }
 }

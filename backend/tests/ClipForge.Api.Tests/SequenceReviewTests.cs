@@ -1,13 +1,11 @@
 using System.Buffers.Binary;
 using System.Collections.Concurrent;
 using System.Text.Json;
-using ClipForge.Api.Data;
 using ClipForge.Api.Models;
 using ClipForge.Api.Services;
 using ClipForge.Api.Services.Editing;
 using ClipForge.Core.Editing;
 using ClipForge.Core.Transcripts;
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Xunit.Abstractions;
@@ -16,7 +14,7 @@ namespace ClipForge.Api.Tests;
 
 // The tests here start the real FFmpeg on tiny sources. Category=Render, which leaves a test out of the quick level
 // (run_tests.py --changed), goes on each one that takes 5 s or more, never on the class: the short ones stay in it.
-public sealed partial class SequenceReviewTests(MigratedDatabase migrated, ITestOutputHelper output) : IClassFixture<MigratedDatabase>, IAsyncLifetime
+public sealed partial class SequenceReviewTests(ITestOutputHelper output) : IAsyncLifetime
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), $"clipforge-review-{Guid.NewGuid():N}");
     private readonly ProcessRunner _runner = new(NullLogger<ProcessRunner>.Instance);
@@ -119,7 +117,7 @@ public sealed partial class SequenceReviewTests(MigratedDatabase migrated, ITest
             await review.DecideAsync(project, v3.Revision.Id, gapJob.Id, alert.Id,
                 new("clipforge.sequence-alert-decision", 1, Guid.NewGuid(), 0, "confirmed", null), default);
 
-        review = Service(new Factory(factory.Path), paths);
+        review = Service(new TestDatabase(factory.Path), paths);
         Assert.Equal(job.Id, (await review.ScheduleAsync(project, revision, input, default)).Id);
         var cache = await RunAsync(review, factory, project, revision, input with { RequestId = Guid.NewGuid() });
         Assert.True(cache.Reused);
@@ -399,7 +397,7 @@ public sealed partial class SequenceReviewTests(MigratedDatabase migrated, ITest
             var job = await db.Jobs.SingleAsync(j => j.Id == scheduled.Id);
             await review.ProcessAsync(db, job, default);
         }
-        review = Service(new Factory(factory.Path), paths);
+        review = Service(new TestDatabase(factory.Path), paths);
         var recovered = await FinishAsync(review, factory, projectId, revision, scheduled.Id);
         Assert.Equal("recovered", recovered.CacheStatus);
         var meter = JobMemoryTests.Listen();
@@ -443,7 +441,7 @@ public sealed partial class SequenceReviewTests(MigratedDatabase migrated, ITest
         Assert.Throws<ArgumentException>(() => SequenceReviewRequest.Parse(json.RootElement));
     }
 
-    private async Task<(Guid ProjectId, string Source, Factory Factory, AppPaths Paths, SequenceService Sequences)> SetupAsync(bool variable,
+    private async Task<(Guid ProjectId, string Source, TestDatabase Factory, AppPaths Paths, SequenceService Sequences)> SetupAsync(bool variable,
         string? video = null, string? audio = null, double duration = 1.2)
     {
         var source = Path.Combine(_root, "pulse.mkv");
@@ -453,9 +451,8 @@ public sealed partial class SequenceReviewTests(MigratedDatabase migrated, ITest
             audio ?? "aevalsrc=if(gte(t\\,0.4)\\,0.9*sin(2*PI*440*t)\\,0):s=48000:d=1.2",
             "-fps_mode", variable ? "vfr" : "cfr", "-c:v", "libx264", "-threads:v", "1", "-c:a", "pcm_s16le"], source);
         var paths = new AppPaths(Path.Combine(_root, "data"));
-        var factory = new Factory(Path.Combine(paths.Root, "database", "legacy.db"));
+        var factory = TestDatabase.New(Path.Combine(paths.Root, "database", "legacy.db"));
         var projectId = Guid.NewGuid();
-        migrated.CopyTo(factory.Path);
         await using var db = factory.CreateDbContext();
         db.Projects.Add(new() { Id = projectId, Name = "Pulso sintético", OriginalFileName = "pulse.mkv", SourcePath = source, DurationSeconds = duration });
         await db.SaveChangesAsync();
@@ -474,27 +471,27 @@ public sealed partial class SequenceReviewTests(MigratedDatabase migrated, ITest
         Recordings[asked] = await File.ReadAllBytesAsync(path);
     }
 
-    private SequenceReviewService Service(Factory factory, AppPaths paths, IExternalProcessRunner? runner = null, FaceFinder? faces = null) => new(factory, paths, new(runner ?? _runner, faces: faces),
+    private SequenceReviewService Service(TestDatabase factory, AppPaths paths, IExternalProcessRunner? runner = null, FaceFinder? faces = null) => new(factory, paths, new(runner ?? _runner, faces: faces),
         NullLogger<SequenceReviewService>.Instance, OpenSequences(factory, paths),
         new Microsoft.Extensions.Configuration.ConfigurationBuilder().Build(), OpenBroll(factory, paths), luts: new(paths, TimeProvider.System));
 
-    private SequenceService OpenSequences(Factory factory, AppPaths paths) =>
+    private SequenceService OpenSequences(TestDatabase factory, AppPaths paths) =>
         new(factory, new(_runner), TimeProvider.System, new TranscriptSnapshotReader(), OpenBroll(factory, paths), luts: new(paths, TimeProvider.System));
 
-    private SequenceBrollAssets OpenBroll(Factory factory, AppPaths paths) =>
+    private SequenceBrollAssets OpenBroll(TestDatabase factory, AppPaths paths) =>
         new(factory, paths, new(paths, _runner), TimeProvider.System);
 
     private static SequenceReviewRequest Request(string mode, long? start = null, long? end = null) =>
         new(SequenceReviewRequest.Contract, 1, Guid.NewGuid(), mode, start, end, null, null, null, null);
 
-    private static async Task<SequenceReviewJob> RunAsync(SequenceReviewService service, Factory factory, Guid projectId,
+    private static async Task<SequenceReviewJob> RunAsync(SequenceReviewService service, TestDatabase factory, Guid projectId,
         Guid revisionId, SequenceReviewRequest request)
     {
         var job = await service.ScheduleAsync(projectId, revisionId, request, default);
         return await FinishAsync(service, factory, projectId, revisionId, job.Id);
     }
 
-    private static async Task<SequenceReviewJob> FinishAsync(SequenceReviewService service, Factory factory, Guid projectId,
+    private static async Task<SequenceReviewJob> FinishAsync(SequenceReviewService service, TestDatabase factory, Guid projectId,
         Guid revisionId, Guid jobId)
     {
         await using var db = factory.CreateDbContext();
@@ -521,8 +518,7 @@ public sealed partial class SequenceReviewTests(MigratedDatabase migrated, ITest
             var reviews = new SequenceReviewService(factory, paths, new(new Announcing(_runner, () => busy.Refused > 0, versions)), new Warnings(warnings), sequences,
                 new Microsoft.Extensions.Configuration.ConfigurationBuilder().Build(), OpenBroll(factory, paths), luts: new(paths, TimeProvider.System));
             var asked = await reviews.ScheduleAsync(project, revision, Request("export"), default);
-            await using var db = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>()
-                .UseSqlite(new SqliteConnectionStringBuilder { DataSource = factory.Path, Pooling = false }.ToString()).AddInterceptors(busy).Options);
+            await using var db = new TestDatabase(factory.Path, configure: options => options.AddInterceptors(busy)).CreateDbContext();
             var job = await db.Jobs.SingleAsync(one => one.Id == asked.Id);
             if (cancels)
             {
@@ -624,12 +620,5 @@ public sealed partial class SequenceReviewTests(MigratedDatabase migrated, ITest
 
     public Task InitializeAsync() { Directory.CreateDirectory(_root); return Task.CompletedTask; }
     public Task DisposeAsync() { Directory.Delete(_root, recursive: true); return Task.CompletedTask; }
-
-    private sealed class Factory(string path) : IDbContextFactory<AppDbContext>
-    {
-        public string Path => path;
-        public AppDbContext CreateDbContext() => new(new DbContextOptionsBuilder<AppDbContext>()
-            .UseSqlite(new SqliteConnectionStringBuilder { DataSource = path, Pooling = false }.ToString()).Options);
-    }
 
 }

@@ -42,7 +42,7 @@ public sealed partial class SequenceReviewTests
         Assert.InRange(Rms(after, 4000, 15000) / Rms(before, 4000, 15000), .15, .60);
         Assert.InRange(Rms(after, 25000, 45000) / Rms(before, 25000, 45000), .94, 1.04);
 
-        service = Service(new Factory(factory.Path), paths);
+        service = Service(new TestDatabase(factory.Path), paths);
         Assert.Equal(first.Id, (await service.ScheduleAsync(project, revision, request, default)).Id);
         await Assert.ThrowsAsync<SequenceConflictException>(() =>
             service.ScheduleAsync(project, revision, request with { StartFrame = 3 }, default));

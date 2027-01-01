@@ -1,5 +1,4 @@
 using System.Security.Cryptography;
-using ClipForge.Api.Data;
 using ClipForge.Api.Models;
 using ClipForge.Api.Services;
 using ClipForge.Api.Services.Planning;
@@ -9,13 +8,12 @@ using ClipForge.Api.Services.Scriptwriting;
 using ClipForge.Api.Services.VisualAssets;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Routing;
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace ClipForge.Api.Tests;
 
-public sealed class VisualAssetServiceTests(MigratedDatabase migrated) : IClassFixture<MigratedDatabase>
+public sealed class VisualAssetServiceTests
 {
     private static readonly CancellationToken Ct = CancellationToken.None;
     private static readonly ProductionActor Agent = new("asset-request", "asset-run", "clipforge-visual-asset-curator", "1.0.0");
@@ -28,7 +26,7 @@ public sealed class VisualAssetServiceTests(MigratedDatabase migrated) : IClassF
     [Fact]
     public async Task Local_import_preserves_media_and_provenance_without_providers()
     {
-        using var lab = new AssetSandbox(migrated);
+        using var lab = new AssetSandbox();
         var project = await lab.SeedProjectAsync();
         var assets = lab.OpenAssets();
         var before = await assets.GetAsync(project.Id, Ct);
@@ -66,7 +64,7 @@ public sealed class VisualAssetServiceTests(MigratedDatabase migrated) : IClassF
     [Fact]
     public async Task Selection_requires_current_human_decision_and_reports_only_current_credits()
     {
-        using var lab = new AssetSandbox(migrated);
+        using var lab = new AssetSandbox();
         var project = await lab.SeedProjectAsync();
         var script = await lab.ApproveScriptAsync(project);
         var assets = lab.OpenAssets();
@@ -116,7 +114,7 @@ public sealed class VisualAssetServiceTests(MigratedDatabase migrated) : IClassF
     [Fact]
     public async Task Assets_saved_from_the_removed_providers_still_open_select_and_credit()
     {
-        using var lab = new AssetSandbox(migrated);
+        using var lab = new AssetSandbox();
         var project = await lab.SeedProjectAsync();
         var script = await lab.ApproveScriptAsync(project);
         var assets = lab.OpenAssets();
@@ -157,17 +155,12 @@ public sealed class VisualAssetServiceTests(MigratedDatabase migrated) : IClassF
     {
         private readonly DirectoryInfo root = Directory.CreateTempSubdirectory("clipforge-assets-");
         private readonly AppPaths paths;
-        private readonly TestDbFactory factory;
+        private readonly TestDatabase factory;
 
-        public AssetSandbox(MigratedDatabase migrated)
+        public AssetSandbox()
         {
             paths = new AppPaths(Path.Combine(root.FullName, "data"));
-            var connection = new SqliteConnectionStringBuilder
-            {
-                DataSource = Path.Combine(paths.Root, "database", "clipforge.db"), Pooling = false, ForeignKeys = true,
-            };
-            migrated.CopyTo(connection.DataSource);
-            factory = new TestDbFactory(new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection.ToString()).Options);
+            factory = TestDatabase.New(Path.Combine(paths.Root, "database", "clipforge.db"));
         }
 
         public TestClock Clock { get; } = new();
@@ -217,11 +210,6 @@ public sealed class VisualAssetServiceTests(MigratedDatabase migrated) : IClassF
     {
         public DateTimeOffset Now { get; set; } = new(2026, 11, 28, 12, 0, 0, TimeSpan.Zero);
         public override DateTimeOffset GetUtcNow() => Now;
-    }
-
-    private sealed class TestDbFactory(DbContextOptions<AppDbContext> options) : IDbContextFactory<AppDbContext>
-    {
-        public AppDbContext CreateDbContext() => new(options);
     }
 
     private sealed class PngProbe : IExternalProcessRunner

@@ -15,7 +15,6 @@ public sealed class SequenceColorRefusalTests(SequenceColorRefusalTests.Projects
     /// <summary>A sequence, and the two of another camera that cannot be its reference: one in HDR and one that looks like Log.</summary>
     public sealed class Projects : IAsyncLifetime
     {
-        private readonly MigratedDatabase migrated = new();
         private SequenceReviewTests? maker;
         internal Looks Looks { get; private set; } = null!;
         internal Looks Hdr { get; private set; } = null!;
@@ -23,8 +22,7 @@ public sealed class SequenceColorRefusalTests(SequenceColorRefusalTests.Projects
 
         public async Task InitializeAsync()
         {
-            await migrated.InitializeAsync();
-            maker = new(migrated, null!);
+            maker = new(null!);
             await maker.InitializeAsync();
             Looks = await maker.LooksAsync();
             Hdr = await maker.BesideAsync(Looks, Hlg);
@@ -36,7 +34,6 @@ public sealed class SequenceColorRefusalTests(SequenceColorRefusalTests.Projects
         {
             if (Looks is not null) await Looks.DisposeAsync();
             if (maker is not null) await maker.DisposeAsync();
-            await migrated.DisposeAsync();
         }
     }
 
