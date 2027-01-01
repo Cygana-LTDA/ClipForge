@@ -1,6 +1,8 @@
 # Cor pela API
 
-Cor é opção: sem pedido, a imagem sai como foi gravada. Quem escolhe o estilo é o usuário ou a ficha do canal. O programa sugere a conversão de uma gravação HDR ou Log, e só ela, e nunca a aplica sozinho. [Camadas e controles](../../../docs/index.html#cor) · [Rotas](../../../docs/index.html#api-cor) · [Na tela](cor-na-tela.md)
+Cor é opção: sem pedido, a imagem sai como foi gravada. Quem escolhe o estilo é o usuário ou a ficha do canal. O programa sugere a conversão de uma gravação HDR ou Log, e só ela, e nunca a aplica sozinho. [Camadas e controles](../../../docs/index.html#cor) · [Na tela](cor-na-tela.md)
+
+Este arquivo tem a ordem, as escolhas e as armadilhas. Para que serve cada rota: [como achar uma rota](../../rotas-da-api.md), com `^/api/.*color`. Os campos do ajuste, que o registro não detalha, estão em [Cor na API](../../../docs/index.html#api-cor).
 
 ## Na ordem
 
@@ -42,13 +44,7 @@ A pele vem em duas camadas: o branco, para a imagem toda, e o ajuste, já dentro
 
 ## O que é recusado
 
-| Pedido | O que fazer |
-|---|---|
-| Animar uma camada `hdr` ou `log` | deixe a conversão parada e anime um `adjust` depois dela |
-| `hdr`, `log` ou LUT técnica na sequência inteira | ponha a conversão em cada trecho |
-| Chave depois do fim da sequência | traga para dentro dela |
-| Máscara na sequência inteira | ponha numa camada do trecho |
-| LUT que não está no computador | peça o arquivo e importe de novo, ou tire a camada |
+Conversão (`hdr`, `log` ou LUT técnica) e máscara são por trecho: a cor da sequência inteira não as aceita. A conversão fica parada; para animar, use um `adjust` depois dela. As chaves ficam dentro da sequência. Se a LUT não está no computador, peça o arquivo ao usuário ou tire a camada.
 
 A resposta traz em `refusal` o código, a camada, a parte da máscara e os limites: corrija por eles, e não pelo texto de `error` ([os campos](../../../docs/index.html#cor-recusas)).
 
@@ -60,7 +56,7 @@ Só um arquivo `.cube` que o usuário tem e autorizou. Você não busca nem baix
 - se ela é **técnica** (converte a gravação de uma câmera) ou **criativa** (dá um estilo);
 - que cor ela espera e que cor entrega. Se ele não sabe, escreva `unknown`.
 
-Envie `file` e `metadata` a `POST /api/color/luts` e use o `sha256` devolvido em `table`, com o mesmo `role`, `expects` e `produces`. Ela serve para todos os projetos. `GET` na mesma rota lista as LUTs. `DELETE /api/color/luts/{sha256}` a retira: some da lista e não muda vídeo salvo.
+Envie `file` e `metadata` a `POST /api/color/luts` e use o `sha256` devolvido em `table`, com o mesmo `role`, `expects` e `produces`. Ela serve para todos os projetos. Retirar uma da lista não muda vídeo salvo.
 
 ## Halo e grão de filme
 
@@ -75,7 +71,7 @@ São opções do estilo: só entram quando o usuário ou a ficha do canal pede, 
 
 ## Estilos salvos
 
-`PUT /api/color/styles/{uuid novo}` com `name` e `grade` guarda um ajuste para usar de novo. Salve só o que o usuário pediu para salvar, com o nome que ele der. `GET /api/color/styles` lista os guardados, e `DELETE /api/color/styles/{id}` retira um da lista, a pedido do usuário. Para aplicar, leia o estilo e copie o `grade` para `finish-video` ou `grade-sequence`. O vídeo fica com a cópia: mudar ou retirar o estilo depois não muda nada nele. Se `missingTables` não vier vazio, falta importar uma LUT.
+`PUT /api/color/styles/{uuid novo}` com `name` e `grade` guarda um ajuste para usar de novo. Salve só o que o usuário pediu para salvar, com o nome que ele der. Retire um só a pedido do usuário. Para aplicar, leia o estilo e copie o `grade` para `finish-video` ou `grade-sequence`. O vídeo fica com a cópia: mudar ou retirar o estilo depois não muda nada nele. Se `missingTables` não vier vazio, falta importar uma LUT.
 
 ## Levar a cor para outro programa
 

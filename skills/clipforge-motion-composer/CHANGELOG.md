@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **O manual das rotas saiu (2027-01-01).** `references/motion-api.md` ganhou a ordem do trabalho em seis passos e continua com o formato do documento. Para que serve cada rota se procura em [`rotas-da-api.md`](../rotas-da-api.md).
+
 ## 1.11.1 (2026-12-29)
 
 - O texto da rota que baixa o MP4 diz o que ela devolve.

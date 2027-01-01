@@ -1,6 +1,4 @@
 {
-  "POST /api/editor-activity/events": "A tela conta por aqui o tempo de quem edita; um agente que enviasse passaria por essa pessoa.",
-  "POST /api/projects/{projectId}/sequence/color/table": "A tela ao vivo pede aqui os números da cor de cada quadro; o agente vê a imagem pronta em color/frame.",
   "animation/render/tools/dxgi-adapters.ps1": "O render da animação e o do Cenário 3D o chamam para achar a placa de vídeo; ninguém o roda à mão.",
   "animation: npm run test:transitions": "Teste do motor, chamado pela suíte animation-transitions do run_tests.py, como manda o AGENTS.md.",
   "audio/narracao/gpu_engine.py": "Processo que o programa da narração abre para a voz de GPU; o agente pede a narração pela API.",

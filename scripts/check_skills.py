@@ -417,20 +417,41 @@ class Checker:
             self.problem(self.repo / rel, None, "card", f"não há Skill em skills/ para este arquivo: a Skill mora em skills/, e aqui só entra a ficha gerada ({WRITE_INDEX})")
 
     # --- what the system does and no Skill teaches ----------------------------------------------
+    def read(self, rel: str) -> str:
+        return "\n".join(self.lines_of(rel))
+
+    def check_routes(self) -> None:
+        """The other way round: a route that a Skill names and the API does not have sends the agent to a 404."""
+        book = skills_catalog.route_book(self.read)
+        if not book.routes:
+            return
+        shared = list(self.skills_dir.glob("*.md"))
+        own = [path for d in self.skill_dirs() for path in d.rglob("*.md") if path.name != "CHANGELOG.md" and "node_modules" not in path.parts]
+        for path in sorted(shared + own):
+            for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+                for route in book.unknown(line):
+                    self.problem(path, n, "route", f"rota que a API não tem: {route}. As que existem estão em {skills_catalog.ROUTES}")
+
     def check_catalog(self) -> None:
-        catalog = skills_catalog.functions(self.repo, self.tracked_files(), lambda rel: "\n".join(self.lines_of(rel)))
+        catalog = skills_catalog.functions(self.repo, self.tracked_files(), self.read)
         missing = skills_catalog.untaught(catalog, skills_catalog.lessons(self.skill_dirs()))
         internal = skills_catalog.internal(self.repo)
         covers = {key: {f.key for f in missing if skills_catalog.covers(key, f)} for key in internal}
         where = self.repo / skills_catalog.INTERNAL
         for item in missing:
             if not any(item.key in found for found in covers.values()):
-                self.problem(self.skills_dir, None, "untaught", f"nenhuma Skill ensina ({item.kind}) {item.key}: explique-o no capítulo do assunto ou, se nenhum agente o usa, ponha em {skills_catalog.INTERNAL} com o motivo")
+                self.problem(self.skills_dir, None, "untaught", f"nenhuma Skill ensina ({item.kind}) {item.key}: {self.cure(item)}")
         for key, why in internal.items():
             if not covers[key]:
-                self.problem(where, None, "internal", f"«{key}» sobra na lista: não existe mais, ou uma Skill já o ensina. Apague a linha")
+                self.problem(where, None, "internal", f"«{key}» sobra na lista: não existe mais, ou uma Skill ou a própria rota já o explica. Apague a linha")
             if len(skills_catalog.words(why)) < skills_catalog.MIN_REASON_WORDS:
                 self.problem(where, None, "internal", f"«{key}» precisa do motivo, numa frase: quem o chama, e por que nenhum agente")
+
+    @staticmethod
+    def cure(item: skills_catalog.Function) -> str:
+        if item.kind == "api":
+            return "diga para que ela serve na própria rota (.WithSummary) e grave o registro das rotas"
+        return f"explique-o no capítulo do assunto ou, se nenhum agente o usa, ponha em {skills_catalog.INTERNAL} com o motivo"
 
     def routed_skills(self) -> set[str]:
         agents = self.repo / "AGENTS.md"
@@ -558,7 +579,7 @@ class Checker:
         if (self.repo / "AGENTS.md").exists():
             self.check_agents_size(self.repo / "AGENTS.md")
             self.check_index(self.repo / "AGENTS.md")
-        for doc in (self.repo / "AGENTS.md", self.skills_dir / "README.md"):
+        for doc in (self.repo / "AGENTS.md", *sorted(self.skills_dir.glob("*.md"))):
             if doc.exists():
                 self.check_links(doc)
                 self.check_index_refs(doc, None)
@@ -569,6 +590,7 @@ class Checker:
         self.check_requests_apart()
         self.check_cards()
         self.check_catalog()
+        self.check_routes()
         self.check_channels()
         self.check_repo_index_anchors()
         self.check_citations()

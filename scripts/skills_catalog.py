@@ -6,10 +6,11 @@ Four kinds of function, at the height an agent uses them:
 - ``comando``: a subcommand of one of those programs (``python -m library search``);
 - ``tela``: a page of the app (frontend/src/shared/navigation.ts);
 - ``api``: a verb and an address of the API, from the record a test of the API keeps true (RouteRecordTests.cs), never guessed
-  from the C# code.
+  from the C# code. The route itself says there what it is for, and that is enough: a Skill does not repeat it.
 
 A function is taught when a file that its Skill reaches by links names it on a line that says something about it. What no agent
-runs goes in skills/internas.json, with the reason. Only reads files. What it cannot see is written in skills/README.md, rule 15.
+runs goes in skills/internas.json, with the reason. `unknown_routes` is the other way round: what a text names and the API does
+not have. Only reads files. What it cannot see is written in skills/README.md, rule 15.
 """
 from __future__ import annotations
 
@@ -31,11 +32,27 @@ DOORS = {"audio/comandos/": "audio"}
 # Tests, examples, frozen copies and what runs in the browser are not functions of the system.
 NOT_A_PROGRAM = re.compile(r"^(animation|frontend)/src/|(^|/)(tests?|fixtures|examples|node_modules|dist|_arquivadas)/|(^|/)(conftest|test_[^/]*)\.py$|\.test\.mjs$|\.config\.[mc]?js$")
 MAIN_RE = re.compile(r"""^if\s+__name__\s*==\s*["']__main__["']""", re.M)
-ROUTE_RE = re.compile(r"^(/\S+) ([A-Z]+)$", re.M)
-VERB_RE = re.compile(r"\b(?:GET|POST|PUT|DELETE|PATCH)\b")
+ROUTE_RE = re.compile(r"^(/\S+) ([A-Z]+)$((?:\n[ ].*)*)", re.M)
+PURPOSE_RE = re.compile(r"^ +para que serve: *\S", re.M)
+# Addresses that answer and are not in the record, which holds only the routes that the modules of the API open.
+OUTSIDE_RECORD = {
+    "GET /api/health": "Program.cs opens it by itself: it only says that the API is on.",
+    "GET /openapi/v1.json": "ASP.NET opens it: the description of the routes, which cannot be one of them.",
+}
+VERB = r"(?:GET|POST|PUT|DELETE|PATCH)"
+VERB_RE = re.compile(rf"\b{VERB}\b")
 # An address in a text: `/projects/{id}/sequence`, `…/takes`, `color/mask` between backticks, or a whole http://… one.
 ADDRESS_RE = re.compile(r"(?:https?://[\w.:]+)?((?:/[\w{}<>:.…$()-]+)+)|`([\w{}-]+(?:/[\w{}<>-]+)+)`")
 PARAMETER_RE = re.compile(r"[{<…$]|\.\.\.")
+# For `unknown_routes`, which has to be sure: the verbs right before an address, and the address with what stands for its base
+# (a host, `$api`, one capital letter that the file explains, or `…`).
+SEGMENT = r"(?:\$\([^)\s]*\)|\{[^}`]*\}|<[^<>`/]*>|[\w.:…$%-])+"
+NAMED_RE = re.compile(rf"""(?:\b(?P<verbs>{VERB}(?:(?:`?(?:/|, | e | ou )`?){VERB})*)\b[\s`|*"']*)?"""
+                      rf"""(?<![\w.}}>)…$/~-])(?P<base>https?://[\w.:-]+|\$\w+|[A-Z]|…|\.\.\.)?(?P<path>(?:/{SEGMENT})+|(?<=`){SEGMENT}(?:/{SEGMENT})+)""")
+LOCAL_RE = re.compile(r"https?://(?:127\.0\.0\.1|localhost)\b")
+METHOD_RE = re.compile(r"-Method\s+['\"]?(\w+)", re.I)             # PowerShell says the verb after the address
+PLACEHOLDER_RE = re.compile(r"[{<…$%]|\.\.\.|^:\w|^[A-Z][A-Z0-9_]+$")  # {id}, <id>, $id, %id%, …, :id and ID are one thing
+GUID_RE = re.compile(r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}", re.I)
 SCREEN_RE = re.compile(r"""^\s+\w+:\s*'(/[^']*)',?\s*$""", re.M)
 LINK_RE = re.compile(r"\]\(([^)\s#]+\.md)(?:#[^)\s]*)?\)|`(references/[\w./-]+\.md)`")
 MIN_WORDS = 4
@@ -53,6 +70,7 @@ class Function:
     also: str = ""        # a second pattern the same file must hold (the program of a subcommand)
     address: tuple[str, ...] = ()    # api: the parts of the address, "{}" for a parameter; compared by `routes_taught`
     verb: str = ""        # api: only when the line has to say it, which is when the address has another one
+    explained: bool = False          # api: the route says what it is for in the record, so no Skill has to
 
 
 @dataclass
@@ -171,14 +189,91 @@ def parts(address: str) -> tuple[str, ...]:
 
 
 def api(read: Callable[[str], str]) -> Iterable[Function]:
-    routes = [(address, verb, parts(address)) for address, verb in ROUTE_RE.findall(read(ROUTES))]
+    routes = [(address, verb, parts(address), PURPOSE_RE.search(block) is not None) for address, verb, block in ROUTE_RE.findall(read(ROUTES))]
     verbs = defaultdict(set)
-    for _, verb, address in routes:
+    for _, verb, address, _ in routes:
         verbs[address].add(verb)
-    for shown, verb, address in routes:
+    for shown, verb, address, explained in routes:
         # To read is what an address does by itself: only a change has to say its verb, and only next to another one.
         said = verb if verb != "GET" and len(verbs[address]) > 1 else ""
-        yield Function("api", f"{verb} {re.sub(r':[^}/]+', '', shown).rstrip('/')}", "", address=address, verb=said)
+        yield Function("api", f"{verb} {re.sub(r':[^}/]+', '', shown).rstrip('/')}", "", address=address, verb=said, explained=explained)
+
+
+def split(path: str) -> list[str]:
+    return [part for part in path.strip("/").split("/") if part]
+
+
+def meets(said: str, part: str) -> bool:
+    """One part of a written address against one of a route. A value stands for a parameter only when it can be one: a word is
+    no ID, so `/projects/inventada` is not `/projects/{id:guid}`."""
+    if not part.startswith("{"):
+        return said.lower() == part.lower()
+    kind = part.strip("{}").partition(":")[2]
+    return PLACEHOLDER_RE.search(said) is not None or {"guid": GUID_RE.fullmatch(said) is not None, "int": said.isdigit()}.get(kind, True)
+
+
+class RouteBook:
+    """The routes that exist, to answer whether an address in a text is one of them."""
+
+    def __init__(self, record: str, screens: Iterable[str] = ()):
+        self.routes = [(verb, split(address)) for address, verb, _ in ROUTE_RE.findall(record)]
+        outside = [line.split(" ") for line in OUTSIDE_RECORD]
+        taken = {split(screen)[0] for screen in screens if split(screen)}
+        # `/production/{id}` is a page and `/projects/{id}/…` is not: the first word tells, unless a page has the same one
+        self.roots = {route[1] for _, route in self.routes if len(route) > 1} - taken
+        self.routes += [(verb, split(address)) for verb, address in outside] if self.routes else []
+
+    def verbs(self, said: list[str], whole: bool, base: bool) -> set[str]:
+        """The verbs the address answers to. `whole`: written from /api on. `base`: it may be only the beginning of one."""
+        found = set()
+        for verb, route in self.routes:
+            rest = route if whole or route[0] != "api" else route[1:]
+            if len(said) > len(rest):
+                continue
+            tail = rest[len(rest) - len(said):]
+            # A short one needs a word of the route: `…/cancelar` is no value of the `{family}` that ends another address.
+            ends = len(said) == len(rest) if whole else any(part.lower() == there.lower() for part, there in zip(said, tail))
+            if ends and all(map(meets, said, tail)) or base and all(map(meets, said, rest)):
+                found.add(verb)
+        return found
+
+    def unknown(self, line: str) -> list[str]:
+        """The routes a line names that do not exist. Only what is surely a route: written from /api on or from `$api`, with a
+        verb in front, from a first word that only the API has, or `…/x` beside one of those."""
+        sure, beside = [], []
+        named = list(NAMED_RE.finditer(line))
+        method = METHOD_RE.search(line)
+        after = method.group(1).upper() if method and len(named) == 1 else ""
+        for m in named:
+            base, said = m["base"] or "", split(m["path"].rstrip(".:"))
+            verbs = VERB_RE.findall(m["verbs"] or "") or ([after] if re.fullmatch(VERB, after) else [])
+            if base.startswith("http") and not LOCAL_RE.match(base):
+                continue
+            whole = m["path"].startswith(("/api/", "/openapi/")) and base not in ("…", "...")
+            while said and said[0] in ("…", "..."):
+                said = said[1:]
+            if not said or whole and len(said) == 1 or not whole and all(PLACEHOLDER_RE.search(part) for part in said):
+                continue
+            shown = (base if base in ("…", "...") else "") + m["path"].rstrip(".:")
+            entry = (shown, said, whole, verbs, line[m.end():m.end() + 1] in ("/", "*", "["))
+            rooted = m["path"].startswith("/") and not base and said[0] in self.roots and any(PLACEHOLDER_RE.search(part) for part in said)
+            if whole or m["verbs"] or base.lower() == "$api" or rooted:
+                sure.append(entry)
+            elif base in ("…", "...") and "." not in said[-1]:
+                beside.append(entry)
+        wrong = []
+        for shown, said, whole, verbs, goes_on in sure + (beside if sure else []):
+            known = self.verbs(said, whole, goes_on or not verbs)
+            if said[-1] in ("…", "..."):                # a parameter, or «and what comes after»
+                known |= self.verbs(said[:-1], whole, True)
+            for verb in verbs or [""]:
+                if not known or verb and verb not in known:
+                    wrong.append(f"{verb} {shown}".strip() + (f" (esse endereço só aceita {', '.join(sorted(known))})" if known else ""))
+        return wrong
+
+
+def route_book(read: Callable[[str], str]) -> RouteBook:
+    return RouteBook(read(ROUTES), [item.key for item in screens(read)])
 
 
 def last_fixed(address: tuple[str, ...]) -> int:
@@ -289,7 +384,7 @@ def untaught(catalog: list[Function], texts: list[Lesson]) -> list[Function]:
     known = routes_taught([item for item in catalog if item.address], texts)
     for item in catalog:
         if item.address:
-            if item.key not in known:
+            if not item.explained and item.key not in known:
                 out.append(item)
             continue
         pattern, also = re.compile(item.pattern), re.compile(item.also) if item.also else None

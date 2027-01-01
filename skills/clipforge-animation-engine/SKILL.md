@@ -19,8 +19,10 @@ API valida, guarda revisões imutáveis e controla os jobs.
 
 Referências desta Skill:
 
-- [`references/api.md`](references/api.md): rotas, corpos, respostas e erros
-  da API, com exemplos em PowerShell.
+- [Como achar uma rota](../rotas-da-api.md): para que serve cada rota da API, o
+  que recebe e o que responde.
+- [`references/api.md`](references/api.md): o que a rota não diz, como os perfis
+  do render, o ponteiro da revisão, os quadros e onde ficam os arquivos.
 - [`references/api.md`](references/api.md#intercâmbio-com-gptclaude-pacote-e-importação):
   pacote de intercâmbio para GPT/Claude (`clipforge.animation-package` →
   `clipforge.animation-import`) e o guia de marca e movimento do kit
@@ -168,8 +170,7 @@ Invoke-RestMethod "$api/environment"
 
 `ready: true` significa que manifesto, runtime, renderer, fontes, FFmpeg,
 navegador e GPU estão prontos. Cada componente com `ok: false` traz `code` e
-`hint` com o comando que resolve (veja "Erros de ambiente" em
-[`references/api.md`](references/api.md)). A validação e a gravação só
+`hint` com o comando que resolve. A validação e a gravação só
 precisam do manifesto e das fontes; quadros e vídeos precisam de tudo.
 
 ## 2. Ler o manifesto
