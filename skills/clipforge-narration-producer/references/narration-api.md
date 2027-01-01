@@ -1,24 +1,20 @@
 # Narração pela API local
 
-Conteúdo: [Motores e vozes](#motores-e-vozes) · [Quem é cada voz](#quem-é-cada-voz) · [Teste de voz sem produção](#teste-de-voz-sem-produção) · [Configuração da máquina](#configuração-da-máquina) · [Transcrição da narração](#transcrição-da-narração) · [Audição e aceite](#audição-e-aceite) · [Cenários reproduzíveis](#cenários-reproduzíveis).
+Conteúdo: [Ordem do trabalho](#ordem-do-trabalho) · [Motores e vozes](#motores-e-vozes) · [Quem é cada voz](#quem-é-cada-voz) · [Teste de voz sem produção](#teste-de-voz-sem-produção) · [Configuração da máquina](#configuração-da-máquina) · [Transcrição da narração](#transcrição-da-narração) · [Audição e aceite](#audição-e-aceite) · [Cenários reproduzíveis](#cenários-reproduzíveis).
 
-Base padrão `http://127.0.0.1:5187/api`. Use `GET /narration-models` para IDs, versões, hashes e vozes disponíveis. As rotas abaixo estão sob `/production-projects/{productionProjectId}/narration`.
+As rotas ficam em `/api/production-projects/{id}/narration`, `/api/narration-models` e `/api/narration-tests`. Para que serve cada uma, o que recebe e responde: [como achar uma rota](../../rotas-da-api.md), com `^/api/.*narration`. Abaixo, um endereço que começa em `/revisions` continua o da produção.
 
-| Método | Recurso | Uso |
-| --- | --- | --- |
-| GET | base da narração | Roteiro efetivo, perfis, jobs, histórico, revisões, capacidades e bloqueios |
-| POST | `/profiles` | Novo perfil a partir de um modelo instalado |
-| POST | `/jobs?dryRun=true` | Validação e estimativa de reuso sem gravação |
-| POST | `/jobs` | Agendar geração e receber o ID persistido do job |
-| GET | `/revisions/{revisionId}` | Master, trechos, medições e decisões |
-| GET | `/revisions/{revisionId}/audio` | WAV combinado com suporte a range |
-| GET | `/revisions/{revisionId}/segments/{segmentId}/audio` | WAV individual |
-| POST | `/revisions/{revisionId}/segments/{segmentId}/review` | Decisão humana por trecho |
-| POST | `/revisions/{revisionId}/review` | Decisão humana do WAV combinado |
-| GET | `/revisions/{revisionId}/transcript` | Palavras da transcrição Whisper do master, com índice e tempos |
-| POST | `/revisions/{revisionId}/transcription` | Pede a transcrição de uma revisão sem transcrição (ou devolve a existente ou o job ativo) |
+## Ordem do trabalho
 
-O perfil recebe `expectedScriptRevisionId`, `modelId` e `voice` (juntos, ou ambos omitidos para a voz padrão do idioma), `speed` de 0,7 a 1,3, `language` como `en-us`, `en-gb` ou `pt-br` (maiúsculas aceitas), `seed` e `style` opcionais e `actor` opcional. O perfil gravado preserva modelo, versão, hashes, voz, velocidade, idioma e, nas vozes de GPU, seed e estilo. A disponibilidade depende dos arquivos instalados na máquina.
+1. **Estado.** A leitura da narração traz roteiro em vigor, perfis, jobs, revisões e, em `blockers`, o que falta.
+2. **Perfil.** Envie `modelId` e `voice` juntos. Sem os dois, vale a voz padrão do idioma. `speed` é obrigatório, de 0,7 a 1,3. `language` é `en-us`, `en-gb` ou `pt-br`. O perfil guarda modelo, hashes, voz, velocidade e idioma e, nas vozes de GPU, seed e estilo.
+3. **Prévia.** Peça o job com `dryRun=true`: ele valida e estima o reuso sem gravar.
+4. **Job.** Na primeira geração, envie `expectedRevisionId` como `null` explícito. Para refazer só alguns parágrafos, o perfil e o roteiro têm de ser os da revisão atual. A seleção usa IDs de parágrafo; a audição e as decisões usam IDs de trecho da revisão gerada.
+5. **Depois do job:** [transcrição](#transcrição-da-narração) e [audição](#audição-e-aceite).
+
+Toda escrita leva o cabeçalho `Idempotency-Key`, que o registro das rotas não mostra. Leia o resultado por ID antes de confirmar sucesso. Cancele com `POST /api/jobs/{jobId}/cancel` quando a pessoa pedir. Um job incompleto não promove revisão; se o resultado foi gravado antes de uma interrupção, a retomada recupera a mesma.
+
+As pronúncias do glossário entram no texto de síntese, e as pausas, na montagem do WAV completo.
 
 ## Motores e vozes
 
@@ -39,20 +35,7 @@ O perfil recebe `expectedScriptRevisionId`, `modelId` e `voice` (juntos, ou ambo
 - O idioma do perfil precisa ser o do roteiro aprovado: perfis `en-us`/`en-gb` narram roteiros `en`; perfis `pt-br` narram roteiros `pt-BR` (`clipforge.script-import` v2, briefing `clipforge.production-brief` v2). Caso contrário a API responde `narration_language_mismatch`.
 - O catálogo também traz `supportsSeed` (vozes de GPU) e `supportsStyle` (vozes de GPU com instrução de estilo), que o Studio usa para mostrar os campos.
 
-| Código | Causa |
-| --- | --- |
-| `invalid_narration_profile` | Campos ausentes, idioma fora de `en-us`/`en-gb`/`pt-br`, `modelId` sem `voice` ou velocidade fora da faixa |
-| `narration_model_unavailable` | Combinação modelo/voz não instalada |
-| `narration_voice_unavailable` | Voz conhecida mas sem configuração (motivo na mensagem) |
-| `narration_default_unavailable` | Sem voz padrão instalada para o idioma |
-| `narration_language_unsupported` | A voz não fala o idioma pedido |
-| `narration_language_mismatch` | O idioma do perfil difere do idioma do roteiro aprovado |
-| `narration_speed_unsupported` | Velocidade diferente de 1,0 em voz de GPU |
-| `narration_option_unsupported` | `seed` ou `style` em voz Kokoro |
-| `narration_style_unsupported` | `style` em voz clonada |
-| `invalid_narration_seed`, `invalid_narration_style` | Seed negativa; estilo vazio, longo ou com quebra de linha |
-
-O job recebe `scriptRevisionId`, `profileId`, `expectedRevisionId` e `regenerateParagraphIds` opcional. Use `null` explícito para a base na primeira geração. A regeneração seletiva exige o mesmo perfil e roteiro da revisão atual. A seleção usa IDs de parágrafo, e a audição e as decisões usam IDs de trecho da revisão gerada. Pronúncias do glossário são aplicadas ao texto de síntese. Pausas são aplicadas durante a montagem do WAV completo.
+Uma recusa diz a causa e o que enviar. Modelo ou voz que não está disponível nesta máquina não se resolve com outra voz: pare e conte ao usuário.
 
 ## Quem é cada voz
 
@@ -110,26 +93,17 @@ O áudio de cada parágrafo de cada revisão fica guardado. O job aceita, junto 
 - `seeds`: `[{ "paragraphId", "seed" }]`, a semente só daquele parágrafo; vale também na primeira geração;
 - `takes`: `[{ "paragraphId", "segmentId" }]`, para usar de novo uma tomada, sem gerar fala.
 
-`GET /revisions/{revisionId}/takes` lista as tomadas de cada parágrafo; ouça cada uma em `/revisions/{revisionId}/segments/{segmentId}/audio` com a revisão dela. Os outros parágrafos ficam com o mesmo arquivo. A revisão nova pede avaliação do trecho trocado e do master, e ganha outra transcrição. Um parágrafo entra em uma escolha só (`invalid_narration_paragraph`). Tomada de outro texto ou voz: `narration_take_mismatch`; a que já está em uso: `narration_take_current`; inexistente: `narration_take_not_found`.
+`GET /revisions/{revisionId}/takes` lista as tomadas de cada parágrafo; ouça cada uma com a revisão dela. Os outros parágrafos ficam com o mesmo arquivo. A revisão nova pede avaliação do trecho trocado e do master, e ganha outra transcrição. Um parágrafo entra em uma escolha só, e a tomada precisa ser do mesmo texto e da mesma voz.
 
 ## Teste de voz sem produção
 
 Para ouvir uma voz pelo caminho oficial (mesmo motor, normalização, pós-processamento e fila) sem briefing, pesquisa nem roteiro. As rotas ficam em `/api/narration-tests`, fora de qualquer produção; na tela, «Ouvir uma voz (teste)» na lista de produções (`/production`).
 
-| Método | Recurso | Uso |
-| --- | --- | --- |
-| POST | `/narration-tests` | Agenda o teste ([exemplo](../fixtures/narration-test.example.json)); pede `Idempotency-Key` |
-| GET | `/narration-tests` | Os 50 mais novos |
-| GET | `/narration-tests/{testId}` | `job`, `audio` (duração, loudness, pico, falas) e `transcript` |
-| GET | `/narration-tests/{testId}/audio` e `/segments/{number}/audio` | WAV inteiro e de cada fala |
-| DELETE | `/narration-tests/{testId}` | Apaga o teste e os áudios dele, sem volta; só a pedido do usuário |
-| GET | `/narration-tests/{testId}/transcript` | Palavras do Whisper, se o pedido trouxe `transcribe: true` |
-
-- `modelId`, `voice`, `language` e `texts` são obrigatórios: o teste não usa a voz padrão. De 1 a 30 falas, 600 caracteres cada, 6.000 no total. `speed`, `seed`, `style`, `pauseAfterMilliseconds` (padrão 500) e `actor` são opcionais, com as regras do perfil. Aqui a `seed` vale como escrita: não há revisões.
+- **O pedido** ([exemplo](../fixtures/narration-test.example.json)) leva `Idempotency-Key`. `modelId`, `voice`, `language` e `texts` são obrigatórios: o teste não usa a voz padrão. De 1 a 30 falas, 600 caracteres cada, 6.000 no total. `speed`, `seed`, `style`, `pauseAfterMilliseconds` (padrão 500) e `actor` são opcionais, com as regras do perfil. Aqui a `seed` vale como escrita: não há revisões. Para ter as palavras do Whisper, peça `transcribe: true` ao criar.
 - Para comparar vozes, faça um teste por voz com as mesmas falas e a mesma `seed`. Entregue os áudios; quem escolhe é o usuário.
-- O teste traz `kind: "test"` e não vira narração: não há aprovação, e o ID dele recebe `narration_test_not_allowed` da timeline, do render e da publicação. Escolhida a voz, crie o perfil na produção e gere a narração por lá; não copie o WAV do teste para uma peça.
-- Cancele com `POST /jobs/{jobId}/cancel`. Falha ou cancelamento não deixa áudio. Para apagar, o teste precisa ter terminado (`narration_test_in_progress`) e nenhum áudio dele pode estar aberto (`narration_test_in_use`). Se a resposta se perdeu, reenvie com a mesma chave.
-- `invalid_narration_test`: campo ausente ou fora da faixa. `invalid_narration_test_text`: falas vazias ou acima do limite. Os demais códigos são os do perfil.
+- O teste traz `kind: "test"` e não vira narração: não há aprovação, e a timeline, o render e a publicação recusam o ID dele. Escolhida a voz, crie o perfil na produção e gere a narração por lá; não copie o WAV do teste para uma peça.
+- A lista mostra os 50 testes mais novos. Falha ou cancelamento não deixa áudio. Se a resposta se perdeu, reenvie com a mesma chave.
+- **Apagar** não tem volta: só a pedido do usuário, com o teste terminado e nenhum áudio dele aberto.
 
 ## Configuração da máquina
 
@@ -139,15 +113,12 @@ Os caminhos da máquina (`Narration:PythonExecutable` do venv de narração, `Na
 
 Cada revisão publicada ganha um job `narration_transcribe`, criado na mesma transação da revisão e executado depois do job de narração, na reserva de fala (nunca ao lado de outra narração ou transcrição). O Whisper do pipeline transcreve o WAV master: inglês usa o modelo e o idioma de `Worker` (`small.en`, `en`); pt-BR usa `Narration:Transcription:PortugueseModel` com `pt` ou, sem ele, o `medium` já instalado, senão o `small`, com o roteiro como pista. Os modelos vêm do cache local do Hugging Face; nada é baixado, e, se falta um, `errorMessage` traz o comando que a pessoa roda para instalá-lo. Uma saída inválida não é consertada: é descartada, e a tentativa seguinte ouve o mesmo WAV (`docs/index.html#transcricao`).
 
-- `revision.transcript` traz `status`, `transcriptRevisionId`, `jobId`, `language`, `model`, `wordCount` e `errorMessage`.
 - A transcrição é imutável e única por revisão de narração. Repetir o job ou o pedido devolve a mesma.
-- `GET /revisions/{revisionId}/transcript` devolve `words[]` com `index`, `text`, `startSeconds`, `endSeconds` e `probability`. Um documento de animação cita `narrationRevisionId`, `transcriptRevisionId` e o SHA-256 do `transcript.json` em `audio.narration`; sem transcrição, a validação acusa `audio.narration.transcript_missing`.
+- Um documento de animação cita `narrationRevisionId`, `transcriptRevisionId` e o SHA-256 do `transcript.json` em `audio.narration`; sem transcrição, a validação acusa `audio.narration.transcript_missing`.
 - `refused[]`, quando existe, diz que modelo teve a saída recusada antes desta e por quê.
 - `speechCheck` é o que serve para saber se a voz disse o roteiro: as palavras de uma passada sem pista (`status: "checked"`, `model`, `words`). Com `status: "unchecked"`, leia `reason` e não diga que a fala foi conferida: `words[]` da transcrição pode trazer o roteiro no lugar do que foi dito.
 - `GET /revisions/{revisionId}/spelling` propõe `captionFixes` para a legenda de uma animação: a grafia do roteiro onde a palavra casa e a passada sem pista não o contradiz. O que ela contradiz vai em `left`, para ouvir. `checked: false` diz que faltou essa passada. Não muda a transcrição.
 - O texto do roteiro não decide tempo nenhum. O Whisper escreve números e numerais romanos como dígitos ("1947", "II"); normalize antes de comparar.
-
-As escritas recebem `Idempotency-Key`. O histórico guarda `create_narration_profile`, `enqueue_narration`, `transcribe_narration`, `approve_narration_segment`, `reject_narration_segment`, `approve_narration` e `reject_narration`. Leia o resultado por ID antes de confirmar sucesso. Use `GET /jobs/{jobId}` para status e `POST /jobs/{jobId}/cancel` quando a pessoa pedir cancelamento. Jobs incompletos não promovem revisão. Se o resultado tiver sido gravado antes de uma interrupção, a retomada recupera a mesma revisão.
 
 ## Audição e aceite
 
