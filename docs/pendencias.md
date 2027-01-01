@@ -105,9 +105,10 @@ intervalo e arrastar a janela no celular. (PRO S37)
 96. **Uma ideia dos agentes, que ele não pediu.** Importar só um trecho de um arquivo do computador, sem transcrever a live
     inteira (PRO S38). Fazer?
 97. **Som do clipe feito num pedido só.** Ninguém ouviu `artifacts/melhorias-ondas/clipes-3/clipe-num-pedido.mp4` (35 s). Está bom?
-285. **Os cinco clipes do Beast Games refeitos.** A correção do som nas emendas, da janela e da legenda foi medida, e ninguém viu nem ouviu. Estão em
-    `artifacts/clipes-beast-games-refeitos/`. Dizer se estão bons. Onde o corte salta para outro ponto do episódio, e não só continua, ainda pode
-    haver até 33 ms de silêncio, porque o fim pedido é respeitado.
+285. **Os cinco clipes do Beast Games refeitos: ouvir, e decidir o corte que salta.** Estão em `artifacts/clipes-beast-games-refeitos/`; ninguém viu nem ouviu.
+    Nas 74 emendas em que a gravação continua não sobrou silêncio. Nos 19 cortes que saltam para outro ponto do episódio, 15 têm de 3 a 31 ms de silêncio,
+    porque o som para no fim pedido e a imagem completa o quadro (em «cheques-queimados», aos 5,9 s e aos 16,1 s). A saída é deixar o som ir até o fim do
+    quadro; o risco é entrar o começo da palavra seguinte. Se o silêncio incomodar, mudar?
 286. **Nomes do vídeo e «ouvir de novo» na tela (decisão do usuário).** A transcrição já aceita os nomes do vídeo e refaz só um trecho com um modelo
     maior, mas só pela API (`docs/index.html#transcricao`). Na tela faltam o campo de nomes, o botão para ouvir de novo um trecho, a contagem de palavras
     antes e depois, e o aviso de que já há uma transcrição em andamento. Fazer?
