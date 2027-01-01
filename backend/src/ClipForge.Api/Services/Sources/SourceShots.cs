@@ -33,17 +33,19 @@ public sealed class SourceShots(IDbContextFactory<AppDbContext> factory, IExtern
         if (from < 0 || to > (decimal)project.DurationSeconds + .05m || to - from < .1m) throw new ArgumentException("from, to: use um intervalo dentro do vídeo, em segundos, com o fim depois do começo.");
         if (to - from > MaxSeconds) throw new ArgumentException($"from, to: o mapa de planos lê até {MaxSeconds} s por pedido. Divida o intervalo.");
         KeptSource.Of(project)?.Require(from, to);
-        await slot.WaitAsync(ct);
         var work = Directory.CreateTempSubdirectory("clipforge-shots-").FullName;
+        var mine = false;
         try
         {
+            await slot.WaitAsync(ct);
+            mine = true;
             var found = await finder.ShotsAsync(project.SourcePath, from, to, Path.Combine(work, "quadros.rgb"), work, ct);
             var shots = found.Shots.Select((shot, index) => Describe(found, shot, index + 1, shape)).ToArray();
             return new(from, to, aspect, found.Problem, shots, Convert.ToBase64String(await SheetAsync(found, shots, shape, work, ct)));
         }
         finally
         {
-            slot.Release();
+            if (mine) slot.Release();
             try { Directory.Delete(work, recursive: true); }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
         }

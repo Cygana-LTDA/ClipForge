@@ -115,6 +115,10 @@ intervalo e arrastar a janela no celular. (PRO S37)
 287. **Transcrição: o que falta.** Fala baixa, que o detector de voz não ouve, continua com a legenda adiantada («Because», no Beast Games). Os nomes
     alongam a transcrição em perto de metade. Falta conferir num vídeo em português, num episódio inteiro e numa live de horas.
 
+290. **Mapa de planos e aviso de rosto coberto: o que falta.** Numa panorâmica rápida a janela proposta pode perder a pessoa e cortar o rosto; a frase
+    diz em quantos quadros ele foi achado, mas não avisa que foi cortado. O aviso de texto sobre rosto olha poucos quadros, e o relatório `qc` não o faz.
+    Falta conferir com vídeo deitado, HDR e de celular com quadros irregulares.
+
 ## Áudio
 
 O que vem primeiro, e por quê: `docs/planos/melhorias-audio.md`. A pesquisa inteira, com 477 itens, está em `docs/planos/audio/`: nada nela foi
