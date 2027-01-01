@@ -129,6 +129,17 @@ public static partial class SequenceMontage
     public static MontageResult Compile(ClipMontage montage, MontageContext context, CancellationToken ct = default) =>
         new Compiler(montage, context).Run(ct);
 
+    /// <summary>A piece as a version that was already saved has it. The program may cut by another rule since then, and what is said of a version is what is in it.</summary>
+    public static MontagePiece AsSaved(MontagePiece piece, SequenceDocument saved, AssemblyTranscript? transcript)
+    {
+        if (saved.Assembly?.Segments.FirstOrDefault(segment => segment.Input.Id == piece.SegmentIds[0]) is not { } entry) return piece;
+        return piece with
+        {
+            StartSeconds = entry.Input.StartSeconds, EndSeconds = entry.Input.EndSeconds, StartFrame = entry.StartFrame, EndFrame = entry.EndFrame,
+            Words = transcript?.Words.Count(word => SequenceSeams.Inside(entry, word) is not null) ?? 0
+        };
+    }
+
     /// <summary>The title the montage makes from <c>titles[index]</c>.</summary>
     public static Guid TitleId(Guid requestId, int index) => IdFor(requestId, $"title:{index}");
 

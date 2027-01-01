@@ -36,12 +36,15 @@ internal static class SequenceSeams
     internal static bool Same(decimal one, decimal other) => Math.Abs(one - other) < Near;
 
     /// <summary>A word of the transcript as this segment has it, or null when it is not whole inside.</summary>
-    internal static AssemblyWord? Inside(AssemblySegment entry, AssemblyWord word)
+    internal static AssemblyWord? Inside(AssemblySegment entry, AssemblyWord word) =>
+        Holds(entry.Input.StartSeconds, entry.Input.EndSeconds, entry.Seams, word) ? Fit(entry, word) : null;
+
+    /// <summary>Whether a word of the transcript is whole between two edges, which count as they were asked when they are a seam.</summary>
+    internal static bool Holds(decimal start, decimal end, IReadOnlyList<SegmentSeam>? seams, AssemblyWord word)
     {
-        var (start, end) = (Asked(entry, entry.Input.StartSeconds), Asked(entry, entry.Input.EndSeconds));
-        if (word.StartSeconds < (start ?? entry.Input.StartSeconds) || word.EndSeconds > (end ?? entry.Input.EndSeconds)) return null;
+        var last = Asked(seams, end);
         // A word without duration right at the seam belongs to the side that comes next, like any other that starts there.
-        return end is { } seam && word.StartSeconds >= seam ? null : Fit(entry, word);
+        return word.StartSeconds >= (Asked(seams, start) ?? start) && word.EndSeconds <= (last ?? end) && !(last is { } seam && word.StartSeconds >= seam);
     }
 
     /// <summary>The time of a word kept inside a segment that has a seam. Less than a frame changes, and only at the seam.</summary>
@@ -51,5 +54,5 @@ internal static class SequenceSeams
         EndSeconds = Math.Clamp(word.EndSeconds, entry.Input.StartSeconds, entry.Input.EndSeconds)
     };
 
-    private static decimal? Asked(AssemblySegment entry, decimal edge) => entry.Seams?.FirstOrDefault(seam => Same(seam.AtSeconds, edge))?.AskedSeconds;
+    private static decimal? Asked(IReadOnlyList<SegmentSeam>? seams, decimal edge) => seams?.FirstOrDefault(seam => Same(seam.AtSeconds, edge))?.AskedSeconds;
 }

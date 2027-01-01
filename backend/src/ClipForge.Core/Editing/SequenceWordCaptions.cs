@@ -115,17 +115,7 @@ public static partial class SequenceWordCaptions
 
         // A new block size must not throw away the text someone already corrected for these words.
         var corrected = new Dictionary<int, string[]>();
-        foreach (var cue in (written ?? input.Captions).Where(cue => cue.Words is not null))
-        {
-            var pieces = Pieces(cue.Text);
-            var at = 0;
-            foreach (var word in cue.Words!)
-            {
-                var shown = word.Shown ?? 1;
-                corrected[word.Index] = pieces.Skip(at).Take(shown).ToArray();
-                at += shown;
-            }
-        }
+        foreach (var (word, shown) in (written ?? input.Captions).SelectMany(Read)) corrected[word.Index] = shown;
 
         foreach (var item in request.Texts ?? [])
         {
@@ -141,20 +131,11 @@ public static partial class SequenceWordCaptions
         var kept = request.StartWordIndex is null ? [] : Outside(input, words);
         var usedIds = kept.Select(cue => cue.Id).ToHashSet(StringComparer.Ordinal);
         var blocks = new List<List<AssemblyWord>>();
-        var taken = 0;
-        var said = "";
+        var open = new OpenBlock(new(request.MaxWords, request.EndAtSentence == true, request.BreakBefore));
         foreach (var word in words)
         {
-            var shows = Shown(word);
-            if (blocks.Count == 0 || word.StartSeconds - blocks[^1][^1].EndSeconds > Pause || request.BreakBefore?.Contains(word.Index) == true ||
-                shows.Length != 0 && taken != 0 && (taken + shows.Length > request.MaxWords || request.EndAtSentence == true && SentenceEnd.Is(said, shows[0])))
-            {
-                blocks.Add([]);
-                taken = 0;
-            }
+            if (open.Takes(word, Shown(word))) blocks.Add([]);
             blocks[^1].Add(word);
-            taken += shows.Length;
-            if (shows.Length != 0) said = shows[^1];
         }
         var starts = blocks.Select(block => block[0].StartSeconds).ToArray();
         Apart(starts, SequenceSeams.Frame, input.EndSeconds);
@@ -180,6 +161,39 @@ public static partial class SequenceWordCaptions
         return entry with { Input = input with { Captions = cues.OrderBy(cue => cue.StartSeconds).ToArray() } };
 
         string[] Shown(AssemblyWord word) => corrected.TryGetValue(word.Index, out var pieces) ? pieces : Pieces(word.Text);
+    }
+
+    /// <summary>The block that is being filled. The one rule of where a block closes: the captions that are made follow it, and the ones a segment remembers are
+    /// those that it would not give back.</summary>
+    private sealed class OpenBlock(CaptionAsk asked)
+    {
+        private AssemblyWord? last;
+        private int taken;
+        private string said = "";
+
+        /// <summary>Takes the word, and says whether it started another block. What counts is the text it shows, and one that alone passes the limit has a block of its own.</summary>
+        public bool Takes(AssemblyWord word, string[] shows)
+        {
+            var starts = last is null || word.StartSeconds - last.EndSeconds > Pause || asked.BreakBefore?.Contains(word.Index) == true ||
+                shows.Length != 0 && taken != 0 && (taken + shows.Length > asked.MaxWords || asked.EndAtSentence && SentenceEnd.Is(said, shows[0]));
+            if (starts) taken = 0;
+            last = word;
+            taken += shows.Length;
+            if (shows.Length != 0) said = shows[^1];
+            return starts;
+        }
+    }
+
+    /// <summary>The words of a caption with the pieces of text that each one shows.</summary>
+    private static IEnumerable<(CaptionWord Word, string[] Shown)> Read(SequenceCaption cue)
+    {
+        var pieces = Pieces(cue.Text);
+        var at = 0;
+        foreach (var word in cue.Words ?? [])
+        {
+            yield return (word, pieces.Skip(at).Take(word.Shown ?? 1).ToArray());
+            at += word.Shown ?? 1;
+        }
     }
 
     /// <summary>Gives each block a moment of its own, in order, before <paramref name="end"/>. A word without duration starts with the next one, and without

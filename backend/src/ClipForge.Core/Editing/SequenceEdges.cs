@@ -154,8 +154,7 @@ public static partial class SequenceAssembler
         var wide = WideRange(entry);
         var held = entry.Rest is { } rest && !wide.Is(from) ? new Edges(rest.Video, rest.Audio, rest.Transition, rest.WordSelection) : EdgesOf(entry);
         var captions = WideCaptions(entry, transcript);
-        // From here on the captions may be too few to show it.
-        var asked = captions is null ? Asked(entry) : SequenceWordCaptions.MostWords(captions, Asked(entry));
+        var asked = captions is null ? Asked(entry) : SequenceWordCaptions.Asked(captions, Asked(entry));
         known = captions is not null;
         var steps = entry.Rest?.Steps?.Where(step => !new Span(step.StartSeconds, step.EndSeconds).Is(to)).ToArray() ?? [];
         var passed = entry.Rest?.Steps?.LastOrDefault(step => new Span(step.StartSeconds, step.EndSeconds).Is(to));
@@ -267,8 +266,8 @@ public static partial class SequenceAssembler
     private static bool Whole(decimal seconds) => Frames(Math.Abs(seconds)) == Frames(Math.Abs(seconds), floor: true);
     private static bool Silent(AssemblyFade? fade) => fade is null or { InFrames: 0, OutFrames: 0 };
 
-    /// <summary>Words in a block of the captions, when they are too few to show it.</summary>
-    private static int Asked(AssemblySegment entry) => entry.Rest?.Captions?.MaxWords ?? 0;
+    private static CaptionAsk Asked(AssemblySegment entry) => entry.Rest?.Captions is { } captions
+        ? new(captions.MaxWords ?? 0, captions.EndAtSentence, captions.BreakBefore, entry.Seams) : new(0, Seams: entry.Seams);
 
     private static Span WideRange(AssemblySegment entry) => entry.Rest is { } rest ? new Span(rest.StartSeconds, rest.EndSeconds) : Range(entry);
 
@@ -277,25 +276,25 @@ public static partial class SequenceAssembler
     {
         var (now, wide) = (Range(entry), WideRange(entry));
         if (wide.Is(now)) return entry.Input.Captions;
-        if (SequenceWordCaptions.Unpack(entry.Rest!.Captions, wide.Start, wide.End, transcript) is not { } captions) return null;
+        if (SequenceWordCaptions.Unpack(entry.Rest!.Captions, entry.Seams, wide.Start, wide.End, transcript) is not { } captions) return null;
         var lead = now.Start - wide.Start;
         return SequenceWordCaptions.Merge(captions, SequenceWordCaptions.Slice(captions, lead, now.End - wide.Start), entry.Input.Captions, lead);
     }
 
     /// <summary>After somebody changed the captions of a segment, the ones it keeps beyond its edges have to say the same.</summary>
-    /// <param name="asked">Words in a block, when the captions of the segment were made again, all of them: what is beyond the edges follows.</param>
-    private static void KeepCaptions(List<AssemblySegment> segments, Guid id, Recording recording, int asked = 0)
+    /// <param name="again">The request, when the captions of the segment were made again, all of them: what is beyond the edges follows.</param>
+    private static void KeepCaptions(List<AssemblySegment> segments, Guid id, Recording recording, WordCaptions? again = null)
     {
         var (entry, transcript) = (Find(segments, id), recording.Words);
         var (now, wide) = (Range(entry), WideRange(entry));
-        if (entry.Rest is null && asked == 0 || WideCaptions(entry, transcript) is not { } captions) return;
+        if (entry.Rest is null && again is null || WideCaptions(entry, transcript) is not { } captions) return;
         var rest = entry.Rest ?? new(now.Start, now.End);
+        var asked = again is null ? Asked(entry) : new(again.MaxWords, again.EndAtSentence == true, again.BreakBefore, entry.Seams);
         var lead = now.Start - wide.Start;
         // Captions made again from nothing that is hidden: the segment is as one born with this size.
-        if (asked != 0 && Silent(rest.Video) && Silent(rest.Audio) && rest.Transition is null && !SequenceWordCaptions.HasOwn(captions, lead, now.End - wide.Start))
+        if (again is not null && Silent(rest.Video) && Silent(rest.Audio) && rest.Transition is null && !SequenceWordCaptions.HasOwn(captions, lead, now.End - wide.Start))
             (rest, wide, captions) = (new(now.Start, now.End, Steps: wide.Is(now) ? rest.Steps : null, Forgot: rest.Forgot), now, entry.Input.Captions);
-        else if (asked != 0 && transcript is not null) captions = SequenceWordCaptions.Fill(captions, asked, now.Start, now.End, wide.Start, wide.End, transcript);
-        if (asked == 0) asked = Asked(entry);
+        else if (again is not null && transcript is not null) captions = SequenceWordCaptions.Fill(captions, asked, now.Start, now.End, wide.Start, wide.End, transcript);
         Replace(segments, Tidy(entry with { Rest = rest with { Captions = wide.Is(now) ? SequenceWordCaptions.Hint(captions, asked)
             : SequenceWordCaptions.Pack(captions, asked, wide.Start, wide.End, transcript) } }, recording));
     }

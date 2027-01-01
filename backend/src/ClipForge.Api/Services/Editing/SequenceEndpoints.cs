@@ -105,16 +105,10 @@ public static class SequenceEndpoints
         group.MapPost("/montage/preview", (Guid projectId, JsonElement input, SequenceService service, SequenceReviewService reviews, CancellationToken ct) =>
             RunAsync(async () => await reviews.WithContrastAsync(await service.MontageAsync(projectId, SequenceMontageContract.Parse(input), dryRun: true, ct), ct)))
             .WithMetadata(new RequestSizeLimitAttribute(SequenceMontageContract.MaxBytes));
-        group.MapPost("/montage/preview/frame", (Guid projectId, long frame, JsonElement input, SequenceService service, SequenceReviewService reviews,
-            CancellationToken ct) => RunResultAsync(async () =>
-            {
-                var result = await service.MontageAsync(projectId, SequenceMontageContract.Parse(input), dryRun: true, ct);
-                return Results.File(await reviews.FinishedFrameAsync(result.Document, frame, ct), "image/png");
-            })).WithMetadata(new RequestSizeLimitAttribute(SequenceMontageContract.MaxBytes));
         group.MapPost("/montage/preview/frames", (Guid projectId, string frames, JsonElement input, SequenceService service, SequenceReviewService reviews,
             CancellationToken ct) => RunAsync(async () =>
             {
-                var wanted = SequenceReviewService.StillFrames(frames);
+                var wanted = SequenceStills.Read(frames);
                 var montage = SequenceMontageContract.Parse(input);
                 var document = await service.SavedMontageAsync(projectId, montage, ct)
                     ?? (await service.MontageAsync(projectId, montage, dryRun: true, ct)).Document;

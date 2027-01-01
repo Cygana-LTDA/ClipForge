@@ -17,7 +17,6 @@ public sealed class ColorBoundaryTests
         "Program.cs: ColorSteps SequenceColorPreview SequenceEffects",
         "Services/Editing/SequenceAssemblyContract.cs: ColorEndpoints ColorProposals ColorStyles",
         "Services/Editing/SequenceAssemblyService.cs: SequenceGrades",
-        "Services/Editing/SequenceCaptionContrast.cs: ColorLuts GradeFile PersonCut SequenceGrades",
         "Services/Editing/SequenceColorReview.cs: ColorFrames PersonCut SequenceMaskFollowReport SequenceMaskReview SequencePersonReport",
         "Services/Editing/SequenceEndpoints.cs: ColorEndpoints",
         "Services/Editing/SequenceGradedRenderer.cs: GradeFile PersonCut SequenceGrades TablePipes",
@@ -36,6 +35,7 @@ public sealed class ColorBoundaryTests
         "Services/Editing/SequenceReviewSteps.cs: SequenceColorPreview SequenceMaskReview",
         "Services/Editing/SequenceService.cs: ColorLuts",
         "Services/Editing/SequenceSourceRange.cs: SequenceGrades SourceColor",
+        "Services/Editing/SequenceStills.cs: ColorLuts GradeFile PersonCut SequenceGrades",
         "Services/Editing/SequenceStretches.cs: GradeFile",
     ];
 

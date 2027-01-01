@@ -75,7 +75,7 @@ internal sealed partial record SequenceRenderPlan
     /// <summary>What an item reads of the cleaned voice: what it would read of the original.</summary>
     private CleanStretch CleanItem(SequenceItem item, SequenceSegment segment, SequenceSourceStream stream, double limitDb)
     {
-        var (start, lead) = TreatedStart(stream, item.Source!);
+        var (start, lead) = TreatedStart(stream, item);
         var from = start * SampleRate / stream.SampleRate!.Value;
         return new(CleanSourceOf(segment, stream), limitDb, from, from + lead + (item.End - item.Start) + SampleRate / 10);
     }

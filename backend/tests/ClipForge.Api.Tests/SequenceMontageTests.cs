@@ -42,22 +42,34 @@ public sealed partial class SequenceReviewTests
         var edited = await sequences.AssembleAsync(project, Batch(next.Revision!.Id, "Depois",
             new SetFade(next.Segments[0].SegmentIds[0], "audio", 1, 1)), false, default);
         Assert.Equal(3, edited.Revision!.Number);
+
+        // Saved by a program that cut the same request somewhere else: what is said of the version is what is in it.
+        await using (var db = factory.CreateDbContext())
+        {
+            var row = await db.EditingSequenceRevisions.SingleAsync(row => row.Id == saved.Revision.Id);
+            row.DocumentJson = row.DocumentJson.Replace("\"startSeconds\":0.5,\"endSeconds\":1", "\"startSeconds\":0.51,\"endSeconds\":0.9", StringComparison.Ordinal);
+            await db.SaveChangesAsync();
+        }
+        var old = (await sequences.MontageAsync(project, montage, false, default)).Segments;
+        Assert.Equal((0m, .5m, 15L, .51m, .9m, 27L), (old[0].StartSeconds, old[0].EndSeconds, old[0].EndFrame, old[1].StartSeconds, old[1].EndSeconds, old[1].EndFrame));
     }
 
     [Fact]
     public async Task ManyFramesInOnePassAreTheFramesOneAtATime()
     {
-        var (project, _, factory, paths, sequences) = await SetupAsync(false);
+        // A picture that is another one in every frame.
+        var (project, _, factory, paths, sequences) = await SetupAsync(false, "testsrc2=s=192x160:r=30:d=1.2");
         var document = (await sequences.MontageAsync(project, Parse(Guid.NewGuid(), null), true, default)).Document;
         var reviews = Service(factory, paths);
         // Five frames cross the size of a batch, so FFmpeg runs twice; both layouts and the title are among them.
         long[] frames = [0, 4, 8, 16, 20];
         var together = await reviews.FinishedFramesAsync(document, frames, default);
         Assert.Equal(frames.Length, together.Length);
-        foreach (var index in (int[])[1, 4])
-            Assert.Equal(await reviews.FinishedFrameAsync(document, frames[index], default), together[index]);
-        Assert.Equal([0L, 45], SequenceReviewService.StillFrames("0,45"));
-        Assert.Throws<ArgumentException>(() => SequenceReviewService.StillFrames(string.Join(',', Enumerable.Range(0, 25))));
+        // The last one is the only one of the second batch: a wrong order or a wrong batch would show here.
+        Assert.Equal(await reviews.FinishedFrameAsync(document, frames[^1], default), together[^1]);
+        Assert.Equal(frames.Length, together.Select(Convert.ToBase64String).Distinct().Count());
+        Assert.Equal([0L, 45], SequenceStills.Read("0,45"));
+        Assert.Throws<ArgumentException>(() => SequenceStills.Read(string.Join(',', Enumerable.Range(0, SequenceStills.MaxFrames + 1))));
     }
 
     [Theory]
@@ -92,8 +104,8 @@ public sealed partial class SequenceReviewTests
     }
 
     /// <summary>The camera cuts at frames 16 and 33 of a recording at 23.976, and what is white goes to the other half of it. The window follows at the first
-    /// cut and the montage at the second, so one frame of either at another moment is black. The sound never stops: the seam goes to 1.4 s,
-    /// a whole millisecond, because the clock of an MKV has nothing smaller.</summary>
+    /// cut and the montage at the second, so one frame of either at another moment is black. The sound never stops: the seam goes to
+    /// 1.376667 s, between two milliseconds, which is all that the clock of an MKV has.</summary>
     [Fact]
     [Trait("Category", "Render")]
     public async Task TheWindowAndTheSeamChangeWithThePictureAndTheSoundGoesOn()
@@ -106,8 +118,8 @@ public sealed partial class SequenceReviewTests
         using var json = JsonDocument.Parse($$$"""
             {"contract":"clipforge.clip-montage","version":1,"requestId":"{{{Guid.NewGuid()}}}","expectedCurrentRevisionId":null,"name":"Emenda",
              "segments":[
-               {"startSeconds":0.1,"endSeconds":1.376375,"layout":{"kind":"full-screen","view":{"size":0.5,"points":[
-                 {"seconds":0.1,"x":0.25,"y":0.5,"curve":"hold"},{"seconds":0.667333,"x":0.75,"y":0.5} ] } } },
+               {"startSeconds":0.11,"endSeconds":1.376375,"layout":{"kind":"full-screen","view":{"size":0.5,"points":[
+                 {"seconds":0.11,"x":0.25,"y":0.5,"curve":"hold"},{"seconds":0.667333,"x":0.75,"y":0.5} ] } } },
                {"startSeconds":1.376375,"endSeconds":1.9,"layout":{"kind":"full-screen","view":{"size":0.5,"points":[{"x":0.25,"y":0.5} ] } } } ] }
             """);
         var saved = await sequences.MontageAsync(project, SequenceMontageContract.Parse(json.RootElement), false, default);
@@ -121,7 +133,7 @@ public sealed partial class SequenceReviewTests
         var pcm = await PcmBytesAsync(movie);
         var seam = (int)saved.Segments[0].EndFrame * SequenceRenderPlan.SamplesPerFrame;
         double Heard(int sample) => BitConverter.ToInt16(pcm, sample * 4) / 32768d;
-        double Recorded(int sample) => Math.Sin(2 * Math.PI * 440 * (.1 + sample / 48_000d));
+        double Recorded(int sample) => Math.Sin(2 * Math.PI * 440 * (.11 + sample / 48_000d));
         double Likeness(int from, int to)
         {
             double both = 0, heard = 0, recorded = 0;

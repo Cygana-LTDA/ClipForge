@@ -71,6 +71,12 @@ public sealed class SequenceWordCaptionsTests
         Assert.Equal(["Mr. U.S. acabou,", "1.5 «Fim.» pessoal.", "Tchau"], Texts(ends));
         Assert.Equal(["Mr. U.S. acabou,", "1.5 «Fim.»", "pessoal.", "Tchau"], Texts(ends with { EndAtSentence = true }));
         Assert.Throws<AssemblyOperationException>(() => Texts(Request(3) with { BreakBefore = [40] }));
+        // The segment ends at a seam asked at 3.40 s, where a word without duration starts: it is of the other side, and comes in when this one is stretched.
+        var seam = State().Segments[0];
+        seam = seam with { Input = seam.Input with { EndSeconds = 103 / 30m }, Seams = [new(103 / 30m, 3.4m)] };
+        var placed = Apply(new(seam.EndFrame, SequenceAssembler.DefaultTracks, [seam]), Request(3), new LayoutCaption(Id, "w0", null, new(300, 700)));
+        Assert.Equal(["O jogo acabou,", "gente"], Cues(placed).Select(cue => cue.Text));
+        Assert.Equal(["O jogo acabou,", "gente", "né pessoal."], Cues(Apply(placed, new ExtendSegment(Id, 0, 20, "ripple"))).Select(cue => cue.Text));
 
         static IEnumerable<string> Texts(WordCaptions request) => Cues(Apply(State(), request)).Select(cue => cue.Text);
     }
@@ -201,5 +207,6 @@ public sealed class SequenceWordCaptionsTests
 
     private static SequenceAssembly Apply(SequenceAssembly basis, params AssemblyOperation[] commands) =>
         SequenceAssembler.Apply(basis, commands, false, new Dictionary<int, AssemblySegment>(),
-            Enumerable.Range(0, commands.Length).ToDictionary(index => index, _ => Transcript));
+            Enumerable.Range(0, commands.Length).ToDictionary(index => index, _ => Transcript), recordingSeconds: 20,
+            pinned: new Dictionary<Guid, AssemblyTranscript> { [Transcript.RevisionId] = Transcript });
 }

@@ -17,8 +17,10 @@ if hasattr(sys.stdout, "reconfigure"):
     sys.stderr.reconfigure(encoding="utf-8")
 
 FPS = 30
-# The most frames the API draws in one request.
-FRAMES_PER_REQUEST = 24
+
+
+class Conflict(SystemExit):
+    """The API refused because the sequence is not at the version the document expects."""
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -59,7 +61,7 @@ def call(url: str, payload: Any | None = None, raw: bool = False, timeout: int =
         except json.JSONDecodeError:
             details = {}
         problems = details.get("problems") or [{"field": f"HTTP {error.code}", "message": details.get("error") or details.get("detail") or "erro sem detalhe"}]
-        raise SystemExit("\n".join(f"{item['field']}: {item['message']}" for item in problems)) from error
+        raise (Conflict if error.code == 409 else SystemExit)("\n".join(f"{item['field']}: {item['message']}" for item in problems)) from error
     except urllib.error.URLError as error:
         raise SystemExit(f"A API do ClipForge não respondeu em {url}: {error.reason}") from error
     return content if raw else json.loads(content)
@@ -92,8 +94,10 @@ def review(api: str, revision: str, **body: Any) -> tuple[str, Any]:
 
 
 def save_frames(api: str, document: dict[str, Any], frames: list[int], folder: Path, name: str) -> None:
-    for start in range(0, len(frames), FRAMES_PER_REQUEST):
-        batch = ",".join(str(frame) for frame in frames[start:start + FRAMES_PER_REQUEST])
+    # How many one request takes is the API's to say.
+    most = call(f"{api}/capabilities")["montage"]["maxStills"] if frames else 1
+    for start in range(0, len(frames), most):
+        batch = ",".join(str(frame) for frame in frames[start:start + most])
         for item in call(f"{api}/montage/preview/frames?frames={batch}", document, timeout=600)["frames"]:
             path = frame_path(folder, name, item["frame"])
             path.write_bytes(base64.b64decode(item["png"]))
@@ -144,20 +148,37 @@ def export(api: str, revision: str, target: Path, loudness: bool) -> None:
     print(f"clipe: {target.resolve()}")
 
 
+def replace_current(api: str, document: dict[str, Any], project: uuid.UUID) -> tuple[dict[str, Any], dict[str, Any] | None]:
+    """The document over the current version, and the answer when that version already is this document."""
+    state = call(api)
+    current = state["currentRevisionId"]
+    if current:
+        # Sent as it was when it wrote the current version: the API gives back that version, or refuses without writing, because the one it expects is not the current.
+        parent = next(item["parentRevisionId"] for item in state["history"] if item["id"] == current)
+        before = with_request_id({**document, "expectedCurrentRevisionId": parent}, project)
+        try:
+            saved = call(f"{api}/montage/apply", before)
+            print("--replace-current: a versão atual já é deste documento. Nada novo foi gravado.")
+            return before, saved
+        except Conflict:
+            pass
+    # Printed because with it written in the JSON, running again without the option is the same request and writes nothing new.
+    print(f"--replace-current: gravando por cima da versão {json.dumps(current)}, que fica no histórico.")
+    return {**document, "expectedCurrentRevisionId": current}, None
+
+
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     document = json.loads(args.document.read_text(encoding="utf-8-sig"))
     api = f"{args.api.rstrip('/')}/projects/{args.project_id}/sequence"
+    result = None
     if args.replace_current:
-        previous = call(api)["currentRevisionId"]
-        document = {**document, "expectedCurrentRevisionId": previous}
-        # Printed because with it written in the JSON, running again without the option is the same request and writes nothing new.
-        print(f"--replace-current: gravando por cima da versão {json.dumps(previous)}, que fica no histórico.")
+        document, result = replace_current(api, document, args.project_id)
     elif "expectedCurrentRevisionId" not in document:
         current = call(api)["currentRevisionId"]
         raise SystemExit(f"expectedCurrentRevisionId: escreva {json.dumps(current)}, a versão atual do projeto. O clipe novo toma o lugar dela, e ela fica no histórico.")
     document = with_request_id(document, args.project_id)
-    result = call(f"{api}/montage/{'apply' if args.apply else 'preview'}", document)
+    result = result or call(f"{api}/montage/{'apply' if args.apply else 'preview'}", document)
     for piece in result["segments"]:
         print(f"trecho {piece['index']}: {piece['startSeconds']} a {piece['endSeconds']} s do original, quadros {piece['startFrame']} a {piece['endFrame']} do clipe, {piece['words']} palavras")
     for note in result.get("notes") or []:
