@@ -6,7 +6,7 @@ import LocalSourceForm from './projects/LocalSourceForm'
 import ProjectFrame from './projects/ProjectFrame'
 import ProjectLibrary from './projects/ProjectLibrary'
 import { projectPath, workspacePaths } from './shared/navigation'
-import { API, formatTime, request } from './shared/projectMedia'
+import { API, formatTime, request, requestResponse } from './shared/projectMedia'
 import type { Project } from './shared/projectMedia'
 
 const LOCAL_AUTHORIZATION_TYPE = 'Uso próprio'
@@ -72,9 +72,13 @@ function App({ view }: { view: AppView }) {
       data.set('requestId', uploadId.current)
       data.set('authorizationConfirmed', data.get('authorizationConfirmed') === 'true' ? 'true' : 'false')
       data.set('authorizationType', LOCAL_AUTHORIZATION_TYPE)
-      const project = await request<Project>('/projects', { method: 'POST', body: data })
+      const response = await requestResponse('/projects', { method: 'POST', body: data })
+      const project = await response.json() as Project
       uploadId.current = ''
-      setShowImport(false); setImportedProjectId(project.id); setMessage('Projeto criado com sucesso.')
+      setShowImport(false); setImportedProjectId(project.id)
+      // 201 is a new project. 200 is the one that an earlier attempt made before its answer was lost: what was typed since then is not in it.
+      setMessage(response.status === 201 ? 'Projeto criado com sucesso.'
+        : `Este vídeo já tinha chegado na tentativa anterior. O projeto “${project.name}” ficou com os dados daquela vez.`)
       await loadProjects()
     } catch (e) { setError((e as Error).message) }
     finally { setBusy(false) }
