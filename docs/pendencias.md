@@ -351,7 +351,7 @@ tudo e implementar depois. O estilo continua REST. O relatório com o porquê de
 <https://claude.ai/artifact/W4UuVFbWg7QJpqXeCizvLk>. Cada item só fecha com o teste que impede o problema de voltar. Os testes que valem para
 todas as rotas leem a lista oficial (`Fixtures/api-routes.txt`, 274 rotas), para uma rota nova já nascer coberta.
 
-Antes de começar, conferir se os ramos `clipes-reais*` já entraram na `main`: eles mexem nos mesmos arquivos da API.
+Os ramos `clipes-reais*`, que mexiam nos mesmos arquivos da API, entraram na `main` em 01/01/2027, com uma rota nova (`source-shots`): contar as rotas de novo.
 
 ### A implementar, nesta ordem
 
