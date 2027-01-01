@@ -16,17 +16,21 @@ public static class JobEndpoints
         {
             await using var db = await factory.CreateDbContextAsync(ct);
             var job = await db.Jobs.AsNoTracking().FirstOrDefaultAsync(row => row.Id == id, ct);
-            return job is null ? Results.NotFound() : Results.Ok(JobDto.From(job, progress.Get(job.Id)) with
+            return job is null ? JobNotFound() : Results.Ok(JobDto.From(job, progress.Get(job.Id)) with
             {
                 WaitReason = await JobWaitReasons.ForAsync(db, job, machine, ct),
             });
-        });
+        })
+            .WithSummary("Lê o estado, o progresso e a falha de qualquer trabalho da fila e, se ele espera, por quê.");
         // 202, not 200: a running job only received the signal; its final state comes from the GET above.
         endpoints.MapPost("/api/jobs/{id:guid}/cancel", async (Guid id, JobQueue queue, DownloadProgressStore progress, CancellationToken ct) =>
         {
             var job = await queue.CancelAsync(id, ct);
-            return job is null ? Results.NotFound() : Results.Accepted($"/api/jobs/{id}", JobDto.From(job, progress.Get(id)));
-        });
+            return job is null ? JobNotFound() : Results.Accepted($"/api/jobs/{id}", JobDto.From(job, progress.Get(id)));
+        })
+            .WithSummary("Pede o cancelamento de qualquer trabalho da fila. O estado final vem da leitura do trabalho.");
         return endpoints;
     }
+
+    private static IResult JobNotFound() => ApiError.NotFound("job_not_found", "Trabalho não encontrado.");
 }
