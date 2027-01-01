@@ -32,26 +32,35 @@ public static class VerticalAdModule
     public static IEndpointRouteBuilder MapVerticalAdEndpoints(this IEndpointRouteBuilder endpoints)
     {
         var group = endpoints.MapGroup("/api/vertical-ads");
-        group.MapGet("", (VerticalAdQueryService query, CancellationToken ct) => HandleAsync(() => query.ListAsync(ct)));
-        group.MapGet("/tracks", (VerticalAdQueryService query, CancellationToken ct) => HandleAsync(() => query.GetTracksAsync(ct)));
-        group.MapGet("/{slug}", (string slug, VerticalAdQueryService query, CancellationToken ct) => HandleAsync(() => query.GetAsync(slug, ct)));
+        group.MapGet("", (VerticalAdQueryService query, CancellationToken ct) => HandleAsync(() => query.ListAsync(ct)))
+            .WithSummary("Lista os anúncios verticais que têm pasta de trabalho, com o que cada um já tem pronto.");
+        group.MapGet("/tracks", (VerticalAdQueryService query, CancellationToken ct) => HandleAsync(() => query.GetTracksAsync(ct)))
+            .WithSummary("Lista as trilhas do catálogo de música, com licença. Não muda o catálogo.");
+        group.MapGet("/{slug}", (string slug, VerticalAdQueryService query, CancellationToken ct) => HandleAsync(() => query.GetAsync(slug, ct)))
+            .WithSummary("Lê um anúncio vertical: fontes, trechos, trilha, tempos e fila de escuta.");
         group.MapGet("/{slug}/speakers", (string slug, string? map, VerticalAdQueryService query, CancellationToken ct) =>
-            HandleAsync(() => query.GetSpeakersAsync(slug, map, ct)));
+            HandleAsync(() => query.GetSpeakersAsync(slug, map, ct)))
+            .WithSummary("Lê o mapa de quem fala em cada momento do anúncio.");
         // Gaze strips are served only from the folder of a discovered speaker map, by a relative .png path.
         group.MapGet("/{slug}/speakers/gaze", (string slug, string? map, string? path, VerticalAdQueryService query) =>
-            HandleAsync(() => Task.FromResult(query.GetGazeStrip(slug, map, path)), file => PhysicalFile(file, "image/png", ranges: false)));
+            HandleAsync(() => Task.FromResult(query.GetGazeStrip(slug, map, path)), file => PhysicalFile(file, "image/png", ranges: false)))
+            .WithSummary("Devolve uma tira de imagens que mostra para onde a pessoa olha.");
         // Only the edit's delivered MP4 or a registered music output can be served; there is no path parameter.
         group.MapGet("/{slug}/video", (string slug, Guid? output, VerticalAdQueryService query, VerticalAdMusicService music, CancellationToken ct) =>
             HandleAsync(() => output is { } jobId ? music.ResolveOutputAsync(slug, jobId, ct) : query.GetOutputVideoAsync(slug, ct),
-                path => PhysicalFile(path, "video/mp4", ranges: true)));
+                path => PhysicalFile(path, "video/mp4", ranges: true)))
+            .WithSummary("Devolve o MP4 entregue do anúncio ou, com output, o de uma troca de trilha.");
         group.MapGet("/{slug}/preview", (string slug, VerticalAdQueryService query) =>
-            HandleAsync(() => Task.FromResult(query.GetPreview(slug)), path => PhysicalFile(path, "image/png", ranges: false)));
+            HandleAsync(() => Task.FromResult(query.GetPreview(slug)), path => PhysicalFile(path, "image/png", ranges: false)))
+            .WithSummary("Devolve a prancha de prévia do anúncio, em PNG, se já foi gerada.");
         group.MapPost("/{slug}/listening/{itemId}/decision", (string slug, string itemId, HttpRequest request,
             VerticalAdListeningService listening, CancellationToken ct) =>
             WithKeyAndBodyAsync<VerticalAdDecisionRequest, VerticalAdDecisionDto>(request, (input, key) => listening.DecideAsync(slug, itemId, input, key, ct), ct))
+            .WithSummary("Grava o que a pessoa decidiu ao ouvir um ponto do anúncio. Não muda o vídeo.")
             .Accepts<VerticalAdDecisionRequest>("application/json");
         group.MapGet("/{slug}/music-jobs", (string slug, VerticalAdMusicService music, CancellationToken ct) =>
-            HandleAsync(() => music.ListAsync(slug, ct)));
+            HandleAsync(() => music.ListAsync(slug, ct)))
+            .WithSummary("Lista as trocas de trilha pedidas para um anúncio, com o estado de cada uma.");
         group.MapPost("/{slug}/music-jobs", (string slug, bool? dryRun, HttpRequest request, VerticalAdMusicService music, JobQueue queue,
             CancellationToken ct) => dryRun == true
                 ? WithBodyAsync<VerticalAdMusicJobRequest, VerticalAdMusicJobPreview>(request, input => music.PreviewAsync(slug, input, ct), ct)
@@ -62,6 +71,7 @@ public static class VerticalAdModule
                     if (job.Status == Models.JobStatus.Queued) queue.Enqueue(job.JobId);
                     return job;
                 }, ct))
+            .WithSummary("Troca a trilha de um anúncio pronto, num arquivo novo, sem redesenhar o vídeo. Com dryRun, só confere.")
             .Accepts<VerticalAdMusicJobRequest>("application/json");
         return endpoints;
     }
@@ -117,5 +127,5 @@ public static class VerticalAdModule
     }
 
     private static IResult Error(VerticalAdRequestException error) =>
-        Results.Json(new { code = error.Code, error = error.Message, errors = error.Errors }, statusCode: error.StatusCode);
+        ApiError.Result(error.StatusCode, error.Code, error.Message, more: new { error.Errors });
 }
