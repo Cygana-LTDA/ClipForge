@@ -1218,6 +1218,9 @@ namespace ClipForge.Api.Data.Migrations
                     b.Property<Guid?>("ProjectId")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("RequestJson")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("StageTimingsJson")
                         .IsRequired()
                         .HasMaxLength(4000)
@@ -2210,6 +2213,10 @@ namespace ClipForge.Api.Data.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<string>("TranscriptJsonPath")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("TranscriptNamesJson")
+                        .HasMaxLength(2000)
                         .HasColumnType("TEXT");
 
                     b.Property<string>("TranscriptSrtPath")

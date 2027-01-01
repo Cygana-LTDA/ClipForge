@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using ClipForge.Api.Models;
 using ClipForge.Core.Editing;
@@ -17,7 +18,7 @@ public sealed class TranscriptService(IExternalProcessRunner runner, AppPaths pa
         new(configuration["Worker:WhisperModel"] ?? "small", configuration["Worker:Language"] ?? "en");
 
     /// <param name="whisper">Model and language for this pass; null keeps the media pipeline's <see cref="DefaultWhisper"/>.
-    /// Only narration transcription passes one (pt-BR narrations need the multilingual model).</param>
+    /// A narration passes its own (pt-BR needs the multilingual model), and so does a project with names or with pieces to hear again.</param>
     public async Task<(string Json, string Srt)> TranscribeAsync(string audioPath, string outputDirectory, CancellationToken ct,
         Action<TranscriptionProgress>? onProgress = null, WhisperSelection? whisper = null)
     {
@@ -40,7 +41,15 @@ public sealed class TranscriptService(IExternalProcessRunner runner, AppPaths pa
                 pass.Stretches.Select(stretch => new { text = stretch.Text, start = stretch.StartSeconds, end = stretch.EndSeconds })), ct);
             stretches = ["--hint-stretches", file];
         }
-        string[] options = [.. pass.Sequential ? ["--sequential"] : Array.Empty<string>(), .. pass.LocalOnly ? ["--local-files-only"] : Array.Empty<string>(), .. stretches];
+        if (pass.Retake is { } retake)
+        {
+            var file = Path.Combine(outputDirectory, "retake.json");
+            await File.WriteAllTextAsync(file, JsonSerializer.Serialize(new { transcript = retake.TranscriptJson,
+                pieces = retake.Pieces.Select(piece => new { start = piece.StartSeconds, end = piece.EndSeconds }) }), ct);
+            stretches = [.. stretches, "--retake", file];
+        }
+        string[] options = [.. pass.Recording ? ["--recording"] : Array.Empty<string>(), .. pass.Names is { Count: > 0 } ? ["--names", string.Join(", ", pass.Names)] : Array.Empty<string>(),
+            .. pass.Sequential ? ["--sequential"] : Array.Empty<string>(), .. pass.LocalOnly ? ["--local-files-only"] : Array.Empty<string>(), .. stretches];
         await runner.RunStreamingAsync(python, [paths.WorkerScript, "--audio", audioPath, "--output-dir", outputDirectory,
             "--model", pass.Model, "--device", "cpu", "--compute-type", "int8", "--language", pass.Language,
             "--cpu-threads", cpuThreads.ToString(CultureInfo.InvariantCulture), "--batch-size", batchSize.ToString(CultureInfo.InvariantCulture),
@@ -443,18 +452,51 @@ public sealed record WhisperSelection(string Model, string Language, bool Sequen
     /// </summary>
     public IReadOnlyList<SpokenParagraph>? Stretches { get; init; }
 
+    /// <summary>
+    /// The sound is a recording, not a narration the program made: the worker joins the numbers Whisper splits and moves the words it
+    /// starts before the voice (docs/index.html#transcricao). A narration never asks for it, so its transcript stays the same.
+    /// </summary>
+    public bool Recording { get; init; }
+
+    /// <summary>
+    /// How the names of a recording are written. They are never a <see cref="Hint"/>, with which Whisper skips speech: the worker hears the
+    /// sound once more with them, and takes only the names from there.
+    /// </summary>
+    public IReadOnlyList<string>? Names { get; init; }
+
+    /// <summary>Only these pieces are heard; every other word comes from a transcript that already exists.</summary>
+    public WhisperRetake? Retake { get; init; }
+
     /// <summary>The most windows of audio the batch hears at once, when Worker:BatchSize would take too much memory.</summary>
     public int? MostWindows { get; init; }
 
     /// <summary>Exit code of worker/transcription/transcribe.py (MODEL_NOT_INSTALLED).</summary>
     public const int ModelNotInstalled = 3;
 
-    public string NotInstalledMessage =>
-        $"O modelo Whisper «{Model}» não está instalado neste computador, e a narração nunca baixa modelos sozinha. Para instalar, com internet, rode na pasta do ClipForge: "
+    /// <summary>
+    /// The memory of a job of this model, when it is not the one of its row in the machine's table (measured for the small one):
+    /// medium int8 took 2.6 GB with the script as the hint and 2.3 GB checking the voice, from 102 s of speech on.
+    /// </summary>
+    internal static double? RamMiB(string model) => model == "medium" ? 2700 : null;
+
+    public string NotInstalledMessage => NotInstalled("a narração nunca baixa modelos sozinha");
+
+    public string NotInstalled(string why) =>
+        $"O modelo Whisper «{Model}» não está instalado neste computador, e {why}. Para instalar, com internet, rode na pasta do ClipForge: "
         + $"& .venv/Scripts/python.exe worker/transcription/install_model.py {Model}. Depois peça a transcrição de novo.";
 }
+public sealed record WhisperRetake(string TranscriptJson, IReadOnlyList<TranscribePiece> Pieces);
 public sealed record TranscriptDocument(string? Language, double Duration, List<TranscriptSegment> Segments, bool WordTimestamps = false, TranscriptProcessing? Processing = null);
 public sealed record TranscriptSegment(double Start, double End, string Text, List<TranscriptWord>? Words = null);
 public sealed record TranscriptWord(double Start, double End, string Text, double Probability = 1);
-public sealed record TranscriptProcessing(string? Model, string? Device, string? ComputeType, int? CpuThreads, int? BatchSize);
+public sealed record TranscriptProcessing(string? Model, string? Device, string? ComputeType, int? CpuThreads, int? BatchSize)
+{
+    /// <summary>The names the transcription was asked to write right, when there were any.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Names { get; init; }
+
+    /// <summary>The pieces heard again after the whole video, with the model of each, in the order they were asked.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public IReadOnlyList<TranscriptRetake>? Retakes { get; init; }
+}
+public sealed record TranscriptRetake(double Start, double End, string Model, int WordsBefore, int WordsAfter,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Names = null);
 public sealed record GeneratedClipMetadata(string Title, string Description);

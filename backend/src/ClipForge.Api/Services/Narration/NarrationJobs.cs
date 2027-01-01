@@ -64,7 +64,7 @@ internal static class NarrationJobs
         try
         {
             var model = WhisperNarrationTranscriber.SelectFor(configuration, language).Model;
-            return new(RamMiB: WhisperNarrationTranscriber.RamMiB(model), MemoryLabel: model);
+            return new(RamMiB: WhisperSelection.RamMiB(model), MemoryLabel: model);
         }
         catch (InvalidOperationException) { return new(); }            // a model that cannot be used: the job says so
     }

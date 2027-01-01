@@ -199,9 +199,10 @@ public sealed class ProductionProjectServiceTests
                     StartSeconds, EndSeconds, SubtitlesEnabled, Status, CreatedAt)
                 VALUES ({clipId}, {projectId}, 1, 'Existing clip', '', 'karaoke', {"{}"}, 0, 1, 0, 'completed', {DateTimeOffset.UtcNow})
                 """, ct);
-            historical.Jobs.Add(new Job { Id = Guid.NewGuid(), ProjectId = projectId, ClipId = clipId,
-                Kind = JobKinds.Render, Status = JobStatus.Completed });
-            await historical.SaveChangesAsync(ct);
+            await historical.Database.ExecuteSqlAsync($"""
+                INSERT INTO Jobs (Id, Kind, Status, ProjectId, ClipId, Progress, StageTimingsJson, CreatedAt)
+                VALUES ({Guid.NewGuid()}, 'render', 'completed', {projectId}, {clipId}, 0, {"{}"}, {DateTimeOffset.UtcNow})
+                """, ct);
         }
         var sourceHash = SHA256.HashData(await File.ReadAllBytesAsync(source, ct));
         File.Copy(source, store.DatabasePath);
@@ -210,13 +211,15 @@ public sealed class ProductionProjectServiceTests
         await store.OpenService().CreateAsync(new(Brief, null), "create-in-copy", ct);
 
         await using var migrated = new AppDbContext(TestStore.Options(store.DatabasePath));
-        Assert.Equal("source.mp4", (await migrated.Projects.SingleAsync(ct)).SourcePath);
+        var project = await migrated.Projects.SingleAsync(ct);
+        Assert.Equal(("source.mp4", null), (project.SourcePath, project.TranscriptNamesJson));
         var clip = await migrated.Clips.SingleAsync(ct);
         Assert.Equal((clipId, "Existing clip", null), (clip.Id, clip.Title, clip.AppearanceJson));
         var transcript = await migrated.TranscriptRevisions.SingleAsync(ct);
         Assert.True(transcript.IsCurrent);
         Assert.Equal("historical-content-hash", transcript.ContentHash);
-        Assert.Equal(JobStatus.Completed, (await migrated.Jobs.SingleAsync(ct)).Status);
+        var job = await migrated.Jobs.SingleAsync(ct);
+        Assert.Equal((JobStatus.Completed, null), (job.Status, job.RequestJson));
         Assert.Single(await migrated.ProductionProjects.ToListAsync(ct));
         Assert.Equal(sourceHash, SHA256.HashData(await File.ReadAllBytesAsync(source, ct)));
     }

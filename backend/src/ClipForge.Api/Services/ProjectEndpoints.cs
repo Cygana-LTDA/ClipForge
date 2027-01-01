@@ -104,16 +104,17 @@ public static class ProjectEndpoints
             return path is null || !File.Exists(path) ? Results.NotFound() : Results.File(path, VideoContentType(path), enableRangeProcessing: true);
         });
 
-        endpoints.MapPost("/api/projects/{id:guid}/transcribe", async (Guid id, IDbContextFactory<AppDbContext> factory, JobQueue queue, CancellationToken ct) =>
+        endpoints.MapPost("/api/projects/{id:guid}/transcribe", async (Guid id, TranscribeRequest? request, TranscriptionRequests transcriptions, JobQueue queue, CancellationToken ct) =>
         {
-            await using var db = await factory.CreateDbContextAsync(ct);
-            var project = await db.Projects.FindAsync([id], ct);
-            if (project is null) return Results.NotFound();
-            if (!project.HasAudio) return Results.BadRequest(new { error = "Este vídeo não possui áudio." });
-            var active = await db.Jobs.FirstOrDefaultAsync(j => j.ProjectId == id && j.Kind == JobKinds.Transcribe && (j.Status == JobStatus.Queued || j.Status == JobStatus.Running), ct);
-            if (active is not null) return Results.Accepted($"/api/jobs/{active.Id}", JobDto.From(active));
-            var job = Job.Create(JobKinds.Transcribe, projectId: id); db.Jobs.Add(job); await db.SaveChangesAsync(ct); queue.Enqueue(job.Id);
-            return Results.Accepted($"/api/jobs/{job.Id}", JobDto.From(job));
+            try
+            {
+                var (job, created) = await transcriptions.RequestAsync(id, request, ct);
+                if (created) queue.Enqueue(job.Id);
+                return Results.Accepted($"/api/jobs/{job.Id}", JobDto.From(job));
+            }
+            catch (KeyNotFoundException) { return Results.NotFound(); }
+            catch (ArgumentException ex) { return Results.BadRequest(new { error = ex.Message }); }
+            catch (TranscriptionBusyException ex) { return Results.Conflict(new { error = ex.Message }); }
         });
 
         endpoints.MapGet("/api/projects/{id:guid}/transcript", async (Guid id, IDbContextFactory<AppDbContext> factory, CancellationToken ct) =>
