@@ -25,7 +25,7 @@ public sealed record DownloadBatchSummary(Guid Id, DateTimeOffset CreatedAt, int
 
 /// <summary>Persists the authorized row requests and their job IDs so a browser can reconnect after closing the dialog.</summary>
 public sealed class DownloadBatchService(DownloadImportCoordinator imports, AppPaths paths, IDbContextFactory<AppDbContext> factory,
-    DownloadProgressStore progress, ILogger<DownloadBatchService> logger) : BackgroundService
+    DownloadProgressStore progress, ILogger<DownloadBatchService> logger, TimeProvider? clock = null) : BackgroundService
 {
     public const int MaximumItems = 20;
     private const string Pending = "pending";
@@ -33,7 +33,7 @@ public sealed class DownloadBatchService(DownloadImportCoordinator imports, AppP
     private const string Submitted = "submitted";
     private const string Existing = "existing";
     private readonly FolderTurn gate = new(paths.SafeUnderRoot(Path.Combine(paths.Root, "download-batches", "writing.lock")),
-        () => new DownloadBatchConflictException("Outro ClipForge aberto está mexendo nos lotes de download. Espere alguns segundos e tente de novo. Se continuar, feche o outro."));
+        () => new DownloadBatchConflictException("Outro ClipForge aberto está mexendo nos lotes de download. Espere alguns segundos e tente de novo. Se continuar, feche o outro.")) { Clock = clock ?? TimeProvider.System };
     private readonly Channel<Guid> intake = Channel.CreateUnbounded<Guid>(new UnboundedChannelOptions { SingleReader = true });
     private string Root => paths.SafeUnderRoot(Path.Combine(paths.Root, "download-batches"));
 
@@ -127,15 +127,16 @@ public sealed class DownloadBatchService(DownloadImportCoordinator imports, AppP
 
     private async Task SubmitPendingAsync(Guid id, CancellationToken ct)
     {
-        var initial = await ReadSnapshotAsync(id, ct);
+        var initial = await ReadInTurnAsync(id, ct);
         if (initial is null || initial.Items.All(item => item.Status != Pending)) return;
         for (var index = 0; index < initial.Items.Length; index++)
         {
-            var snapshot = await ReadSnapshotAsync(id, ct);
+            var snapshot = await ReadInTurnAsync(id, ct);
             if (snapshot?.Items[index] is not { Status: Pending } item) continue;
             var result = await SubmitItemAsync(item, ct);
 
-            using (await gate.TakeAsync(ct))
+            // The job already exists: giving up here would leave its row waiting until the program is opened again.
+            using (await gate.TakeHoweverLongAsync(ct))
             {
                 // Reload after resolving metadata so a simultaneous retry of another row is not overwritten.
                 var latest = await ReadAsync(id, ct) ?? throw new InvalidOperationException("Lote indisponível.");
@@ -143,6 +144,11 @@ public sealed class DownloadBatchService(DownloadImportCoordinator imports, AppP
                 await WriteAsync(latest, ct);
             }
         }
+    }
+
+    private async Task<Batch?> ReadInTurnAsync(Guid id, CancellationToken ct)
+    {
+        using (await gate.TakeHoweverLongAsync(ct)) return await ReadAsync(id, ct);
     }
 
     private async Task<Item> SubmitItemAsync(Item item, CancellationToken ct)

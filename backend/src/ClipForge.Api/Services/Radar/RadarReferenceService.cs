@@ -18,9 +18,9 @@ public sealed record RadarReferenceWorkspace(RadarReferenceSource[] Sources, Rad
 
 /// <summary>Enqueues explicitly authorized media references without importing them to the project library.</summary>
 public sealed class RadarReferenceService(RadarStore radar, AppPaths paths, IDbContextFactory<AppDbContext> factory,
-    JobQueue jobs, DownloadProgressStore progress, IOptions<StorageOptions> storage, ILogger<RadarReferenceService> logger) : IHostedService
+    JobQueue jobs, DownloadProgressStore progress, IOptions<StorageOptions> storage, ILogger<RadarReferenceService> logger, TimeProvider? clock = null) : IHostedService
 {
-    private readonly FolderTurn gate = new(Path.Combine(RadarReferencePayload.Root(paths), "writing.lock"), () => new RadarConflictException(RadarConflictException.Busy));
+    private readonly FolderTurn gate = new(Path.Combine(RadarReferencePayload.Root(paths), "writing.lock"), () => new RadarConflictException(RadarConflictException.Busy)) { Clock = clock ?? TimeProvider.System };
 
     private sealed record Item(RadarReferenceSource Source, string Format, string? Quality, string AuthorizationType,
         string? AuthorizationNotes, Guid JobId);
@@ -113,17 +113,22 @@ public sealed class RadarReferenceService(RadarStore radar, AppPaths paths, IDbC
 
     public async Task StartAsync(CancellationToken ct)
     {
+        // Two programs that open together would make the same missing job twice, and the second would not open. One turn for all: the API waits for this to open.
+        try { using (await gate.TakeToReadAsync(ct)) await RecoverAsync(ct); }
+        catch (RadarConflictException ex) { logger.LogWarning(ex, "Os lotes de referências do Radar não foram recuperados nesta abertura"); }
+    }
+
+    private async Task RecoverAsync(CancellationToken ct)
+    {
         foreach (var file in Manifests())
         {
             try
             {
-                // Two programs that open together would make the same missing job twice, and the second would not open.
-                using var turn = await gate.TakeToReadAsync(ct);
                 if (await ReadAsync<Manifest>(file, ct) is { } manifest &&
                     file == ManifestPath(manifest.RunId, manifest.Id))
                     await EnsureJobsAsync(manifest, ct);
             }
-            catch (Exception ex) when (ex is IOException or JsonException or RadarConflictException)
+            catch (Exception ex) when (ex is IOException or JsonException)
             {
                 logger.LogWarning(ex, "Não foi possível recuperar um lote de referências do Radar");
             }

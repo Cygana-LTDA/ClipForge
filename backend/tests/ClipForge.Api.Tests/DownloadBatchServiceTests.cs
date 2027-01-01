@@ -3,6 +3,7 @@ using ClipForge.Api.Data;
 using ClipForge.Api.Models;
 using ClipForge.Api.Services;
 using ClipForge.Api.Services.Radar;
+using ClipForge.Api.Services.Scheduling;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -129,6 +130,47 @@ public sealed class DownloadBatchServiceTests
             await Task.WhenAll(Task.Run(() => one.RetryAsync(id, 0, default)), Task.Run(() => other.RetryAsync(id, 1, default)));
             Assert.Equal(["pending", "pending"], (await other.GetAsync(id, default))!.Items.Select(row => row.Status));
         }
+    }
+
+    /// <summary>The other program takes the turn when the link was just looked up, and keeps it for longer than a person would wait.</summary>
+    [Fact]
+    public async Task What_was_asked_in_the_background_is_written_when_the_other_program_leaves()
+    {
+        await using var fixture = Fixture.Create();
+        var clock = new ManualClock();
+        FileStream? other = null;
+        fixture.Runner.LookedUp = () => other ??= fixture.Hold("download-batches");
+        var id = Guid.NewGuid();
+        using var batches = fixture.Batches(clock);
+        await batches.CreateAsync(new(id, [new(InstagramUrl, "audio", null, true, "Uso próprio", null)]), default);
+        await batches.StartAsync(default);
+        await using (var db = fixture.Database())
+            while (!await db.Jobs.AnyAsync()) await Task.Delay(5);
+        for (var pass = 0; pass < 10; pass++)
+        {
+            clock.Advance(FolderTurn.Usual * 2);
+            await Task.Delay(5);        // only for a defect to show: who waits as it should is not in a hurry
+        }
+        Assert.NotNull(other);
+        FileLocks.Unlock(other);
+        await other.DisposeAsync();
+        using var screen = fixture.Batches();
+        Assert.Equal(JobStatus.Queued, (await EventuallyAsync(screen, id, batch => batch.Items[0].Job is not null)).Items[0].Status);
+        await batches.StopAsync(default);
+    }
+
+    [Fact]
+    public async Task The_api_waits_once_to_open_whatever_the_number_of_batches_of_the_radar()
+    {
+        await using var fixture = Fixture.Create();
+        var run = await ImportReferenceAsync(fixture);
+        for (var at = 0; at < 3; at++) await fixture.References(fixture.Radar()).CreateAsync(run, new(Guid.NewGuid(), [new("direct", "audio", true, "Licença aberta")]), default);
+        var clock = new ManualClock();
+        await using var other = fixture.Hold(Path.Combine("radar", "referencias"));
+        var opening = fixture.References(fixture.Radar(), clock).StartAsync(default);
+        Assert.False(opening.IsCompleted);
+        clock.Advance(FolderTurn.Usual);
+        await opening.WaitAsync(TimeSpan.FromSeconds(3));
     }
 
     [Fact]
@@ -267,17 +309,25 @@ public sealed class DownloadBatchServiceTests
 
         public RadarStore Radar() => new(new AppPaths(Path.Combine(root, "data")), TimeProvider.System);
 
-        public RadarReferenceService References(RadarStore radar)
+        /// <summary>The turn of a folder of the data, in the hand of another program.</summary>
+        public FileStream Hold(string folder)
+        {
+            var held = FileLocks.OpenForLock(Path.Combine(root, "data", folder, "writing.lock"));
+            Assert.True(FileLocks.TryLockExclusive(held));
+            return held;
+        }
+
+        public RadarReferenceService References(RadarStore radar, TimeProvider? clock = null)
         {
             var (paths, factory, progress, _, _, queue) = Dependencies();
             return new(radar, paths, factory, queue, progress, Options.Create(new StorageOptions { MinimumFreeSpaceBytes = 0 }),
-                NullLogger<RadarReferenceService>.Instance);
+                NullLogger<RadarReferenceService>.Instance, clock);
         }
 
-        public DownloadBatchService Batches()
+        public DownloadBatchService Batches(TimeProvider? clock = null)
         {
             var (paths, factory, progress, _, _, _) = Dependencies();
-            return new(Imports(), paths, factory, progress, Logger);
+            return new(Imports(), paths, factory, progress, Logger, clock);
         }
 
         public DownloadImportCoordinator Imports()
@@ -312,6 +362,7 @@ public sealed class DownloadBatchServiceTests
         public List<string> Urls { get; } = [];
         public List<string[]> Commands { get; } = [];
         public string? FailureUrl { get; set; }
+        public Action? LookedUp { get; set; }
 
         public Task<ProcessResult> RunAsync(string executable, IEnumerable<string> args, CancellationToken ct,
             string? workingDirectory = null, TimeSpan? timeout = null)
@@ -321,6 +372,7 @@ public sealed class DownloadBatchServiceTests
             if (!arguments.Contains("--dump-single-json")) return Task.FromResult(new ProcessResult(0, "runtime", ""));
             var url = arguments[^1];
             Urls.Add(url);
+            LookedUp?.Invoke();
             if (url == FailureUrl) throw new InvalidOperationException("Falha simulada de metadados.");
             return Task.FromResult(new ProcessResult(0, JsonSerializer.Serialize(new
             {
