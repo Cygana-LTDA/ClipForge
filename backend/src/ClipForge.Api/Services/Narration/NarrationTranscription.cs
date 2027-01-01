@@ -178,7 +178,8 @@ public sealed partial class NarrationService
         MutateAsync("transcribe_narration", id, new { revisionId }, input.Actor, key, null, null, async (db, now, token) =>
         {
             var revision = await FindRevisionAsync(db, id, revisionId, token);
-            if (await TranscriptStatusAsync(db, revision.Id, token) is { Status: "completed" or JobStatus.Queued or JobStatus.Running })
+            if (await TranscriptStatusAsync(db, revision.Id, token) is { Status: "completed" } ||
+                await db.Jobs.Where(JobRequests.Serves).AnyAsync(job => db.Set<NarrationTranscriptionWork>().Any(row => row.JobId == job.Id && row.NarrationRevisionId == revision.Id), token))
                 return new OperationTarget(RevisionId: revision.Id);
             AddTranscriptionJob(db, id, revision.Id, now);
             return new OperationTarget(RevisionId: revision.Id);

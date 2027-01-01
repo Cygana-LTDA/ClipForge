@@ -37,7 +37,7 @@ public sealed class MotionRendering(MotionStore store, IDbContextFactory<AppDbCo
                 var job = await db.Jobs.FirstOrDefaultAsync(job => job.Id == previous.JobId && job.Kind == JobKinds.MotionRender, ct);
                 // A v2 export finished before per-scene cards existed has no manifest; it is rendered
                 // again so the revision gains its cards. The earlier MP4 stays available under its job.
-                if (job is not null && (job.Status is JobStatus.Queued or JobStatus.Running ||
+                if (job is not null && (job.StillServes() ||
                     job.Status == JobStatus.Completed && File.Exists(Output(job.Id)) &&
                     (document.Scenes is null || File.Exists(CardManifest(job.Id)))))
                     return job;
@@ -54,6 +54,10 @@ public sealed class MotionRendering(MotionStore store, IDbContextFactory<AppDbCo
         }
         finally { _requests.Release(); }
     }
+
+    internal async Task<JobProject?> ProjectOfAsync(Guid jobId, CancellationToken ct) =>
+        await MotionStore.ReadAsync<MotionRenderRequest>(Request(jobId), ct) is { } request && await store.FindProjectAsync(request.ProjectId, ct) is { } project
+            ? new("carousel", project.Id.ToString(), project.Name) : null;
 
     internal async Task ProcessAsync(Guid jobId, CancellationToken ct)
     {

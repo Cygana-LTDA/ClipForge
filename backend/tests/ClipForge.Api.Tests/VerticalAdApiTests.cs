@@ -336,6 +336,14 @@ public sealed class VerticalAdApiTests
         Assert.Equal(1, await sandbox.CountJobsAsync());
     }
 
+    [Theory, AsksAgain(JobKinds.VerticalAdMusic)]
+    public async Task A_track_that_was_given_up_can_be_asked_again(string kind)
+    {
+        await using var sandbox = await VerticalAdSandbox.StartAsync();
+        await JobTestSupport.AskAgainAsync(kind, sandbox.Factory, async () =>
+            (await sandbox.Music.EnqueueAsync(Slug, new("faixa-boa", null, null, "002 - Demo.mp4"), Guid.NewGuid().ToString(), default)).JobId);
+    }
+
     [Fact]
     public async Task Cancelling_a_music_job_stops_the_runner_and_removes_partial_files()
     {
@@ -487,7 +495,8 @@ internal sealed class VerticalAdSandbox : IAsyncDisposable
     public HttpClient Client { get; private set; } = null!;
     public FakeMusicRunner Runner { get; } = new();
     public JobQueue Queue => app!.Services.GetRequiredService<JobQueue>();
-    private IDbContextFactory<AppDbContext> Factory => app!.Services.GetRequiredService<IDbContextFactory<AppDbContext>>();
+    public VerticalAdMusicService Music => app!.Services.GetRequiredService<VerticalAdMusicService>();
+    public IDbContextFactory<AppDbContext> Factory => app!.Services.GetRequiredService<IDbContextFactory<AppDbContext>>();
 
     /// <param name="machine">Without one, heavy jobs start as soon as the API's own queue lets them.</param>
     public static async Task<VerticalAdSandbox> StartAsync(bool withCatalog = true, ClipForge.Api.Services.Scheduling.MachineScheduler? machine = null)
@@ -630,6 +639,7 @@ internal sealed class VerticalAdSandbox : IAsyncDisposable
         services.AddVerticalAds(builder.Configuration);
         services.AddSingleton<IVerticalAdMusicRunner>(Runner);
         if (machine is not null) services.AddSingleton(machine);
+        services.AddSingleton<JobList>();
         services.AddSingleton<JobQueue>();
         services.AddHostedService(provider => provider.GetRequiredService<JobQueue>());
 

@@ -62,8 +62,7 @@ public sealed class TranscriptionRequests(IDbContextFactory<AppDbContext> factor
         if (request?.Names is { } asked) project.TranscriptNamesJson = Checked(asked) is { Length: > 0 } names ? JsonSerializer.Serialize(names) : null;
         var order = new TranscriptionOrder(project.ReadTranscriptNames(), await RetakeAsync(db, project, request, ct)).ToJson();
 
-        var active = await db.Jobs.FirstOrDefaultAsync(job => job.ProjectId == projectId && job.Kind == JobKinds.Transcribe &&
-            (job.Status == JobStatus.Queued || job.Status == JobStatus.Running), ct);
+        var active = await db.Jobs.Where(JobRequests.Serves).FirstOrDefaultAsync(job => job.ProjectId == projectId && job.Kind == JobKinds.Transcribe, ct);
         // A request that says nothing is answered with whatever runs, as always; one that asks for something else must not look accepted.
         if (active is not null)
             return request is null or { Names: null, Pieces: null } || active.RequestJson == order ? (active, false) : throw new TranscriptionBusyException();

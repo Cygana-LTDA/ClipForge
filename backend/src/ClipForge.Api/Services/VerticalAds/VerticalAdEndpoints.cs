@@ -21,7 +21,10 @@ public static class VerticalAdModule
         // beside two renders and still yields to a waiting transcription.
         services.AddSingleton(sp => new JobDefinition(JobKinds.VerticalAdMusic, new JobLane("vertical-ad-music"),
             (_, job, ct) => sp.GetRequiredService<VerticalAdMusicService>().ProcessJobAsync(job.Id, ct))
-            { Demand = new(JobWeight.Slot, "api-ffmpeg-render", "ad-music") });
+            {
+                Demand = new(JobWeight.Slot, "api-ffmpeg-render", "ad-music"),
+                ProjectsAsync = (db, jobs, ct) => sp.GetRequiredService<VerticalAdMusicService>().ProjectsAsync(db, jobs, ct),
+            });
         return services;
     }
 

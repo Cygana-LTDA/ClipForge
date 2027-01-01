@@ -38,7 +38,7 @@ internal static class ProductionEditorialHttp
             limit.MaxRequestBodySize = MaximumBodyBytes;
         T? input;
         try { input = await request.ReadFromJsonAsync<T>(ProductionJson.Options, ct); }
-        catch (JsonException) { return InvalidJson(); }
+        catch (JsonException error) { return InvalidJson(error); }
         catch (InvalidOperationException) { return InvalidJson(); }
         catch (BadHttpRequestException error) when (error.StatusCode == StatusCodes.Status413PayloadTooLarge) { return BodyTooLarge(); }
         if (input is null)
@@ -50,8 +50,7 @@ internal static class ProductionEditorialHttp
     internal static IResult ExportJson<T>(T value, string filename) =>
         Results.File(JsonSerializer.SerializeToUtf8Bytes(value, ProductionJson.Options), "application/json", filename);
 
-    private static IResult InvalidJson() =>
-        ApiError.Result(StatusCodes.Status400BadRequest, "invalid_json", "Envie um objeto JSON válido para esta operação.");
+    private static IResult InvalidJson(JsonException? error = null) => ApiError.InvalidJson(error, "Envie um objeto JSON válido para esta operação.");
     private static IResult BodyTooLarge() =>
         ApiError.Result(StatusCodes.Status413PayloadTooLarge, "request_too_large", "O conteúdo da operação excede 4 MiB.");
 }

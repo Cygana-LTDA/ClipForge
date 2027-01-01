@@ -59,6 +59,7 @@ public static class ClipEndpoints
                 await production.ScheduleRenderAsync(id, ct);
                 return Results.Ok(revision);
             }
+            catch (ArgumentException ex) { return ApiError.Invalid(ex.Message); }
             catch (KeyNotFoundException ex) { return ApiError.NotFound(ex, "edit_revision_not_found"); }
             catch (InvalidOperationException ex) { return ApiError.Conflict("edit_revision_conflict", ex.Message); }
         })

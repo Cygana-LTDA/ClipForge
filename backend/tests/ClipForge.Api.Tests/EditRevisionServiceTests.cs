@@ -101,6 +101,9 @@ public sealed class EditRevisionServiceTests : IAsyncLifetime
         };
 
         await Assert.ThrowsAsync<ArgumentException>(() => _service.CreateAsync(_clipId, new(null, invalid), default));
+        // What the JSON of a request lacks comes empty, whatever the type says.
+        foreach (var incomplete in new[] { invalid with { Layout = null! }, invalid with { Audio = null! }, invalid with { Captions = null! }, invalid with { Captions = new(true, null!) }, invalid with { Captions = new(true, [null!]) } })
+            Assert.Contains("a edição inteira", (await Assert.ThrowsAsync<ArgumentException>(() => _service.CreateAsync(_clipId, new(null, incomplete), default))).Message);
         await using var db = await _factory.CreateDbContextAsync();
         Assert.Empty(await db.EditRevisions.ToListAsync());
     }

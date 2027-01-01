@@ -13,6 +13,7 @@ public sealed class TranscriptionJobRunner(AppPaths paths, TranscriptService tra
     internal JobDefinition Definition => new(JobKinds.Transcribe, Lane, RunAsync)
     {
         Demand = new(JobWeight.Speech, "whisper-api"),
+        ProjectsAsync = RecordedJobProjects.Find,
         TurnAsync = (_, job, _) =>
         {
             var model = TranscriptionOrder.Of(job).Retake?.Model ?? TranscriptService.DefaultWhisperFrom(configuration).Model;

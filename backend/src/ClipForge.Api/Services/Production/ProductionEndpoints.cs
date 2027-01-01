@@ -74,15 +74,14 @@ internal static class ProductionEndpoints
                 : Results.Ok(result.Detail);
         }
         catch (ProductionRequestException ex) { return ApiError.Result(ex.StatusCode, ex.Code, ex.Message); }
-        catch (JsonException) { return InvalidJson(); }
+        catch (JsonException ex) { return InvalidJson(ex); }
         catch (BadHttpRequestException ex) when (ex.StatusCode == StatusCodes.Status413PayloadTooLarge)
         {
             return BodyTooLarge();
         }
     }
 
-    private static IResult InvalidJson() =>
-        ApiError.Result(StatusCodes.Status400BadRequest, "invalid_json", "Envie um objeto JSON válido para esta operação.");
+    private static IResult InvalidJson(JsonException? error = null) => ApiError.InvalidJson(error, "Envie um objeto JSON válido para esta operação.");
     private static IResult BodyTooLarge() =>
         ApiError.Result(StatusCodes.Status413PayloadTooLarge, "request_too_large", "O conteúdo da operação excede 32 KiB.");
 }

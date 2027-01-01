@@ -73,6 +73,14 @@ public sealed partial class TimelineService(IDbContextFactory<AppDbContext> dbFa
         }, ct);
     }
 
+    internal static async Task<IReadOnlyDictionary<Guid, JobProject>> JobProjectsAsync(AppDbContext db, IReadOnlyList<Job> jobs, CancellationToken ct)
+    {
+        var ids = jobs.Select(job => job.Id).ToArray();
+        return await ProductionJobProjects.NameAsync(db, await db.Set<TimelineWork>().AsNoTracking().Where(work => ids.Contains(work.JobId))
+            .Join(db.Set<TimelineRevision>(), work => work.RevisionId, revision => revision.Id, (work, revision) => new { work.JobId, revision.ProductionProjectId })
+            .ToDictionaryAsync(link => link.JobId, link => link.ProductionProjectId, ct), ct);
+    }
+
     public Task<TimelineJobDetail> EnqueueAsync(Guid id, EnqueueTimelineJobRequest input, string key, CancellationToken ct)
     {
         ValidateJobCommand(input);
@@ -81,7 +89,7 @@ public sealed partial class TimelineService(IDbContextFactory<AppDbContext> dbFa
             {
                 await CurrentRenderRequestAsync(db, id, input, token);
                 var existing = await db.Set<TimelineWork>().AsNoTracking().Where(row => row.RevisionId == input.RevisionId && row.Mode == input.Mode
-                    && (row.OutputId != null || row.Job.Status == JobStatus.Queued || row.Job.Status == JobStatus.Running))
+                    && (row.OutputId != null || db.Jobs.Where(JobRequests.Serves).Any(job => job.Id == row.JobId)))
                     .Select(row => (Guid?)row.JobId).SingleOrDefaultAsync(token);
                 if (existing is { } jobId)
                     return new ReceiptTarget(RevisionId: input.RevisionId, JobId: jobId);

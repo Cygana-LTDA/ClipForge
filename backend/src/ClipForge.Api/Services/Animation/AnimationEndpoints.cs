@@ -610,7 +610,7 @@ public static class AnimationEndpoints
         {
             return ApiError.Result(StatusCodes.Status413PayloadTooLarge, "animation.document_too_large", "O corpo passou de 4 MiB; o documento tem até 2 MiB.");
         }
-        catch (JsonException) { return ApiError.Result(StatusCodes.Status400BadRequest, "animation.invalid_request", "Corpo JSON inválido."); }
+        catch (JsonException error) { return ApiError.InvalidJson(error, "Envie um corpo JSON válido: ele veio vazio ou com erro.", "animation.invalid_request"); }
         catch (ArgumentException error) { return ApiError.Result(StatusCodes.Status400BadRequest, "animation.invalid_request", error.Message); }
         catch (KeyNotFoundException error) { return NotFound(error.Message); }
         catch (InvalidDataException error) { return ApiError.Result(StatusCodes.Status500InternalServerError, "animation.storage_corrupted", error.Message); }

@@ -68,20 +68,13 @@ internal static partial class ApiPipeline
     /// <summary>The message of ASP.NET is in English and names C# types: only the name of what is wrong is taken from it.</summary>
     private static IResult Unreadable(BadHttpRequestException error)
     {
+        if (error.Message == ApiError.NeedsJson) return ApiError.Result(error.StatusCode, "invalid_content_type", error.Message);
         if (WithoutBody(error.StatusCode) is { } known) return known;
-        if (error.InnerException is JsonException json)
-        {
-            var missing = json.Message.Split("required properties including:") is [_, var names] ? Quoted().Matches(names).Select(name => name.Groups[1].Value).ToArray() : [];
-            return ApiError.Result(error.StatusCode, "invalid_json", missing.Length > 0 ? $"Faltam campos no JSON enviado: {string.Join(", ", missing)}."
-                : json.Path is null or "$" ? "O corpo enviado não é um JSON válido para este endereço." : $"O JSON enviado tem um valor que não serve em {json.Path}.");
-        }
+        if (error.InnerException is JsonException json) return ApiError.InvalidJson(json, "O corpo enviado não é um JSON válido para este endereço.");
         if (MissingBody().IsMatch(error.Message)) return ApiError.Result(error.StatusCode, "invalid_json", "Este endereço precisa de um corpo JSON, e o pedido veio sem ele.");
         return ApiError.Result(error.StatusCode, "invalid_request", Parameter().Match(error.Message) is { Success: true } parameter
             ? $"O parâmetro {parameter.Groups[1].Value} falta ou tem um valor que não serve." : "O pedido não pôde ser lido.");
     }
-
-    [GeneratedRegex(@"'([^']+)'")]
-    private static partial Regex Quoted();
 
     [GeneratedRegex(@"no body was provided|was not provided from body")]
     private static partial Regex MissingBody();

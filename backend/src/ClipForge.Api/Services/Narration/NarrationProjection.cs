@@ -45,9 +45,13 @@ public sealed partial class NarrationService
                 row.CreatedAt, row.AgentRunId, row.Skill, row.SkillVersion, row.Confirmed, row.Reason)).ToListAsync(ct);
 
         var active = jobs.Any(row => row.Job.Status is JobStatus.Queued or JobStatus.Running);
+        // As the request decides: one that was given up does not stop another (IsGeneratingAsync), and a review still waits for it.
+        var generating = jobs.Any(row => row.Job.StillServes());
         var canReview = !active && current is not null && current.ScriptRevisionId == scriptId && current.Review is null;
-        if (active)
+        if (generating)
             blockers.Add("Há um job de narração em andamento.");
+        else if (active)
+            blockers.Add("A narração cancelada ainda está parando. Espere alguns segundos para revisar.");
         if (scriptId is not null && profiles.Count == 0)
             blockers.Add("Registre um perfil de voz para gerar a narração.");
         if (current is not null && current.ScriptRevisionId != scriptId)
@@ -57,12 +61,16 @@ public sealed partial class NarrationService
 
         var approved = revisions.LastOrDefault(row => row.Review?.Decision == Approved);
         var effective = current is not null && current.ScriptRevisionId == scriptId && current.Review?.Decision == Approved ? current.Id : (Guid?)null;
-        var capabilities = new NarrationCapabilities(scriptId is not null, scriptId is not null && profiles.Count > 0 && !active,
+        var capabilities = new NarrationCapabilities(scriptId is not null, scriptId is not null && profiles.Count > 0 && !generating,
             canReview && current!.Segments.Any(row => row.Review is null), canReview && AllSegmentsApproved(current!), canReview);
         return new NarrationState(id, scriptId, current?.Id, approved?.Id, effective, current is null ? null : await DetailAsync(db, current, ct),
             revisions.Select(Summary).ToArray(), profiles.Select(ProfileDetail).ToArray(),
             jobs.OrderByDescending(row => row.Job.CreatedAt).ThenBy(row => row.JobId).Select(JobDetail).ToArray(), capabilities, blockers, audit);
     }
+
+    /// <summary>A generation that still serves who asks for another: one that was given up only takes the time of stopping.</summary>
+    private static Task<bool> IsGeneratingAsync(AppDbContext db, Guid id, CancellationToken ct) =>
+        db.Jobs.Where(JobRequests.Serves).AnyAsync(job => db.Set<NarrationWork>().Any(row => row.JobId == job.Id && row.ProductionProjectId == id), ct);
 
     private static Task<bool> HasActiveJobAsync(AppDbContext db, Guid id, CancellationToken ct) =>
         db.Set<NarrationWork>().AnyAsync(row => row.ProductionProjectId == id

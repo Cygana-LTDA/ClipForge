@@ -14,23 +14,35 @@ namespace ClipForge.Api.Services.Jobs;
 /// </summary>
 internal static partial class JobWaitReasons
 {
+    private const string Sidecar = ".job.json";
+
     /// <summary>What <see cref="JobQueue"/> writes in the ticket, and the way back from a ticket to its job.</summary>
     internal static string Describe(string kind, Guid jobId) => $"API ClipForge: {kind} (job {jobId})";
 
+    /// <summary>A job that waits for the machine: the sentence, and its turn in the queue of the machine.</summary>
+    internal sealed record Ticket(string Reason, MachineOrderKey Turn);
+
     /// <summary>The sentence of every job of the API that waits for the machine now.</summary>
-    internal static IReadOnlyDictionary<Guid, string> Read(MachineScheduler? scheduler)
+    internal static IReadOnlyDictionary<Guid, string> Read(MachineScheduler? scheduler) => ReadTickets(scheduler).ToDictionary(one => one.Key, one => one.Value.Reason);
+
+    /// <summary>Every job of the API that waits for the machine now. It reads every ticket of the queue: once for each request, whatever the number of jobs.</summary>
+    internal static IReadOnlyDictionary<Guid, Ticket> ReadTickets(MachineScheduler? scheduler)
     {
-        var reasons = new Dictionary<Guid, string>();
-        if (scheduler is null) return reasons;
+        var tickets = new Dictionary<Guid, Ticket>();
+        if (scheduler is null) return tickets;
         string[] files;
-        try { files = Directory.GetFiles(Path.Combine(scheduler.Directory, "queue"), "*.job.json"); }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { return reasons; }
+        var queue = Path.Combine(scheduler.Directory, "queue");
+        try { files = Directory.GetFiles(queue, "*" + Sidecar); }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { return tickets; }
+        if (files.Length == 0) return tickets;
+        var fifo = !TicketQueue.ShortsFirst(queue);
         // A ticket left by an API that died can name the same job; the file names begin with the time, so the newest wins.
         foreach (var file in files.Order(StringComparer.Ordinal))
             if (SidecarInfo.Read(file) is { State: MachineJob.Waiting, Source: MachineScheduler.Source, Description: { } description } info
-                && Ticket().Match(description) is { Success: true } match)
-                reasons[Guid.Parse(match.Groups[1].Value)] = Friendly(info.WaitReason);
-        return reasons;
+                && Described().Match(description) is { Success: true } match)
+                tickets[Guid.Parse(match.Groups[1].Value)] = new(Friendly(info.WaitReason),
+                    MachineScheduler.MachineKey(new(TicketQueue.Parse(file[..^Sidecar.Length] + ".ticket"), info), fifo));
+        return tickets;
     }
 
     /// <summary>
@@ -41,10 +53,17 @@ internal static partial class JobWaitReasons
     internal static async Task<string?> ForAsync(AppDbContext db, Job job, MachineScheduler? scheduler, CancellationToken ct)
     {
         if (job.Status != JobStatus.Queued) return null;
-        if (Read(scheduler).GetValueOrDefault(job.Id) is { } reason) return reason;
-        var others = await db.Jobs.AsNoTracking().Where(row => row.Id != job.Id && (row.Status == JobStatus.Running || row.Status == JobStatus.Queued))
-            .Select(row => new { row.Kind, row.Status, row.CreatedAt }).ToListAsync(ct);
-        return others.Any(row => JobKinds.IsDownload(row.Kind) == JobKinds.IsDownload(job.Kind)
+        var tickets = ReadTickets(scheduler);
+        return For(job, tickets, tickets.ContainsKey(job.Id) ? []
+            : await db.Jobs.AsNoTracking().Where(row => row.Status == JobStatus.Running || row.Status == JobStatus.Queued).ToListAsync(ct));
+    }
+
+    /// <param name="active">Every job that is queued or running.</param>
+    internal static string? For(Job job, IReadOnlyDictionary<Guid, Ticket> tickets, IReadOnlyCollection<Job> active)
+    {
+        if (job.Status != JobStatus.Queued) return null;
+        if (tickets.TryGetValue(job.Id, out var ticket)) return ticket.Reason;
+        return active.Any(row => row.Id != job.Id && JobKinds.IsDownload(row.Kind) == JobKinds.IsDownload(job.Kind)
             && (row.Status == JobStatus.Running || row.CreatedAt < job.CreatedAt)) ? "Esperando outro trabalho do ClipForge terminar." : null;
     }
 
@@ -72,7 +91,7 @@ internal static partial class JobWaitReasons
     }
 
     [GeneratedRegex(@"^API ClipForge: .+ \(job ([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\)$", RegexOptions.CultureInvariant)]
-    private static partial Regex Ticket();
+    private static partial Regex Described();
 
     [GeneratedRegex(@"^na fila atrás de (\d{1,6}) trabalho", RegexOptions.CultureInvariant)]
     private static partial Regex Behind();

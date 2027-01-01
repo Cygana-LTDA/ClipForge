@@ -636,7 +636,7 @@
         "Core:Editing",
         "Core:Transcripts"
       ],
-      "Api:Editing/Color": ["Api:(soltos)", "Api:Base", "Api:Data", "Api:Editing", "Api:Models", "Api:Scheduling", "Api:VisualAssets", "Core:Color", "Core:Editing"],
+      "Api:Editing/Color": ["Api:(soltos)", "Api:Base", "Api:Data", "Api:Editing", "Api:Models", "Api:VisualAssets", "Core:Color", "Core:Editing"],
       "Api:Jobs": ["Api:Base", "Api:Data", "Api:Models", "Api:Scheduling"],
       "Api:Library": ["Api:Base"],
       "Api:Models": ["Core:Animation", "Core:Transcripts", "Core:VerticalAds"],

@@ -12,7 +12,10 @@ public static class MotionEndpoints
             .AddSingleton<MotionStore>().AddSingleton<MotionRendering>()
             .AddSingleton(provider => new JobDefinition(JobKinds.MotionRender, JobLane.NarrativeRenders,
                 (_, job, ct) => provider.GetRequiredService<MotionRendering>().ProcessAsync(job.Id, ct))
-                { Demand = new(JobWeight.Slot, "api-ffmpeg-render", "motion") });
+                {
+                    Demand = new(JobWeight.Slot, "api-ffmpeg-render", "motion"),
+                    ProjectsAsync = JobProjects.InFiles((id, ct) => provider.GetRequiredService<MotionRendering>().ProjectOfAsync(id, ct)),
+                });
 
     public static void MapMotion(this WebApplication app)
     {
@@ -107,7 +110,7 @@ public static class MotionEndpoints
     private static async Task<IResult> Handle(Func<Task<IResult>> action)
     {
         try { return await action(); }
-        catch (JsonException) { return ApiError.Invalid("Documento de composição inválido.", "invalid_json"); }
+        catch (JsonException ex) { return ApiError.InvalidJson(ex, "Documento de composição inválido."); }
         catch (Exception ex) when (ex is ArgumentException or InvalidDataException) { return ApiError.Invalid(ex.Message); }
         catch (KeyNotFoundException ex) { return ApiError.NotFound(ex, "composition_revision_not_found"); }
         catch (MotionConflictException ex) { return ApiError.Conflict("composition_conflict", ex.Message); }

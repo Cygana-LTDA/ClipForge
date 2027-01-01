@@ -1,7 +1,5 @@
-using System.Diagnostics;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using ClipForge.Api.Services.Scheduling;
 using ClipForge.Api.Services.VisualAssets;
 using ClipForge.Core.Color;
 using ClipForge.Core.Editing;
@@ -21,63 +19,25 @@ public sealed record ColorLut(string Sha256, string FileName, long Bytes, bool I
 /// <summary>A saved adjustment. Using it copies the layers into the video: changing or taking the style away changes no video.</summary>
 public sealed record ColorStyle(Guid Id, string Name, GradeDocument Grade, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt, bool Retired = false);
 
-/// <summary>
-/// One at a time in a folder of the collection, also with two ClipForges open on the same data. The turn between programs is a lock of the operating
-/// system on an empty file beside the records: when a program dies, its lock goes with it, and the file that stays means nothing.
-/// </summary>
-/// <param name="file">Name of the lock. Whoever holds one may take another, always in the same order: <c>writing</c>, then <c>touching</c>.</param>
-internal sealed class ColorTurn(AppPaths paths, string folder, string file)
+/// <summary>The turns of the collection: only one ClipForge at a time changes the records of a folder.</summary>
+internal static class ColorTurns
 {
-    /// <summary>What is protected takes far less than a second. More than this is a program that stopped with the turn in its hand.</summary>
-    internal static readonly TimeSpan Usual = TimeSpan.FromSeconds(5);
-    internal TimeSpan Patience { get; init; } = Usual;
-    // The lock of the system is asked for again and again. Inside this program the turn is given in order, without asking.
-    private readonly SemaphoreSlim inside = new(1, 1);
-
-    /// <exception cref="SequenceConflictException">Another program did not leave in time.</exception>
-    internal async Task<IDisposable> TakeAsync(CancellationToken ct)
-    {
-        await inside.WaitAsync(ct);
-        FileStream? held = null;
-        try
-        {
-            var place = paths.SafeUnderRoot(Path.Combine(paths.Root, "production", folder, file + ".lock"));
-            Directory.CreateDirectory(Path.GetDirectoryName(place)!);
-            held = FileLocks.OpenForLock(place);
-            for (var started = Stopwatch.GetTimestamp(); !FileLocks.TryLockExclusive(held); await Task.Delay(15, ct))
-                if (Stopwatch.GetElapsedTime(started) > Patience)
-                    throw new SequenceConflictException("Outro ClipForge aberto está mexendo nas LUTs e nos estilos salvos. Espere alguns segundos e tente de novo. Se continuar, feche o outro.");
-            return new Turn(held, inside);
-        }
-        catch
-        {
-            held?.Dispose();
-            inside.Release();
-            throw;
-        }
-    }
-
-    private sealed class Turn(FileStream held, SemaphoreSlim inside) : IDisposable
-    {
-        public void Dispose()
-        {
-            FileLocks.Unlock(held);
-            held.Dispose();
-            inside.Release();
-        }
-    }
+    /// <param name="file">Name of the lock. Whoever holds one may take another, always in the same order: <c>writing</c>, then <c>touching</c>.</param>
+    internal static FolderTurn Of(AppPaths paths, string folder, string file, TimeSpan? patience) => new(paths.SafeUnderRoot(Path.Combine(paths.Root, "production", folder, file + ".lock")),
+        () => new SequenceConflictException("Outro ClipForge aberto está mexendo nas LUTs e nos estilos salvos. Espere alguns segundos e tente de novo. Se continuar, feche o outro."))
+        { Patience = patience ?? FolderTurn.Usual };
 }
 
 /// <summary>Small records of this computer, one file each, for every project. A record is written beside its place and put there at once.</summary>
 /// <param name="schema">Names the contract inside the file. A record of another version is refused, never guessed.</param>
-internal sealed class ColorRecords<T>(AppPaths paths, string folder, string schema, TimeSpan patience) where T : class
+internal sealed class ColorRecords<T>(AppPaths paths, string folder, string schema, TimeSpan? patience = null) where T : class
 {
     private const int Version = 1;
     private sealed record Entry(string Schema, int Version, T Item);
     private string Folder => paths.SafeUnderRoot(Path.Combine(paths.Root, "production", folder));
     private string PathOf(string id) => Path.Combine(Folder, $"{id}.json");
     // Windows refuses to replace a file that is open, and to open one that is being replaced: a list on the screen would make a save fail, or fail with it.
-    private readonly ColorTurn touching = new(paths, folder, "touching") { Patience = patience };
+    private readonly FolderTurn touching = ColorTurns.Of(paths, folder, "touching", patience);
 
     internal async Task<T?> ReadAsync(string id, CancellationToken ct)
     {
@@ -126,8 +86,8 @@ public sealed class ColorLuts(AppPaths paths, TimeProvider clock, TimeSpan? pati
 {
     internal const string Contract = "clipforge.color-lut";
     private const string Folder = "color-luts";
-    private readonly ColorRecords<ColorLut> records = new(paths, Folder, Contract, patience ?? ColorTurn.Usual);
-    private readonly ColorTurn writing = new(paths, Folder, "writing") { Patience = patience ?? ColorTurn.Usual };
+    private readonly ColorRecords<ColorLut> records = new(paths, Folder, Contract, patience);
+    private readonly FolderTurn writing = ColorTurns.Of(paths, Folder, "writing", patience);
     // The last ones read. A file of 129 points takes a second to read, and the live preview asks again at every move of a control.
     private readonly List<CubeLut> open = [];
     private const int Open = 3;
@@ -278,8 +238,8 @@ public sealed class ColorStyles(AppPaths paths, ColorLuts luts, TimeProvider clo
     internal const string Contract = "clipforge.color-style";
     private const string Folder = "color-styles";
     internal const int MaxName = 80;
-    private readonly ColorRecords<ColorStyle> records = new(paths, Folder, Contract, patience ?? ColorTurn.Usual);
-    private readonly ColorTurn writing = new(paths, Folder, "writing") { Patience = patience ?? ColorTurn.Usual };
+    private readonly ColorRecords<ColorStyle> records = new(paths, Folder, Contract, patience);
+    private readonly FolderTurn writing = ColorTurns.Of(paths, Folder, "writing", patience);
 
     /// <param name="MissingTables">Imported tables that the style uses and this computer does not have.</param>
     internal sealed record Listed(Guid Id, string Name, GradeDocument Grade, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt, bool Retired, IReadOnlyList<string> MissingTables);

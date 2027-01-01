@@ -103,16 +103,11 @@ public sealed class ApiPipelineTests(LocalApi api)
         var named = Routes().Where(route => route.Address.Contains('{')).ToArray();
         Assert.True(named.Length > 150, $"só {named.Length} rotas com identificador na lista: o formato dela mudou?");
         var wrong = new ConcurrentBag<string>();
-        // The first call of each route is the slow one, so they go together.
-        await Parallel.ForEachAsync(named, new ParallelOptions { MaxDegreeOfParallelism = 16 }, async (route, _) =>
+        await AskAsync(api, named, "{}", Filled, (route, status, text) =>
         {
-            var (method, address) = route;
-            using var body = method is "GET" or "DELETE" ? null : new StringContent("{}", Encoding.UTF8, "application/json");
-            using var answer = await SendAsync(method, Filled(address), null, body);
-            var (status, text) = ((int)answer.StatusCode, await answer.Content.ReadAsStringAsync());
-            var fine = others.TryGetValue($"{address} {method}", out var known) ? status == known : status is >= 400 and < 500;
-            if (fine && status >= 400) fine = ReadError(text) is ({ Length: > 0 } code, { Length: > 0 }) && (!codes.TryGetValue($"{address} {method}", out var expected) || code == expected);
-            if (!fine) wrong.Add($"{status} {method} {address}: {text[..Math.Min(text.Length, 200)]}");
+            var fine = others.TryGetValue(route, out var known) ? status == known : status is >= 400 and < 500;
+            if (fine && status >= 400) fine = ReadError(text) is ({ Length: > 0 } code, { Length: > 0 }) && (!codes.TryGetValue(route, out var expected) || code == expected);
+            if (!fine) wrong.Add($"{status} {route}: {text[..Math.Min(text.Length, 200)]}");
         });
         foreach (var left in others.Keys.Concat(codes.Keys).Except(named.Select(route => $"{route.Address} {route.Method}"))) wrong.Add($"{left}: está numa lista deste teste e não é mais uma rota da API.");
         Assert.True(wrong.Count == 0, $"Chamadas com o que não existe, respondem fora do formato (docs/index.html#api-erros):\n{string.Join('\n', wrong.Order())}");
@@ -160,9 +155,22 @@ public sealed class ApiPipelineTests(LocalApi api)
             .Select(line => Regex.Match(line, @"^(/api\S*) ([A-Z,]+)$")).Where(line => line.Success)
             .SelectMany(line => line.Groups[2].Value.Split(',').Select(method => (method, line.Groups[1].Value)))];
 
-    private static string Filled(string address) => Regex.Replace(address, @"\{\w+(?::(\w+))?\}", part => part.Groups[1].Value switch { "guid" => Guid.NewGuid().ToString(), "" => "x", _ => "0" });
+    internal static string Filled(string address) => Regex.Replace(address, @"\{\w+(?::(\w+))?\}", part => part.Groups[1].Value switch { "guid" => Guid.NewGuid().ToString(), "" => "x", _ => "0" });
 
-    private async Task<HttpResponseMessage> SendAsync(string method, string address, string? origin, HttpContent? body = null)
+    /// <summary>Asks many routes, together because the first call of each is the slow one.</summary>
+    /// <param name="body">A JSON, or null for none.</param>
+    /// <param name="answered">Gets the route as the record writes it, the status and the text. It is called by many threads.</param>
+    internal static Task AskAsync(LocalApi api, IEnumerable<(string Method, string Address)> routes, string? body, Func<string, string> fill, Action<string, int, string> answered) =>
+        Parallel.ForEachAsync(routes, new ParallelOptions { MaxDegreeOfParallelism = 16 }, async (route, _) =>
+        {
+            using var content = body is null || route.Method is "GET" or "DELETE" ? null : new StringContent(body, Encoding.UTF8, "application/json");
+            using var answer = await SendAsync(api, route.Method, fill(route.Address), null, content);
+            answered($"{route.Address} {route.Method}", (int)answer.StatusCode, await answer.Content.ReadAsStringAsync());
+        });
+
+    private Task<HttpResponseMessage> SendAsync(string method, string address, string? origin, HttpContent? body = null) => SendAsync(api, method, address, origin, body);
+
+    internal static async Task<HttpResponseMessage> SendAsync(LocalApi api, string method, string address, string? origin, HttpContent? body = null)
     {
         using var request = new HttpRequestMessage(new(method), address) { Content = body };
         if (origin is not null) request.Headers.TryAddWithoutValidation("Origin", origin);
@@ -175,7 +183,7 @@ public sealed class ApiPipelineTests(LocalApi api)
 
     private static string[] Allowed(HttpResponseMessage answer) => answer.Headers.TryGetValues("Access-Control-Allow-Origin", out var origins) ? [.. origins] : [];
 
-    private static (string? Code, string? Error) ReadError(string text)
+    internal static (string? Code, string? Error) ReadError(string text)
     {
         try
         {

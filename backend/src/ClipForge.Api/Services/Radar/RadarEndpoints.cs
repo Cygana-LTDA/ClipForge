@@ -9,15 +9,15 @@ public static class RadarEndpoints
     public static void MapRadar(this WebApplication app)
     {
         var routes = app.MapGroup("/api/radar");
-        routes.MapGet("", async (RadarStore store, CancellationToken ct) => Results.Ok(await store.GetAsync(ct)))
+        routes.MapGet("", (RadarStore store, CancellationToken ct) => Handle(async () => Results.Ok(await store.GetAsync(ct))))
             .WithSummary("Lê o Radar: banco de ideias e pesquisas já importadas.");
-        routes.MapGet("/ideas/export", async (RadarStore store, CancellationToken ct) => Results.File(
+        routes.MapGet("/ideas/export", (RadarStore store, CancellationToken ct) => Handle(async () => Results.File(
             JsonSerializer.SerializeToUtf8Bytes(new
             {
                 Contract = "clipforge.radar-idea-bank",
                 Version = 1,
                 (await store.GetAsync(ct)).Ideas,
-            }, RadarContract.Json), "application/json", "radar-banco-de-ideias.json"))
+            }, RadarContract.Json), "application/json", "radar-banco-de-ideias.json")))
             .WithSummary("Exporta o banco de ideias inteiro do Radar, em JSON.");
         routes.MapPost("/imports/preview", (HttpRequest request, RadarStore store, CancellationToken ct) =>
             Handle(async () => Results.Ok(await store.ImportAsync(await ReadAsync(request, RadarContract.MaxImportBytes, ct), true, ct))))
@@ -88,8 +88,7 @@ public static class RadarEndpoints
 
     private static async Task<byte[]> ReadAsync(HttpRequest request, int limit, CancellationToken ct)
     {
-        if (!request.HasJsonContentType())
-            throw new BadHttpRequestException("Envie um objeto application/json.", StatusCodes.Status415UnsupportedMediaType);
+        ApiError.RequireJson(request);
         static Exception TooLarge() => new BadHttpRequestException("O arquivo excede o limite desta operação.", StatusCodes.Status413PayloadTooLarge);
         if (request.ContentLength > limit) throw TooLarge();
         return await OpportunityBody.ReadBoundedAsync(request.Body, limit, TooLarge, ct);
@@ -98,7 +97,7 @@ public static class RadarEndpoints
     private static async Task<IResult> Handle(Func<Task<IResult>> action, string missing = "radar_idea_not_found")
     {
         try { return await action(); }
-        catch (JsonException) { return ApiError.Invalid("JSON inválido ou incompatível com o contrato do Radar.", "invalid_json"); }
+        catch (JsonException ex) { return ApiError.InvalidJson(ex, "JSON inválido ou incompatível com o contrato do Radar."); }
         catch (InvalidDataException ex) { return ApiError.Invalid(ex.Message); }
         catch (KeyNotFoundException ex) { return ApiError.NotFound(ex, missing); }
         catch (RadarConflictException ex) { return ApiError.Conflict("radar_conflict", ex.Message); }

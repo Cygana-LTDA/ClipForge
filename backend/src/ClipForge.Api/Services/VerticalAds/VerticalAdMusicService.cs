@@ -119,6 +119,15 @@ public sealed partial class VerticalAdMusicService(
         return path;
     }
 
+    /// <summary>An ad is a folder of the Skill, and the name of the folder is its address here. Its title is inside the edit, which a list does not open.</summary>
+    internal async Task<IReadOnlyDictionary<Guid, JobProject>> ProjectsAsync(AppDbContext db, IReadOnlyList<Job> jobs, CancellationToken ct)
+    {
+        var ids = jobs.Select(job => job.Id).ToArray();
+        var works = await db.Set<VerticalAdMusicWork>().AsNoTracking().Where(work => ids.Contains(work.JobId)).Select(work => new { work.JobId, work.Slug }).ToListAsync(ct);
+        var there = works.Select(work => work.Slug).Distinct().Where(slug => Directory.Exists(Path.Combine(store.WorkspaceRoot, slug))).ToHashSet();
+        return works.Where(work => there.Contains(work.Slug)).ToDictionary(work => work.JobId, work => new JobProject("vertical_ad", work.Slug, work.Slug));
+    }
+
     public async Task ProcessJobAsync(Guid jobId, CancellationToken ct)
     {
         VerticalAdMusicWork work;
@@ -435,7 +444,7 @@ public sealed partial class VerticalAdMusicService(
     private static async Task EnsureNoActiveJobForOutputAsync(AppDbContext db, string outputRelativePath, CancellationToken ct)
     {
         var active = await db.Set<VerticalAdMusicWork>().AsNoTracking()
-            .Where(row => row.Job.Status == JobStatus.Queued || row.Job.Status == JobStatus.Running)
+            .Where(row => db.Jobs.Where(JobRequests.Serves).Any(job => job.Id == row.JobId))
             .Select(row => row.OutputRelativePath).ToListAsync(ct);
         if (active.Any(path => SamePath(path, outputRelativePath)))
             throw Conflict("output_in_progress", "Já existe um job ativo gerando este arquivo de saída.");

@@ -1,6 +1,7 @@
 using System.Text.Json;
 using ClipForge.Api.Models;
 using ClipForge.Api.Services.NarrationVoices;
+using ClipForge.Api.Services.Production;
 using Microsoft.EntityFrameworkCore;
 
 namespace ClipForge.Api.Services.Narration;
@@ -24,6 +25,12 @@ internal static class NarrationJobs
             .SingleOrDefaultAsync(ct), profile => profile), await NarrationService.TextsToSpeakAsync(db, job.Id, ct)),
         // Saved with the published revision.
         FollowUpsAsync = narration.QueuedTranscriptionJobsAsync,
+        ProjectsAsync = async (db, jobs, ct) =>
+        {
+            var ids = jobs.Select(job => job.Id).ToArray();
+            return await ProductionJobProjects.NameAsync(db, await db.Set<NarrationWork>().AsNoTracking().Where(work => ids.Contains(work.JobId))
+                .ToDictionaryAsync(work => work.JobId, work => work.ProductionProjectId, ct), ct);
+        },
     };
 
     internal static JobDefinition Transcribe(NarrationService narration, IConfiguration configuration) =>
@@ -35,6 +42,12 @@ internal static class NarrationJobs
                 .Join(db.Set<NarrationRevision>(), work => work.NarrationRevisionId, revision => revision.Id, (_, revision) => revision.ProfileId)
                 .Join(db.Set<NarrationProfile>(), id => id, profile => profile.Id, (_, profile) => profile.DocumentJson)
                 .SingleOrDefaultAsync(ct), profile => profile)),
+            ProjectsAsync = async (db, jobs, ct) =>
+            {
+                var ids = jobs.Select(job => job.Id).ToArray();
+                return await ProductionJobProjects.NameAsync(db, await db.Set<NarrationTranscriptionWork>().AsNoTracking().Where(work => ids.Contains(work.JobId))
+                    .ToDictionaryAsync(work => work.JobId, work => work.ProductionProjectId, ct), ct);
+            },
         };
 
     internal static JobDefinition Test(NarrationService narration) => new(JobKinds.NarrationTest, Lane, (_, job, ct) => narration.ProcessTestJobAsync(job.Id, ct))
@@ -46,6 +59,8 @@ internal static class NarrationJobs
             return Voice(Of<NarrationTestDocument>(json, test => test.Profile), Read<NarrationTestDocument>(json)?.Texts);
         },
         FollowUpsAsync = async (id, ct) => await narration.QueuedTestTranscriptionJobAsync(id, ct) is { } pass ? [pass] : [],
+        // A voice test is of no production, and so is its transcription below.
+        ProjectsAsync = JobProjects.None,
     };
 
     internal static JobDefinition TestTranscribe(NarrationService narration, IConfiguration configuration) =>
@@ -54,6 +69,7 @@ internal static class NarrationJobs
             Demand = WhisperDemand,
             TurnAsync = async (db, job, ct) => Whisper(configuration, Of<NarrationTestDocument>(await db.Set<NarrationTest>().AsNoTracking()
                 .Where(test => test.TranscriptionJobId == job.Id).Select(test => test.DocumentJson).SingleOrDefaultAsync(ct), test => test.Profile)),
+            ProjectsAsync = JobProjects.None,
         };
 
     /// <summary>The Whisper models take different memory, so each learns by itself: a configuration that goes

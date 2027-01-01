@@ -3,6 +3,7 @@ using ClipForge.Api.Data;
 using ClipForge.Api.Models;
 using ClipForge.Api.Services;
 using ClipForge.Api.Services.Radar;
+using ClipForge.Api.Services.Scheduling;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -86,6 +87,119 @@ public sealed class DownloadBatchServiceTests
         await worker.StopAsync(default);
     }
 
+    /// <summary>The MP3 has a folder of its own. The video and the reference would write the same file as the one that stops.</summary>
+    [Theory, AsksAgain(JobKinds.Download, JobKinds.DownloadAudio, JobKinds.DownloadReference)]
+    public async Task A_download_that_was_given_up_can_be_asked_again(string kind)
+    {
+        await using var fixture = Fixture.Create();
+        var imports = fixture.Imports();
+        var references = fixture.References(fixture.Radar());
+        var request = new RadarReferenceRequest(Guid.NewGuid(), [new("direct", "audio", true, "Licença aberta")]);
+        var run = kind == JobKinds.DownloadReference ? await ImportReferenceAsync(fixture) : Guid.Empty;
+        var asked = false;
+        await JobTestSupport.AskAgainAsync(kind, fixture.Factory, async () =>
+        {
+            if (kind == JobKinds.Download) return (await imports.CreateAsync(YoutubeUrl, "best", "Licença aberta", null, default)).Job.Id;
+            if (kind == JobKinds.DownloadAudio) return (await imports.CreateAudioAsync(YoutubeUrl, "Licença aberta", null, default)).Id;
+            var batch = asked ? await references.RetryAsync(run, request.Id, 0, default) : await references.CreateAsync(run, request, default);
+            asked = true;
+            return batch!.Items[0].Job!.Id;
+        }, stopping: kind == JobKinds.DownloadAudio ? null : "ainda está parando");
+    }
+
+    /// <summary>Each service has its own turns, as each ClipForge open on the same data does.</summary>
+    [Fact]
+    public async Task Two_programs_make_one_batch_and_none_forgets_what_the_other_wrote()
+    {
+        await using var fixture = Fixture.Create();
+        fixture.Runner.FailureUrl = InstagramUrl;
+        var ids = Enumerable.Range(0, 4).Select(_ => Guid.NewGuid()).ToArray();
+        var item = new DownloadBatchItemRequest(InstagramUrl, "audio", null, true, "Uso próprio", null);
+        using var one = fixture.Batches();
+        using var other = fixture.Batches();
+        foreach (var id in ids)
+        {
+            var made = await Task.WhenAll(new[] { one, other }.Select(program => Task.Run(() => program.CreateAsync(new(id, [item, item]), default))));
+            Assert.Equal(made[0].CreatedAt, made[1].CreatedAt);
+        }
+        await one.StartAsync(default);
+        foreach (var id in ids) await EventuallyAsync(other, id, batch => batch.Items.All(row => row.CanRetry));
+        await one.StopAsync(default);
+        foreach (var id in ids)
+        {
+            await Task.WhenAll(Task.Run(() => one.RetryAsync(id, 0, default)), Task.Run(() => other.RetryAsync(id, 1, default)));
+            Assert.Equal(["pending", "pending"], (await other.GetAsync(id, default))!.Items.Select(row => row.Status));
+        }
+    }
+
+    /// <summary>The other program takes the turn when the link was just looked up, and keeps it for longer than a person would wait.</summary>
+    [Fact]
+    public async Task What_was_asked_in_the_background_is_written_when_the_other_program_leaves()
+    {
+        await using var fixture = Fixture.Create();
+        var clock = new ManualClock();
+        FileStream? other = null;
+        fixture.Runner.LookedUp = () => other ??= fixture.Hold("download-batches");
+        var id = Guid.NewGuid();
+        using var batches = fixture.Batches(clock);
+        await batches.CreateAsync(new(id, [new(InstagramUrl, "audio", null, true, "Uso próprio", null)]), default);
+        await batches.StartAsync(default);
+        await using (var db = fixture.Database())
+            while (!await db.Jobs.AnyAsync()) await Task.Delay(5);
+        for (var pass = 0; pass < 10; pass++)
+        {
+            clock.Advance(FolderTurn.Usual * 2);
+            await Task.Delay(5);        // only for a defect to show: who waits as it should is not in a hurry
+        }
+        Assert.NotNull(other);
+        FileLocks.Unlock(other);
+        await other.DisposeAsync();
+        using var screen = fixture.Batches();
+        Assert.Equal(JobStatus.Queued, (await EventuallyAsync(screen, id, batch => batch.Items[0].Job is not null)).Items[0].Status);
+        await batches.StopAsync(default);
+    }
+
+    [Fact]
+    public async Task The_api_waits_once_to_open_whatever_the_number_of_batches_of_the_radar()
+    {
+        await using var fixture = Fixture.Create();
+        var run = await ImportReferenceAsync(fixture);
+        for (var at = 0; at < 3; at++) await fixture.References(fixture.Radar()).CreateAsync(run, new(Guid.NewGuid(), [new("direct", "audio", true, "Licença aberta")]), default);
+        var clock = new ManualClock();
+        await using var other = fixture.Hold(Path.Combine("radar", "referencias"));
+        var opening = fixture.References(fixture.Radar(), clock).StartAsync(default);
+        Assert.False(opening.IsCompleted);
+        clock.Advance(FolderTurn.Usual);
+        await opening.WaitAsync(TimeSpan.FromSeconds(3));
+    }
+
+    [Fact]
+    public async Task Two_programs_make_one_download_of_each_reference()
+    {
+        await using var fixture = Fixture.Create();
+        var run = await ImportReferenceAsync(fixture);
+        RadarReferenceService Program() => fixture.References(fixture.Radar());
+        var (one, other) = (Program(), Program());
+        using var done = new CancellationTokenSource();
+        var screen = Task.Run(async () => { while (!done.IsCancellationRequested) await Program().GetAsync(run, default); });
+        try { for (var round = 0; round < 3; round++) await RoundAsync(round); }
+        finally { await done.CancelAsync(); }
+        await screen;
+
+        async Task RoundAsync(int round)
+        {
+            var request = new RadarReferenceRequest(Guid.NewGuid(), [new("direct", "audio", true, "Licença aberta")]);
+            var made = await Task.WhenAll(new[] { one, other }.Select(program => Task.Run(() => program.CreateAsync(run, request, default))));
+            Assert.Equal(made[0].Items[0].Job!.Id, made[1].Items[0].Job!.Id);
+            // Given up, and asked again in both windows: one new download, and not one of each.
+            await using var db = fixture.Database();
+            await db.Jobs.ExecuteUpdateAsync(set => set.SetProperty(job => job.Status, JobStatus.Cancelled));
+            await Task.WhenAll(new[] { one, other }.Select(program => Task.Run(() => program.RetryAsync(run, request.Id, 0, default))));
+            Assert.Equal(1, await db.Jobs.CountAsync(job => job.Status == JobStatus.Queued));
+            Assert.Equal((round + 1) * 2, await db.Jobs.CountAsync());
+        }
+    }
+
     [Fact]
     public async Task An_interval_is_its_own_source_and_asks_only_for_that_part()
     {
@@ -115,17 +229,8 @@ public sealed class DownloadBatchServiceTests
     {
         await using var fixture = Fixture.Create();
         var radar = fixture.Radar();
-        var now = DateTimeOffset.UtcNow;
-        var observed = new RadarEvidence("direct", "youtube", YoutubeUrl, "7d", now.AddMinutes(-1), "Vídeo de referência",
-            "observed", "Abertura com pergunta nos primeiros segundos.");
-        var run = new RadarResearch("clipforge.radar-research", 1, Guid.NewGuid(), "clipes", now, "BR", "pt-BR", "Aberturas de vídeos",
-            "Amostra editorial", [observed, observed with { Id = "search", Url = "https://www.youtube.com/results?search_query=video" },
-            observed with { Id = "blocked", Url = "https://www.youtube.com/watch?v=BBBBBBBBBBB", Status = "blocked", Observed = null, Limitation = "Indisponível" }],
-            [new RadarIdea("ideia", "Perguntas", ["direct"], "Público", "Teste", "Ideia de corte", "Gancho", "Reels",
-                "low", "today", new RadarScore(25, 20, 15, 10, 5), "Exemplo editorial")], []);
-        var original = JsonSerializer.SerializeToUtf8Bytes(run, RadarContract.Json);
+        var (run, original) = Research();
         await radar.ImportAsync(original, false, default);
-
         var service = fixture.References(radar);
         var before = await service.GetAsync(run.Id, default);
         Assert.Equal("direct", Assert.Single(before!.Sources).Id);
@@ -158,6 +263,27 @@ public sealed class DownloadBatchServiceTests
         Assert.Equal(job.Id, Assert.Single(result.Items).Job!.Id);
     }
 
+    private static async Task<Guid> ImportReferenceAsync(Fixture fixture)
+    {
+        var (run, bytes) = Research();
+        await fixture.Radar().ImportAsync(bytes, false, default);
+        return run.Id;
+    }
+
+    /// <summary>A research with one direct link of a video, one search and one link that could not be seen.</summary>
+    private static (RadarResearch Run, byte[] Bytes) Research()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var observed = new RadarEvidence("direct", "youtube", YoutubeUrl, "7d", now.AddMinutes(-1), "Vídeo de referência",
+            "observed", "Abertura com pergunta nos primeiros segundos.");
+        var run = new RadarResearch("clipforge.radar-research", 1, Guid.NewGuid(), "clipes", now, "BR", "pt-BR", "Aberturas de vídeos",
+            "Amostra editorial", [observed, observed with { Id = "search", Url = "https://www.youtube.com/results?search_query=video" },
+            observed with { Id = "blocked", Url = "https://www.youtube.com/watch?v=BBBBBBBBBBB", Status = "blocked", Observed = null, Limitation = "Indisponível" }],
+            [new RadarIdea("ideia", "Perguntas", ["direct"], "Público", "Teste", "Ideia de corte", "Gancho", "Reels",
+                "low", "today", new RadarScore(25, 20, 15, 10, 5), "Exemplo editorial")], []);
+        return (run, JsonSerializer.SerializeToUtf8Bytes(run, RadarContract.Json));
+    }
+
     private static async Task<DownloadBatchDto> EventuallyAsync(DownloadBatchService service, Guid id, Func<DownloadBatchDto, bool> condition)
     {
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
@@ -178,21 +304,30 @@ public sealed class DownloadBatchServiceTests
 
         public static Fixture Create() => new(Directory.CreateTempSubdirectory("clipforge-batch-tests-").FullName);
 
+        public IDbContextFactory<AppDbContext> Factory => database;
         public AppDbContext Database() => database.CreateDbContext();
 
         public RadarStore Radar() => new(new AppPaths(Path.Combine(root, "data")), TimeProvider.System);
 
-        public RadarReferenceService References(RadarStore radar)
+        /// <summary>The turn of a folder of the data, in the hand of another program.</summary>
+        public FileStream Hold(string folder)
+        {
+            var held = FileLocks.OpenForLock(Path.Combine(root, "data", folder, "writing.lock"));
+            Assert.True(FileLocks.TryLockExclusive(held));
+            return held;
+        }
+
+        public RadarReferenceService References(RadarStore radar, TimeProvider? clock = null)
         {
             var (paths, factory, progress, _, _, queue) = Dependencies();
             return new(radar, paths, factory, queue, progress, Options.Create(new StorageOptions { MinimumFreeSpaceBytes = 0 }),
-                NullLogger<RadarReferenceService>.Instance);
+                NullLogger<RadarReferenceService>.Instance, clock);
         }
 
-        public DownloadBatchService Batches()
+        public DownloadBatchService Batches(TimeProvider? clock = null)
         {
             var (paths, factory, progress, _, _, _) = Dependencies();
-            return new(Imports(), paths, factory, progress, Logger);
+            return new(Imports(), paths, factory, progress, Logger, clock);
         }
 
         public DownloadImportCoordinator Imports()
@@ -227,6 +362,7 @@ public sealed class DownloadBatchServiceTests
         public List<string> Urls { get; } = [];
         public List<string[]> Commands { get; } = [];
         public string? FailureUrl { get; set; }
+        public Action? LookedUp { get; set; }
 
         public Task<ProcessResult> RunAsync(string executable, IEnumerable<string> args, CancellationToken ct,
             string? workingDirectory = null, TimeSpan? timeout = null)
@@ -236,6 +372,7 @@ public sealed class DownloadBatchServiceTests
             if (!arguments.Contains("--dump-single-json")) return Task.FromResult(new ProcessResult(0, "runtime", ""));
             var url = arguments[^1];
             Urls.Add(url);
+            LookedUp?.Invoke();
             if (url == FailureUrl) throw new InvalidOperationException("Falha simulada de metadados.");
             return Task.FromResult(new ProcessResult(0, JsonSerializer.Serialize(new
             {

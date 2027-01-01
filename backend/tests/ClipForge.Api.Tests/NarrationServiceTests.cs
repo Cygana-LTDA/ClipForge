@@ -652,6 +652,7 @@ public sealed partial class NarrationServiceTests
         public FakeWorker Worker { get; } = new();
         public FakeTranscriber Transcriber { get; } = new();
         public AppPaths Paths => paths;
+        public IDbContextFactory<AppDbContext> Factory => factory;
         public NarrationService OpenNarration() => new(factory, Worker, paths, TimeProvider.System, Transcriber);
         public AnimationNarrationSource OpenAnimationSource() => new(factory, paths, new TranscriptSnapshotReader());
         public string[] TranscriptDirectories() => ListUnder("transcripts", Directory.GetDirectories);

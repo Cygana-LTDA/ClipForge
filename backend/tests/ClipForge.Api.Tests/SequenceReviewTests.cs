@@ -378,6 +378,15 @@ public sealed partial class SequenceReviewTests(ITestOutputHelper output) : IAsy
         }
     }
 
+    [Theory, AsksAgain(JobKinds.SequenceReview)]
+    public async Task AReviewThatWasGivenUpCanBeAskedAgain(string kind)
+    {
+        var (project, _, factory, paths, sequences) = await SetupAsync(false);
+        var saved = await sequences.SaveAsync(project, new(Guid.NewGuid(), null, "V1", [new(Guid.NewGuid(), null)]), default);
+        var reviews = Service(factory, paths);
+        await JobTestSupport.AskAgainAsync(kind, factory, async () => (await reviews.ScheduleAsync(project, saved.Revision.Id, Request("frame", 4), default)).Id);
+    }
+
     [Fact]
     public async Task SealedOutputSurvivesRecoveryCacheInvalidationAndAChangedOriginal()
     {
