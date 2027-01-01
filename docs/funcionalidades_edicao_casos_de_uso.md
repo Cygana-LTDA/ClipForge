@@ -1,7 +1,7 @@
 ## O que está nesta lista
 
 **Só o que o ClipForge ainda não tem, ou tem em parte.** O que já está pronto saiu da lista em 24/12/2026, a pedido do usuário; as 45 funções de cor (seções 10 e 11) saíram em 27/12/2026, depois de aprovadas; ao terminar uma
-funcionalidade, tire o item daqui. São 409 itens com **Cobertura parcial no ClipForge**, com o que já existe descrito em cada um, e 756 sem cobertura. «Vale incluir» traz o que outros programas acrescentam à mesma função.
+funcionalidade, tire o item daqui. São 415 itens com **Cobertura parcial no ClipForge**, com o que já existe descrito em cada um, e 745 sem cobertura. Em 01/01/2027, uma amostra de 60 foi conferida no código: os demais podem ter mudado. «Vale incluir» traz o que outros programas acrescentam à mesma função.
 
 O que já existe está descrito em: [Sequência e acabamento](index.html#sequencia-edicao) · [Cor](index.html#cor-funcoes) · [Prévia, QC e percepção](index.html#api-revisao-sequencia) · [Escuta A/B de redução de ruído](index.html#api-recuperacao-audio-sequencia) · [Tratamento de voz](index.html#tratamento-voz-sequencia) · [Legenda por palavra](index.html#legenda-por-palavra) · [Motor de animação](index.html#motor-animacao) · [Estúdio de pixel art](index.html#estudio-pixel) · [Cenário 3D](index.html#cenario-3d) · [Anúncios verticais](index.html#composicoes-verticais) · [Produção narrativa](index.html#producao-narrativa) · [Biblioteca](index.html#biblioteca)
 
@@ -57,6 +57,7 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
   **Cobertura parcial no ClipForge.** A prévia da animação anda um quadro por vez. Na Edição, as setas fazem o mesmo com a régua da linha do tempo escolhida. Não há botão nem atalho geral.  
   **Caso de uso:** Encontrar o quadro ideal para cortar uma ação ou sincronizar um efeito.
 - **Copy/Paste Attributes:** transferência de propriedades entre clipes.  
+  **Cobertura parcial no ClipForge.** Na Cor, a cor inteira de um trecho vai para os outros marcados. Enquadramento e efeitos, não.  
   **Caso de uso:** Replicar enquadramento, cor ou efeitos de um clipe em outros semelhantes.
 - **Match Frame:** localização do quadro correspondente no arquivo original.  
   **Cobertura parcial no ClipForge.** «Ver na gravação original», e o vínculo aos PTS de origem em «Detalhes técnicos».  
@@ -67,14 +68,9 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
 - **Multicam Editing:** alternância entre diferentes câmeras sincronizadas.  
   **Cobertura parcial no ClipForge.** No anúncio vertical, as câmeras são alinhadas pelo som e a imagem de cada trecho sai da câmera escolhida. Falta a troca ao vivo, vendo todas.  
   **Caso de uso:** Editar podcasts com várias câmeras sem precisar alinhar cada troca manualmente.
-- **Filmstrip:** visualização de miniaturas dos quadros de um clipe.&#x20;  
+- **Filmstrip:** visualização de miniaturas dos quadros de um clipe.  
   **Cobertura parcial no ClipForge.** A prévia gera uma prancha amostrada de quadros, em uma execução da versão.  
   **Caso de uso:** Identificar visualmente o conteúdo de tomadas sem abrir cada arquivo.
-
-  [image](https://www.google.com/s2/favicons?domain=https://support.apple.com\&sz=32)
-
-  Apple Support+2
-
 
 
 # **2. Transformação espacial e enquadramento**
@@ -94,7 +90,7 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
   **Cobertura parcial no ClipForge.** A Edição estica largura e altura em separado, até 2 vezes. Não há opção de preencher o quadro de uma vez.  
   **Caso de uso:** Ocupar toda uma área com um elemento abstrato que admite deformação.
 - **Aspect Ratio Conversion:** conversão entre formatos como 16:9, 9:16, 4:5 e 1:1.  
-  **Cobertura parcial no ClipForge.** Edição compõe fontes de diferentes proporções para saída vertical 9:16.  
+  **Cobertura parcial no ClipForge.** A Edição compõe fontes de diferentes proporções para saída em pé (9:16) ou deitada (16:9). Não há 4:5 nem 1:1 nela.  
   **Caso de uso:** Adaptar uma gravação horizontal para Reels, Shorts ou outras proporções.
 - **Auto Reframe:** reenquadramento automático do conteúdo.  
   **Cobertura parcial no ClipForge.** Na Edição, o recorte vertical acha um rosto ou acompanha uma pessoa. Só vale para 9:16 e não segue objetos.  
@@ -159,14 +155,9 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
   **Cobertura parcial no ClipForge.** Na animação, um valor segue o tempo ou outra camada por ligações prontas, sem fórmula. No anúncio vertical, a interface é movida por código em função do tempo. A Edição recusa fórmulas.  
   **Vale incluir:** o mecanismo ligado, em que girar uma engrenagem move as outras na proporção certa (Blender).  
   **Caso de uso:** Vincular uma barra de progresso ao tempo ou automatizar movimentos repetitivos.
-- **Puppet Animation:** deformação e movimentação de partes específicas de uma imagem.&#x20;  
+- **Puppet Animation:** deformação e movimentação de partes específicas de uma imagem.  
   **Cobertura parcial no ClipForge.** O estúdio de pixel art move braços e pernas dos personagens dele. Não deforma uma ilustração qualquer.  
   **Caso de uso:** Animar braços, pernas ou outras partes de um personagem ilustrado.
-
-  [image](https://www.google.com/s2/favicons?domain=https://helpx.adobe.com\&sz=32)
-
-  Centro de Ajuda Adobe+1
-
 
 
 # **4. Manipulação de tempo e velocidade**
@@ -311,34 +302,38 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
 # **7. Máscaras, recortes e isolamento**
 
 - **Rectangle Mask:** máscara retangular.  
-  **Cobertura parcial no ClipForge.** No anúncio vertical, uma região retangular recebe desfoque ou tarja. Outros efeitos não ficam presos à região.  
+  **Cobertura parcial no ClipForge.** Na Cor, a janela retangular limita uma correção. No anúncio vertical, uma região retangular recebe desfoque ou tarja. Outros efeitos não ficam presos à região.  
   **Caso de uso:** Isolar uma tela, janela ou região retangular para aplicar um efeito localizado.
 - **Ellipse Mask:** máscara elíptica.  
+  **Cobertura parcial no ClipForge.** Na Cor, a janela elíptica limita uma correção de cor. Não recorta a imagem nem prende outros efeitos.  
   **Caso de uso:** Desfocar um rosto ou destacar um objeto circular.
 - **Polygon Mask:** máscara poligonal.  
+  **Cobertura parcial no ClipForge.** Na Cor, a janela de 3 a 32 pontos limita uma correção de cor. Não recorta a imagem nem prende outros efeitos.  
   **Caso de uso:** Recortar objetos de contorno angular, como placas ou edifícios.
 - **Freehand Mask:** máscara desenhada manualmente.  
   **Caso de uso:** Isolar uma região irregular que não pode ser descrita por formas simples.
 - **Bezier Mask:** máscara com curvas ajustáveis.  
   **Caso de uso:** Recortar contornos complexos com bordas curvas e ajustáveis.
 - **Linear Gradient Mask:** máscara com transparência gradual linear.  
-  **Cobertura parcial no ClipForge.** No anúncio vertical, a borda de uma camada pode sumir aos poucos de um lado. Não há máscara em degradê livre.  
+  **Cobertura parcial no ClipForge.** Na Cor, a janela em degradê limita uma correção. No anúncio vertical, a borda de uma camada pode sumir aos poucos de um lado. Não mistura duas imagens.  
   **Caso de uso:** Misturar duas imagens suavemente ou escurecer parte de um quadro.
 - **Radial Gradient Mask:** máscara com transparência gradual radial.  
   **Cobertura parcial no ClipForge.** A vinheta do anúncio vertical escurece as bordas com suavidade. O centro e o tamanho não são ajustáveis.  
   **Caso de uso:** Criar um foco suave em uma região central sem afetar bruscamente as bordas.
 - **Mask Feather:** suavização das bordas da máscara.  
-  **Cobertura parcial no ClipForge.** Existe só no anúncio vertical, não nos projetos da Edição. Borda suave nas camadas do anúncio.  
+  **Cobertura parcial no ClipForge.** A borda das máscaras da Cor e a das camadas do anúncio vertical são suaves. Não há máscara para outros efeitos.  
   **Caso de uso:** Evitar que o recorte apresente bordas duras e artificiais.
 - **Mask Expansion:** expansão ou contração da área mascarada.  
   **Cobertura parcial no ClipForge.** No anúncio vertical, dá para apertar a borda do recorte da pessoa. Não há margem para outras áreas.  
   **Caso de uso:** Incluir uma margem ao redor de um rosto censurado ou corrigir bordas do recorte.
 - **Mask Opacity:** controle da intensidade da máscara.  
+  **Cobertura parcial no ClipForge.** Cada parte de uma máscara da Cor tem força própria. Só vale para cor.  
   **Caso de uso:** Controlar quanto do efeito localizado deve aparecer.
 - **Mask Inversion:** inversão da região selecionada.  
+  **Cobertura parcial no ClipForge.** A máscara da Cor e cada parte dela podem ser invertidas. Só vale para cor.  
   **Caso de uso:** Aplicar uma correção a todo o fundo, preservando o objeto selecionado.
 - **Mask Tracking:** movimentação automática da máscara acompanhando um objeto.  
-  **Cobertura parcial no ClipForge.** No anúncio vertical, o desfoque anda por pontos postos à mão. Ele não segue o objeto sozinho.  
+  **Cobertura parcial no ClipForge.** Na Cor, a janela segue um rosto sozinha ou anda por pontos. No anúncio vertical, o desfoque anda por pontos postos à mão. Não segue outros objetos.  
   **Caso de uso:** Manter um desfoque sobre um objeto que se move durante a gravação.
 - **Chroma Key:** remoção de uma cor específica do vídeo.  
   **Caso de uso:** Substituir um fundo de cor uniforme por outro cenário.
@@ -349,6 +344,7 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
 - **Luma Key:** isolamento com base na luminosidade.  
   **Caso de uso:** Isolar elementos brilhantes, como fumaça iluminada, sobre fundo escuro.
 - **Color Key:** isolamento com base em valores de cor.  
+  **Cobertura parcial no ClipForge.** Na Cor, uma faixa de cor escolhe onde a correção vale. Não deixa a região transparente.  
   **Caso de uso:** Remover ou selecionar regiões que compartilham uma cor específica.
 - **Difference Key:** isolamento por diferença entre imagens.  
   **Caso de uso:** Separar um objeto móvel de um cenário fixo com uma imagem de referência.
@@ -380,14 +376,9 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
   **Caso de uso:** Revelar uma camada seguindo a luminosidade de uma textura animada.
 - **Depth Mask:** isolamento baseado na profundidade estimada da cena.  
   **Caso de uso:** Aplicar desfoque ou correção apenas ao primeiro plano ou fundo.
-- **Semantic Segmentation:** separação de elementos por categorias semânticas, como pessoa, céu e vegetação.&#x20;  
+- **Semantic Segmentation:** separação de elementos por categorias semânticas, como pessoa, céu e vegetação.  
   **Cobertura parcial no ClipForge.** O programa separa pessoa e fundo. Céu, vegetação e outras categorias não.  
   **Caso de uso:** Selecionar categorias como céu ou pessoa para aplicar efeitos independentemente.
-
-  [image](https://www.google.com/s2/favicons?domain=https://www.blackmagicdesign.com\&sz=32)
-
-  Blackmagic Design+2
-
 
 
 # **8. Tracking e rastreamento**
@@ -491,21 +482,10 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
 
 - **Histogram:** análise da distribuição de luminosidade e cores.  
   **Caso de uso:** Verificar se a imagem concentra informação nas sombras ou altas luzes.
-- **Waveform Monitor:** representação dos níveis de sinal da imagem.  
-  **Caso de uso:** Comparar objetivamente os níveis de luminosidade entre tomadas.
-- **RGB Parade:** análise independente dos canais de cor.  
-  **Caso de uso:** Identificar dominantes de cor comparando os níveis dos três canais.
-- **Vectorscope:** análise de tonalidade e saturação.  
-  **Caso de uso:** Avaliar saturação e tendências cromáticas sem depender apenas do monitor.
-- **Skin Tone Indicator:** referência cromática para tons de pele.  
-  **Caso de uso:** Usar uma referência para avaliar dominantes nos tons de pele, respeitando sua variação natural.
 - **False Color:** representação da exposição por cores artificiais.  
   **Caso de uso:** Localizar rapidamente regiões subexpostas ou superexpostas.
 - **Zebra Pattern:** identificação de regiões que atingem determinados níveis de exposição.  
   **Caso de uso:** Identificar áreas próximas de um limite de exposição definido.
-- **Clipping Detection:** identificação de perda de informação nos extremos tonais.  
-  **Cobertura parcial no ClipForge.** Existe só no anúncio vertical, não nos projetos da Edição. Pretos e brancos estourados por trecho, na revisão do anúncio.  
-  **Caso de uso:** Detectar detalhes potencialmente perdidos por pretos esmagados ou brancos estourados.
 - **Focus Peaking:** destaque das regiões com maior nitidez aparente.  
   **Caso de uso:** Identificar regiões aparentemente nítidas ao conferir o foco.
 - **Pixel Inspector:** inspeção dos valores individuais dos pixels.  
@@ -513,13 +493,8 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
 - **Split View:** comparação simultânea entre versões.  
   **Cobertura parcial no ClipForge.** Prévia põe a composição e a referência lado a lado no mesmo quadro de saída.  
   **Caso de uso:** Comparar duas correções ou tomadas lado a lado.
-- **Gamut Warning:** identificação de cores fora do espaço cromático de destino.&#x20;  
+- **Gamut Warning:** identificação de cores fora do espaço cromático de destino.  
   **Caso de uso:** Detectar cores que podem ser alteradas ou cortadas na conversão para o formato de entrega.
-
-  [image](https://www.google.com/s2/favicons?domain=https://www.blackmagicdesign.com\&sz=32)
-
-  Blackmagic Design+1
-
 
 
 # **13. Efeitos visuais — VFX**
@@ -576,7 +551,7 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
 - **Pixelation:** redução aparente da resolução.  
   **Caso de uso:** Criar aparência de baixa resolução ou ocultar detalhes de forma estilizada.
 - **Noise:** adição de ruído visual.  
-  **Cobertura parcial no ClipForge.** O motor de animação põe grão ajustável. A Edição não.  
+  **Cobertura parcial no ClipForge.** O motor de animação e a Cor, na Edição, põem grão ajustável. Não há ruído de outro tipo.  
   **Caso de uso:** Adicionar textura ou integrar elementos com níveis de granulação diferentes.
 - **Distortion:** deformação da imagem.  
   **Caso de uso:** Criar deformações expressivas ou efeitos de lente estilizados.
@@ -761,6 +736,7 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
   **Cobertura parcial no ClipForge.** O programa de transcrição sabe achar o idioma. O aplicativo usa o idioma que está na configuração.  
   **Caso de uso:** Selecionar o modelo de transcrição e a configuração de legendas adequados ao idioma.
 - **Subtitle Translation:** tradução de legendas.  
+  **Cobertura parcial no ClipForge.** A tradução é feita pelo agente, à mão, seguindo a Skill de edição. O programa não traduz sozinho.  
   **Caso de uso:** Tornar um vídeo compreensível para espectadores de outros idiomas.
 - **Bilingual Captions:** exibição simultânea de legendas em dois idiomas.  
   **Caso de uso:** Atender simultaneamente públicos de duas línguas ou criar conteúdo educacional.
@@ -780,7 +756,7 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
 - **Profanity Filtering:** filtragem ou censura de palavras.  
   **Caso de uso:** Adequar a versão publicada a regras editoriais ou de audiência, mantendo a coerência com o áudio.
 - **Collision Avoidance:** reposicionamento para evitar sobreposição com elementos visuais.  
-  **Cobertura parcial no ClipForge.** A Edição sugere outra posição quando a legenda bate num título ou nos botões do Reels. Rostos são conferidos só no anúncio vertical, e gráficos, só na animação.  
+  **Cobertura parcial no ClipForge.** A Edição sugere outra posição quando a legenda bate num título ou nos botões do Reels. O clipe montado avisa quando um texto cobre um rosto, sem sugerir outro lugar. Gráficos são conferidos só na animação.  
   **Caso de uso:** Evitar que legendas escondam rostos, gráficos ou outros textos relevantes.
 - **Closed Captions:** legendas que podem ser ativadas ou desativadas pelo espectador.  
   **Caso de uso:** Permitir que o público escolha se deseja visualizar as legendas.
@@ -791,11 +767,6 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
   **Caso de uso:** Entregar legendas editáveis e compatíveis com diferentes plataformas.
 - **Transcript Search:** pesquisa por palavras na transcrição.  
   **Caso de uso:** Encontrar uma frase ou assunto sem assistir a todo o material.
-
-  [image](https://www.google.com/s2/favicons?domain=https://www.adobe.com\&sz=32)
-
-  Adobe+2
-
 
 
 # **17. Edição e manipulação de áudio**
@@ -945,14 +916,9 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
   **Caso de uso:** Posicionar sons de forma imersiva em relação ao espectador.
 - **Surround Sound:** mixagem multicanal.  
   **Caso de uso:** Produzir uma mixagem destinada a cinema ou reprodução multicanal.
-- **Voice Changer:** modificação das características de uma voz.&#x20;  
+- **Voice Changer:** modificação das características de uma voz.  
   **Cobertura parcial no ClipForge.** No pixel art, a voz pode ganhar um toque de robô, com força escolhida.  
   **Caso de uso:** Criar vozes de personagens ou aplicar uma estilização vocal.
-
-  [image](https://www.google.com/s2/favicons?domain=https://www.blackmagicdesign.com\&sz=32)
-
-  Blackmagic Design+1
-
 
 
 # **19. Análise e sincronização sonora**
@@ -1316,13 +1282,8 @@ O que já existe está descrito em: [Sequência e acabamento](index.html#sequenc
   **Caso de uso:** Gerar trilhas adequadas à duração e atmosfera de uma montagem, verificando os direitos de uso.
 - **OCR:** extração de textos presentes nos quadros.  
   **Caso de uso:** Encontrar informações, legendas embutidas ou elementos textuais presentes no vídeo.
-- **Duplicate Scene Detection:** identificação de cenas repetidas.&#x20;  
+- **Duplicate Scene Detection:** identificação de cenas repetidas.  
   **Caso de uso:** Evitar reutilizar acidentalmente a mesma cena ou eliminar repetições desnecessárias.
-
-  [image](https://www.google.com/s2/favicons?domain=https://www.adobe.com\&sz=32)
-
-  Adobe+3
-
 
 
 # **25. Organização e gerenciamento de mídias**

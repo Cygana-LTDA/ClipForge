@@ -5,7 +5,7 @@ modularização do sistema de audio», e, sobre o resto da pesquisa, «todas ser
 
 - **Este arquivo** é o plano: seis funções e sete que esperam a vez. A mudança para um módulo só, que vinha antes, está feita.
 - **A pesquisa inteira** está em `docs/planos/audio/` e continua valendo: 477 itens, com as formas de fazer cada um.
-- **Para ler na tela:** `docs/planos/audio/prioridade.html` e `docs/planos/audio/pesquisa.html`. São retratos de 28/12/2026. Se divergirem, vale este arquivo.
+- **Para ler na tela:** `docs/planos/audio/pesquisa.html`, retrato de 28/12/2026. Se divergir, vale este arquivo.
 
 Nenhuma função daqui foi construída. Começar cada uma depende do ok do usuário. Item feito sai daqui e de `docs/pendencias.md` no mesmo commit.
 Tamanho é estimativa de trabalho de agente com testes, não medida: P até um dia, M alguns dias, G semanas.

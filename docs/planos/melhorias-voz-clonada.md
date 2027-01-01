@@ -68,7 +68,7 @@ Primeiro por **peça**: o estilo vai na requisição da narração, sem contrato
 `clipforge.script-import` v3 e fica para depois. O perfil muda (`voicesSha256`), então a narração
 antiga continua com a voz antiga e nada migra em silêncio.
 
-Arquivos: configuração de narração na API, `worker/narration/gpu_engine.py`, `#animacao-voz`,
+Arquivos: configuração de narração na API, `audio/narracao/gpu_engine.py`, `#animacao-voz`,
 `#contratos` se houver campo novo, Skill `clipforge-narration-producer`. Depende da VE. Esforço: 1,5 a
 2 dias.
 
@@ -92,7 +92,7 @@ três grafias, três seeds, e o usuário escolhe de ouvido. O glossário por pe�
 `script-import` v2. Fonemas ficam de fora: não confirmei essa entrada no VoxCPM. Mudar a normalização
 muda o áudio novo, então sobe o `PipelineVersion`.
 
-Arquivos: `worker/narration/normalize_ptbr.py`, `NarrationWorker.Gpu.cs`, testes, Skill. Depende da VB
+Arquivos: `audio/narracao/normalize_ptbr.py`, `NarrationWorker.Gpu.cs`, testes, Skill. Depende da VB
 e da VE. Esforço: meio dia, mais a audição.
 
 ### VI: respiração e cadeia de áudio (A4, A6 e A7)
@@ -102,7 +102,7 @@ continuam valendo), e um perfil de cadeia sem redução de ruído e com gate mai
 Respiração real nos cortes de parágrafo só se o usuário quiser; hoje o `breathPath` aceita um arquivo,
 e repetir o mesmo se nota.
 
-Arquivos: `worker/narration/audio_post.py`, cadeia de voz do anúncio, testes com áudio sintético,
+Arquivos: `audio/narracao/audio_post.py`, cadeia de voz do anúncio, testes com áudio sintético,
 `#animacao-voz`. Depende da VD. Esforço: meio dia a 1 dia.
 
 ### VJ: parâmetros do motor (A5)

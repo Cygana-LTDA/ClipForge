@@ -38,7 +38,7 @@ feito ou descartado.
 | S64 | Séries reais para os gráficos fora do DataSound. | Com cada série com fonte, fazer uma peça para aprovação. | documentos novos |
 | S66 | Os manuais 2027 não estão guardados num lugar só. | Pasta única fora do Git com os seis PDFs, com o SHA-256 citado pelos kits. | `animation/src/brand/`, `docs/planos/identidade-animacao-lotus.md` |
 | S67 | Roupas em pixel art à espera: polo da Lotus, segunda roupa de maçom, macacão ou jaleco na Shiva Labs. | Com a resposta, refazer o que ele recusar; todas continuam na biblioteca para escolher por vídeo. | `pixelstudio/acervo/personagens/` |
-| S69 | Os cinco vídeos de história não têm voz: são três por vídeo, com mulheres e uma criança, e a voz clonada é uma só. | Com as vozes definidas, gravar ou gerar, ajustar o tempo dos planos (o limite é 50 s) e mixar. Depende da S60. | `pixelstudio/comandos/voz.py`, `artifacts/melhorias-2026-12/historias/` |
+| S69 | Os cinco vídeos de história não têm voz: são três por vídeo, com mulheres e uma criança, e a voz clonada é uma só. | Com as vozes definidas, gravar ou gerar, ajustar o tempo dos planos (o limite é 50 s) e mixar. | `pixelstudio/comandos/voz.py`, `artifacts/melhorias-2026-12/historias/` |
 
 ### Sem depender do usuário
 

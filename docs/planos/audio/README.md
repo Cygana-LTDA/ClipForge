@@ -5,15 +5,14 @@ O que fazer primeiro está em `docs/planos/melhorias-audio.md`; o resto entra co
 
 | Para | Abra |
 |---|---|
-| Ver o que vem primeiro | `prioridade.html` |
+| Ver o que vem primeiro | `docs/planos/melhorias-audio.md` |
 | Procurar um item e o fluxograma dele | `pesquisa.html` |
-| Ver a mistura entre os outros módulos | `modularidade.html` |
 
-As páginas foram geradas dos textos abaixo e são retratos da data. Quando divergirem, vale o plano.
+A página foi gerada dos textos abaixo e é um retrato da data. Quando divergirem, vale o plano. Os caminhos de código citados são os de antes da mudança para
+`audio/` (29/12/2026): o lugar de hoje está em `docs/index.html#audio`.
 
 | Arquivo | Assunto |
 |---|---|
-| `A-o-que-existe.md`, `A2-plano-da-mudanca.md` | O som que já existe e a mudança para um módulo só, em dez lotes |
 | `B-editar-mixar.md`, `C-tratar-finalizar.md`, `D-analisar.md` | Seções 17, 18 e 19 |
 | `E-compor.md`, `F-timbre-efeitos.md`, `G-jogo-exportar-direitos.md`, `H-ia.md` | Seção 32 |
 | `L-laboratorio.md`, `M-confirmacoes.md` | O que foi medido em teste e o que foi conferido no fim |
