@@ -28,9 +28,13 @@ Rules and fields: [`#fonte-local`](../../../docs/index.html#fonte-local), [`#fon
 
 Captions and cuts tied to speech need the project's transcript: `POST /api/projects/{id}/transcribe`, then follow the job. The words, with their global indexes and seconds, come from `GET /api/projects/{id}/analysis-package`, which also brings the `revisionId` and `contentHash` the document asks for. Never write a word time by hand. A clip without captions and cut only by seconds needs no transcript.
 
-The transcription always covers the whole file: a three-hour recording is transcribed entirely to caption half a minute, and holds the machine queue meanwhile. Say so before starting. From a link, download only the interval (section 1). A file on this computer has no such option: use it whole, or ask the user for a shorter copy.
+The first transcription always covers the whole file: a three-hour recording is transcribed entirely to caption half a minute, and holds the machine queue meanwhile. Say so before starting. From a link, download only the interval (section 1). A file on this computer has no such option: use it whole, or ask the user for a shorter copy.
 
-Listen for what the transcript misses: music, shouting and two people at once. A wrong word is corrected in the document (`captions.replace`), which keeps its time. The same field writes the caption in another language, with limits: [legenda em outro idioma](../../clipforge-editorial-editing/references/legenda-e-titulo.md#legenda-em-outro-idioma).
+**Names.** Before transcribing, list the names Whisper will not know (people, teams, places) and send them with the request: `{"names": ["…"]}`. Only the ones it gets wrong, 20 at most. They stay with the project. Check them anyway: a name that sounds like a common one may stay wrong.
+
+**A stretch that reads badly** can be heard again alone, with a larger model: `{"pieces": [{"startSeconds": 30, "endSeconds": 45}]}`. It makes a new revision and the word indexes change, so do it before writing the document. Compare the two texts: the larger model is not always better, above all with numbers. Fields and limits: [`#transcricao`](../../../docs/index.html#transcricao).
+
+Captions of quiet speech may still come early: check the first word after each pause. Listen for what the transcript misses: music, shouting and two people at once. A wrong word is corrected in the document (`captions.replace`), which keeps its time. The same field writes the caption in another language, with limits: [legenda em outro idioma](../../clipforge-editorial-editing/references/legenda-e-titulo.md#legenda-em-outro-idioma).
 
 ## 3. Look
 
@@ -49,7 +53,7 @@ Any of them may be the right one, and one clip may mix them. What the footage ne
 
 Two people in one wide picture can share the screen (`split`), or take turns in `full-screen`, one segment for each turn of speech. The transcript does not say who is speaking: look at the frames and listen.
 
-To follow a person, use several points in the window, on the seconds where they move; between points the window travels. On the screen, **Edição → Zoom → Câmera que passeia** lets a person drag the window over the video, and **Seguir a pessoa** proposes the points ([`#seguir-pessoa`](../../../docs/index.html#seguir-pessoa)).
+To follow a person, use several points in the window, on the seconds where they move; between points the window travels. When the camera cuts inside a segment, the window must jump with it: write the second of the cut in the new point and `"curve": "hold"` in the one before it. On the screen, **Edição → Zoom → Câmera que passeia** lets a person drag the window over the video, and **Seguir a pessoa** proposes the points ([`#seguir-pessoa`](../../../docs/index.html#seguir-pessoa)).
 
 ## 4. Document
 
@@ -64,7 +68,7 @@ Fields, limits and two very different examples: [`#api-montagem-clipe`](../../..
 }
 ```
 
-`captions`, `titles`, `volume` and `music` are optional: without them there are none. `highlight.box` draws a box around the spoken word and `highlight.scale` makes it grow; both are options ([`#legenda-caixa`](../../../docs/index.html#legenda-caixa)). Text stays inside the safe area of the destination. Without one in the channel file, the program measures from (64, 220) to (900, 1520) of the 1080 × 1920 picture, so centred text sits at `x` 482, not 540, and `y` is the bottom of the caption.
+`captions`, `titles`, `volume` and `music` are optional: without them there are none. `highlight.box` draws a box around the spoken word and `highlight.scale` makes it grow; both are options ([`#legenda-caixa`](../../../docs/index.html#legenda-caixa)). So are `endAtSentence: true`, which closes the block where the sentence ends, and `breakBefore: [indexes]`, the words that start a block ([`#legenda-quebra`](../../../docs/index.html#legenda-quebra)). Text stays inside the safe area of the destination. Without one in the channel file, the program measures from (64, 220) to (900, 1520) of the 1080 × 1920 picture, so centred text sits at `x` 482, not 540, and `y` is the bottom of the caption.
 
 **Movement is a choice.** Framing points and titles take a `curve`, simple or with a rhythm ([`#ritmo-edicao`](../../../docs/index.html#ritmo-edicao)). A title stands still without `keys`; with them it may come from outside the screen, if it crosses the margin in up to 24 frames and stops inside ([`#titulo-movimento`](../../../docs/index.html#titulo-movimento)). Offer it, never add it unasked.
 
@@ -83,9 +87,9 @@ Save the document outside Git, in the channel's work folder or in `artifacts/`. 
 & .venv\Scripts\python.exe skills/clipforge-clips-from-video/scripts/compose_clip.py clipe.json --project-id "<project-id>" --apply --frames quadros
 ```
 
-The first line saves no version: it lists the segments and the warnings and, with `--frames`, writes three finished frames of every segment; `--at 0,1.5,8` picks other moments. All of them are drawn in one request. Without the script, `POST /api/projects/{id}/sequence/montage/preview/frames?frames=0,45,90` answers up to 24 finished frames of the same document (`frames[].png` in base64), and `…/preview/frame?frame=` answers one. An error names the field and what to do; fix them all at once. The second one saves the version and takes the frames from it. Look at each frame: face and object inside, caption not over them, nothing cut at the divider. To change something, edit the document, put the version the helper printed in `expectedCurrentRevisionId` and run it again. The earlier version stays in the history.
+The first line saves no version: it lists the segments and the warnings and, with `--frames`, writes three finished frames of every segment; `--at 0,1.5,8` picks other moments. Without the script, `POST /api/projects/{id}/sequence/montage/preview/frames?frames=0,45,90` answers finished frames of the same document ([`#api-montagem-clipe`](../../../docs/index.html#api-montagem-clipe)). An error names the field and what to do; fix them all at once. The second one saves the version and takes the frames from it. Look at each frame: face and object inside, caption not over them, nothing cut at the divider. To change something, edit the document, put the version the helper printed in `expectedCurrentRevisionId` and run it again. The earlier version stays in the history.
 
-**Several clips of one project.** A project has one sequence, so each saved clip takes the place of the one before. Simulating works even when `expectedCurrentRevisionId` is old: the answer brings `stale`, with the current version, and saving that document is still refused. To save over the current version without editing the JSON, add `--replace-current` to `--apply`, only when replacing it is what the user wants: nothing does it on its own. The earlier version stays in the history. Each run with the option writes a new version; to repeat the same one (say, to export it), write in the JSON the version the helper printed and leave the option out.
+**Several clips of one project.** A project has one sequence, so each saved clip takes the place of the one before. Simulating works even when `expectedCurrentRevisionId` is old: the answer brings `stale`, with the current version, and saving that document is still refused. To save over the current version without editing the JSON, add `--replace-current` to `--apply`, only when replacing it is what the user wants: nothing does it on its own. The earlier version stays in the history. Running the same command again writes nothing when the current version already is that document: it says so and goes on, to the frames or to the export.
 
 To test one segment in motion, write a second document with only that segment and export it (section 6). It becomes a version too, and the whole clip then replaces it.
 
