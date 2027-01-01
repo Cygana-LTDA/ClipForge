@@ -7,7 +7,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 namespace ClipForge.Api.Tests;
 
 /// <summary>Giving up and asking again, for the kinds whose area has no folder of its own in the tests (<see cref="JobTestSupport.AskAgainAsync"/>).</summary>
-public sealed class JobsAskedAgainTests : IDisposable
+public sealed class JobsAskedAgainTests : IClassFixture<AnimationLintQueueTests.Started>, IDisposable
 {
     private readonly AnimationSandbox sandbox = new();
 

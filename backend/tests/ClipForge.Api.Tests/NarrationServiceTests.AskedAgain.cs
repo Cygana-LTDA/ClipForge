@@ -24,7 +24,12 @@ public sealed partial class NarrationServiceTests
         var script = await store.SeedAsync(approve: true);
         var profile = await service.CreateProfileAsync(script.ProjectId, new(script.Id, "kokoro", "am_michael", 1m), NewKey(), Ct);
         async Task<Guid> SpeakAsync() => (await service.EnqueueAsync(script.ProjectId, new(script.Id, profile.Id, null), NewKey(), Ct)).Id;
-        await JobTestSupport.AskAgainAsync(kinds[0], store.Factory, SpeakAsync);
+        // The screen offers what the request accepts, also while the one that was given up stops.
+        await JobTestSupport.AskAgainAsync(kinds[0], store.Factory, async () =>
+        {
+            Assert.True((await service.GetAsync(script.ProjectId, Ct)).Capabilities.CanGenerate);
+            return await SpeakAsync();
+        });
 
         await store.ProcessAsync(await SpeakAsync());
         var revision = (await service.GetAsync(script.ProjectId, Ct)).CurrentRevision!.Id;
