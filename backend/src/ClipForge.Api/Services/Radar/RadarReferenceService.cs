@@ -20,7 +20,7 @@ public sealed record RadarReferenceWorkspace(RadarReferenceSource[] Sources, Rad
 public sealed class RadarReferenceService(RadarStore radar, AppPaths paths, IDbContextFactory<AppDbContext> factory,
     JobQueue jobs, DownloadProgressStore progress, IOptions<StorageOptions> storage, ILogger<RadarReferenceService> logger) : IHostedService
 {
-    private readonly SemaphoreSlim gate = new(1, 1);
+    private readonly FolderTurn gate = new(Path.Combine(RadarReferencePayload.Root(paths), "writing.lock"), () => new RadarConflictException(RadarConflictException.Busy));
 
     private sealed record Item(RadarReferenceSource Source, string Format, string? Quality, string AuthorizationType,
         string? AuthorizationNotes, Guid JobId);
@@ -50,8 +50,7 @@ public sealed class RadarReferenceService(RadarStore radar, AppPaths paths, IDbC
         if (items.Select(item => item.Source.Url).Distinct(StringComparer.Ordinal).Count() != items.Length)
             throw new InvalidDataException("Selecione cada link apenas uma vez neste lote.");
         var fingerprint = Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(request.Items)));
-        await gate.WaitAsync(ct);
-        try
+        using (await gate.TakeAsync(ct))
         {
             var path = ManifestPath(runId, request.Id);
             var saved = await ReadAsync<Manifest>(path, ct);
@@ -69,13 +68,11 @@ public sealed class RadarReferenceService(RadarStore radar, AppPaths paths, IDbC
             await EnsureJobsAsync(saved, ct);
             return await ToDtoAsync(saved, ct);
         }
-        finally { gate.Release(); }
     }
 
     public async Task<RadarReferenceBatchDto?> RetryAsync(Guid runId, Guid batchId, int index, CancellationToken ct)
     {
-        await gate.WaitAsync(ct);
-        try
+        using (await gate.TakeToReadAsync(ct))
         {
             var saved = await ReadAsync<Manifest>(ManifestPath(runId, batchId), ct);
             if (saved is null || index < 0 || index >= saved.Items.Length) return null;
@@ -97,7 +94,6 @@ public sealed class RadarReferenceService(RadarStore radar, AppPaths paths, IDbC
             await EnsureJobsAsync(saved, ct);
             return await ToDtoAsync(saved, ct);
         }
-        finally { gate.Release(); }
     }
 
     public async Task<(string Path, string Name, string Mime)?> MediaAsync(Guid runId, Guid batchId, int index, CancellationToken ct)
@@ -121,11 +117,13 @@ public sealed class RadarReferenceService(RadarStore radar, AppPaths paths, IDbC
         {
             try
             {
+                // Two programs that open together would make the same missing job twice, and the second would not open.
+                using var turn = await gate.TakeToReadAsync(ct);
                 if (await ReadAsync<Manifest>(file, ct) is { } manifest &&
                     file == ManifestPath(manifest.RunId, manifest.Id))
                     await EnsureJobsAsync(manifest, ct);
             }
-            catch (Exception ex) when (ex is IOException or JsonException)
+            catch (Exception ex) when (ex is IOException or JsonException or RadarConflictException)
             {
                 logger.LogWarning(ex, "Não foi possível recuperar um lote de referências do Radar");
             }
@@ -243,7 +241,7 @@ public sealed class RadarReferenceService(RadarStore radar, AppPaths paths, IDbC
     private static async Task WriteAsync(string path, byte[] bytes, CancellationToken ct)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        var temporary = path + ".tmp";
+        var temporary = $"{path}.{Guid.NewGuid():N}.tmp";
         try
         {
             await File.WriteAllBytesAsync(temporary, bytes, ct);

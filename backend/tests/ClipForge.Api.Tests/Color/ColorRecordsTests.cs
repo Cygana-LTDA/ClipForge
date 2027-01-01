@@ -41,7 +41,7 @@ public sealed class ColorRecordsTests : IDisposable
         Assert.Equal(["a.json", "touching.lock"], Directory.GetFiles(root, "*", SearchOption.AllDirectories).Select(Path.GetFileName).Order());
 
         // Each has its own turns, as each program does.
-        ColorRecords<Item> Program() => new(new AppPaths(root), "color-styles", "teste", ColorTurn.Usual);
+        ColorRecords<Item> Program() => new(new AppPaths(root), "color-styles", "teste");
     }
 
     [Fact]

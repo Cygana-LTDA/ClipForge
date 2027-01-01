@@ -9,15 +9,15 @@ public static class RadarEndpoints
     public static void MapRadar(this WebApplication app)
     {
         var routes = app.MapGroup("/api/radar");
-        routes.MapGet("", async (RadarStore store, CancellationToken ct) => Results.Ok(await store.GetAsync(ct)))
+        routes.MapGet("", (RadarStore store, CancellationToken ct) => Handle(async () => Results.Ok(await store.GetAsync(ct))))
             .WithSummary("Lê o Radar: banco de ideias e pesquisas já importadas.");
-        routes.MapGet("/ideas/export", async (RadarStore store, CancellationToken ct) => Results.File(
+        routes.MapGet("/ideas/export", (RadarStore store, CancellationToken ct) => Handle(async () => Results.File(
             JsonSerializer.SerializeToUtf8Bytes(new
             {
                 Contract = "clipforge.radar-idea-bank",
                 Version = 1,
                 (await store.GetAsync(ct)).Ideas,
-            }, RadarContract.Json), "application/json", "radar-banco-de-ideias.json"))
+            }, RadarContract.Json), "application/json", "radar-banco-de-ideias.json")))
             .WithSummary("Exporta o banco de ideias inteiro do Radar, em JSON.");
         routes.MapPost("/imports/preview", (HttpRequest request, RadarStore store, CancellationToken ct) =>
             Handle(async () => Results.Ok(await store.ImportAsync(await ReadAsync(request, RadarContract.MaxImportBytes, ct), true, ct))))

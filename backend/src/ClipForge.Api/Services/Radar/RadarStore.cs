@@ -7,12 +7,11 @@ namespace ClipForge.Api.Services.Radar;
 public sealed class RadarStore(AppPaths paths, TimeProvider clock)
 {
     private readonly string root = paths.SafeUnderRoot(Path.Combine(paths.Root, "radar"));
-    private readonly SemaphoreSlim gate = new(1, 1);
+    private readonly FolderTurn gate = new(paths.SafeUnderRoot(Path.Combine(paths.Root, "radar", "writing.lock")), () => new RadarConflictException(RadarConflictException.Busy));
 
     public async Task<RadarWorkspace> GetAsync(CancellationToken ct)
     {
-        await gate.WaitAsync(ct);
-        try
+        using (await gate.TakeToReadAsync(ct))
         {
             var runs = await ReadRunsAsync(ct);
             var ideas = new List<RadarIdeaEntry>();
@@ -31,15 +30,13 @@ public sealed class RadarStore(AppPaths paths, TimeProvider clock)
                 ideas.OrderByDescending(idea => idea.Score).ThenByDescending(idea => idea.ResearchedAt).ToArray(),
                 runs.Select(ToRun).ToArray());
         }
-        finally { gate.Release(); }
     }
 
     public async Task<RadarImportResult> ImportAsync(byte[] bytes, bool preview, CancellationToken ct)
     {
         var research = RadarContract.Read(bytes);
         var sha = ContentDigest.GetHash(bytes);
-        await gate.WaitAsync(ct);
-        try
+        using (preview ? await gate.TakeToReadAsync(ct) : await gate.TakeAsync(ct))
         {
             var existingFile = PackageFile(RunDirectory(research.Id));
             if (File.Exists(existingFile))
@@ -52,7 +49,6 @@ public sealed class RadarStore(AppPaths paths, TimeProvider clock)
 
             return Result(research, sha, false, key => knownKeys.Contains(key) ? "updated" : "created");
         }
-        finally { gate.Release(); }
     }
 
     public async Task<string> SetStatusAsync(string mode, string key, RadarStatusUpdate change, CancellationToken ct)
@@ -62,8 +58,7 @@ public sealed class RadarStore(AppPaths paths, TimeProvider clock)
         if (!RadarContract.IsStatus(change.ExpectedStatus) || !RadarContract.IsStatus(change.Status))
             throw new InvalidDataException("Status de produção inválido.");
 
-        await gate.WaitAsync(ct);
-        try
+        using (await gate.TakeToReadAsync(ct))
         {
             var runs = await ReadRunsAsync(ct);
             if (!runs.Any(run => run.Mode == mode && run.Ideas.Any(idea => idea.Key == key)))
@@ -85,7 +80,6 @@ public sealed class RadarStore(AppPaths paths, TimeProvider clock)
             finally { File.Delete(temporary); }
             return change.Status;
         }
-        finally { gate.Release(); }
     }
 
     public string PackagePath(Guid id) => PackageFile(RunDirectory(id));
@@ -190,4 +184,7 @@ public sealed class RadarStore(AppPaths paths, TimeProvider clock)
     private static string CaptureFile(string directory, string name) => Path.Combine(directory, "dados-brutos", "fonte-" + name);
 }
 
-internal sealed class RadarConflictException(string message) : Exception(message);
+internal sealed class RadarConflictException(string message) : Exception(message)
+{
+    internal const string Busy = "Outro ClipForge aberto está mexendo no Radar. Espere alguns segundos e tente de novo. Se continuar, feche o outro.";
+}

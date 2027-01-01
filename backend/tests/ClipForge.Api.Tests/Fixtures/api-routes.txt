@@ -398,6 +398,7 @@
 
 /api/downloads/batches/ GET
   para que serve: Lista os 30 lotes de downloads mais novos, só com data e número de itens.
+  usa ApiError.Result
   responde Ok DownloadBatchSummary[]
 
 /api/downloads/batches/ POST
@@ -1882,10 +1883,12 @@
 
 /api/radar/ GET
   para que serve: Lê o Radar: banco de ideias e pesquisas já importadas.
+  usa ApiError.Result
   responde Ok RadarWorkspace
 
 /api/radar/ideas/export GET
   para que serve: Exporta o banco de ideias inteiro do Radar, em JSON.
+  usa ApiError.Result
   escreve { contract: string?; version: int; ideas: RadarIdeaEntry[]? }
   responde File
 

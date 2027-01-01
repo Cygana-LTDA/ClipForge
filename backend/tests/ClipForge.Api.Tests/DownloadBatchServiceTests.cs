@@ -106,6 +106,58 @@ public sealed class DownloadBatchServiceTests
         }, stopping: kind == JobKinds.DownloadAudio ? null : "ainda está parando");
     }
 
+    /// <summary>Each service has its own turns, as each ClipForge open on the same data does.</summary>
+    [Fact]
+    public async Task Two_programs_make_one_batch_and_none_forgets_what_the_other_wrote()
+    {
+        await using var fixture = Fixture.Create();
+        fixture.Runner.FailureUrl = InstagramUrl;
+        var ids = Enumerable.Range(0, 4).Select(_ => Guid.NewGuid()).ToArray();
+        var item = new DownloadBatchItemRequest(InstagramUrl, "audio", null, true, "Uso próprio", null);
+        using var one = fixture.Batches();
+        using var other = fixture.Batches();
+        foreach (var id in ids)
+        {
+            var made = await Task.WhenAll(new[] { one, other }.Select(program => Task.Run(() => program.CreateAsync(new(id, [item, item]), default))));
+            Assert.Equal(made[0].CreatedAt, made[1].CreatedAt);
+        }
+        await one.StartAsync(default);
+        foreach (var id in ids) await EventuallyAsync(other, id, batch => batch.Items.All(row => row.CanRetry));
+        await one.StopAsync(default);
+        foreach (var id in ids)
+        {
+            await Task.WhenAll(Task.Run(() => one.RetryAsync(id, 0, default)), Task.Run(() => other.RetryAsync(id, 1, default)));
+            Assert.Equal(["pending", "pending"], (await other.GetAsync(id, default))!.Items.Select(row => row.Status));
+        }
+    }
+
+    [Fact]
+    public async Task Two_programs_make_one_download_of_each_reference()
+    {
+        await using var fixture = Fixture.Create();
+        var run = await ImportReferenceAsync(fixture);
+        RadarReferenceService Program() => fixture.References(fixture.Radar());
+        var (one, other) = (Program(), Program());
+        using var done = new CancellationTokenSource();
+        var screen = Task.Run(async () => { while (!done.IsCancellationRequested) await Program().GetAsync(run, default); });
+        try { for (var round = 0; round < 3; round++) await RoundAsync(round); }
+        finally { await done.CancelAsync(); }
+        await screen;
+
+        async Task RoundAsync(int round)
+        {
+            var request = new RadarReferenceRequest(Guid.NewGuid(), [new("direct", "audio", true, "Licença aberta")]);
+            var made = await Task.WhenAll(new[] { one, other }.Select(program => Task.Run(() => program.CreateAsync(run, request, default))));
+            Assert.Equal(made[0].Items[0].Job!.Id, made[1].Items[0].Job!.Id);
+            // Given up, and asked again in both windows: one new download, and not one of each.
+            await using var db = fixture.Database();
+            await db.Jobs.ExecuteUpdateAsync(set => set.SetProperty(job => job.Status, JobStatus.Cancelled));
+            await Task.WhenAll(new[] { one, other }.Select(program => Task.Run(() => program.RetryAsync(run, request.Id, 0, default))));
+            Assert.Equal(1, await db.Jobs.CountAsync(job => job.Status == JobStatus.Queued));
+            Assert.Equal((round + 1) * 2, await db.Jobs.CountAsync());
+        }
+    }
+
     [Fact]
     public async Task An_interval_is_its_own_source_and_asks_only_for_that_part()
     {

@@ -12,10 +12,11 @@ public sealed class BaseBoundaryTests
 {
     private const string Base = "Services/Base/";
 
-    /// <summary>The turn of the machine, for every program that starts. A subject may not enter here: the piece that needs one is of that subject.</summary>
+    /// <summary>The turn of the machine, for every program that starts, and the lock of a file between programs, which the queue of the machine already had. A subject may not enter here: the piece that needs one is of that subject.</summary>
     /// <remarks>«Clip», «Project» and «Usage» are members with the name of a type: the reading is by words.</remarks>
     private static readonly string[] UsesOfTheRest =
     [
+        "Services/Base/FolderTurn.cs: FileLocks",
         "Services/Base/Infrastructure.cs: Clip JobMemoryMeter JobProcessPriority Project",
         "Services/Base/ProcessTreeKiller.cs: Usage",
     ];

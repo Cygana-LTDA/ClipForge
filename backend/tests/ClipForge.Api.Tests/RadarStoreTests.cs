@@ -92,6 +92,34 @@ public sealed class RadarStoreTests : IDisposable
         Assert.Empty((await store.GetAsync(default)).Ideas);
     }
 
+    /// <summary>Each store has its own turns, as each ClipForge open on the same data does.</summary>
+    [Fact]
+    public async Task Two_programs_never_both_change_an_idea_and_the_screen_reads_it_meanwhile()
+    {
+        await Store().ImportAsync(Serialize(Research("clipes")), false, default);
+        using var done = new CancellationTokenSource();
+        var screen = Task.Run(async () => { while (!done.IsCancellationRequested) Assert.Single((await Store().GetAsync(default)).Ideas); });
+        var (one, other, status) = (Store(), Store(), "suggested");
+        try
+        {
+            for (var round = 0; round < 10; round++)
+            {
+                var wanted = new[] { "suggested", "planned", "done" }.Where(next => next != status).ToArray();
+                var tries = await Task.WhenAll(Change(one, wanted[0]), Change(other, wanted[1]));
+                status = Assert.Single(tries.OfType<string>());
+                Assert.Equal(status, Assert.Single((await Store().GetAsync(default)).Ideas).Status);
+            }
+        }
+        finally { await done.CancelAsync(); }
+        await screen;
+
+        Task<string?> Change(RadarStore store, string next) => Task.Run(async () =>
+        {
+            try { return await store.SetStatusAsync("clipes", "ideia", new(status, next), default); }
+            catch (RadarConflictException) { return null; }
+        });
+    }
+
     private RadarResearch Research(string mode) => new("clipforge.radar-research", 1, Guid.NewGuid(), mode, date,
         "BR", "pt-BR", "Recorte", "Resumo para teste",
         [new RadarEvidence("busca", "youtube", "https://www.youtube.com/results?search_query=clipforge",
