@@ -86,6 +86,15 @@ public sealed class TimelineServiceTests
         Assert.Equal(historical.AbsolutePath, (await fixture.Timeline.ReadVideoAsync(id, outputId, Ct)).AbsolutePath);
     }
 
+    [Theory, AsksAgain(JobKinds.NarrativeRender)]
+    public async Task A_video_that_was_given_up_can_be_asked_again(string kind)
+    {
+        using var fixture = new TimelineSandbox();
+        var id = await fixture.SeedAsync();
+        var revision = await fixture.Timeline.CreateRevisionAsync(id, new(null, (await fixture.Timeline.GetTemplateAsync(id, Ct)).Document), "create", Ct);
+        await JobTestSupport.AskAgainAsync(kind, fixture.Factory, async () => (await fixture.Timeline.EnqueueAsync(id, new(revision.Id, "final"), Guid.NewGuid().ToString(), Ct)).Id);
+    }
+
     [Fact]
     public async Task Existing_music_is_readable_but_cannot_be_selected_in_new_revisions()
     {
@@ -142,6 +151,7 @@ public sealed class TimelineServiceTests
         private readonly DirectoryInfo root = Directory.CreateTempSubdirectory("clipforge-timeline-test-");
         private readonly AppPaths paths;
         private readonly TestDatabase factory;
+        public IDbContextFactory<ClipForge.Api.Data.AppDbContext> Factory => factory;
         private readonly Probe probe = new();
 
         public TimelineSandbox()

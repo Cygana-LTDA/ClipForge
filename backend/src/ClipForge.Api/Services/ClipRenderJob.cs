@@ -15,7 +15,7 @@ public sealed class ClipRenderJob(AppPaths paths, MediaService media, RenderVali
         ProjectsAsync = RecordedJobProjects.Find,
     };
 
-    /// <summary>A cut that was edited again belongs to its newer job, and keeps the status of that one.</summary>
+    /// <summary>A cut that was edited or asked again belongs to its newer job, and keeps the status of that one.</summary>
     private static async Task MarkEndedAsync(AppDbContext db, Job job, string status, string error, CancellationToken ct)
     {
         if (job.ClipId is not { } clipId) return;
@@ -23,6 +23,7 @@ public sealed class ClipRenderJob(AppPaths paths, MediaService media, RenderVali
         // The render has held this row since it began, and an edit may have been saved meanwhile.
         if (clip is not null) await db.Entry(clip).ReloadAsync(ct);
         if (clip is null || db.Entry(clip).State == EntityState.Detached || clip.CurrentEditRevisionId != job.EditRevisionId) return;
+        if (await db.Jobs.Where(JobRequests.Serves).AnyAsync(other => other.Id != job.Id && other.ClipId == clipId && other.Kind == JobKinds.Render && other.EditRevisionId == job.EditRevisionId, ct)) return;
         if (status == JobStatus.Failed) (clip.Status, clip.ErrorMessage) = ("failed", error);
         else MarkCancelled(clip);
     }
@@ -42,7 +43,20 @@ public sealed class ClipRenderJob(AppPaths paths, MediaService media, RenderVali
         stuck.ForEach(MarkCancelled);
     }
 
+    /// <summary>The files of a render are of its job: one that was given up may still be closing its own while the next one of the same cut begins.</summary>
     private async Task RunAsync(AppDbContext db, Job job, CancellationToken ct)
+    {
+        var folder = Path.Combine(paths.Clip(job.ClipId ?? throw new InvalidOperationException(NotFoundSentences.NoClip)), job.Id.ToString("N"));
+        Directory.CreateDirectory(folder);
+        try { await RenderAsync(db, job, folder, ct); }
+        finally
+        {
+            try { Directory.Delete(folder, true); }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { logger.LogWarning(error, "Não foi possível limpar a pasta do render {JobId}", job.Id); }
+        }
+    }
+
+    private async Task RenderAsync(AppDbContext db, Job job, string folder, CancellationToken ct)
     {
         var clip = await db.Clips.Include(c => c.Project).FirstOrDefaultAsync(c => c.Id == job.ClipId, ct) ?? throw new InvalidOperationException(NotFoundSentences.NoClip);
         clip.Status = "rendering"; clip.ErrorMessage = null; await db.SaveChangesAsync(ct);
@@ -52,10 +66,6 @@ public sealed class ClipRenderJob(AppPaths paths, MediaService media, RenderVali
             : null;
         var edit = editRevision is null ? null : EditRevisionService.Parse(editRevision);
         if (edit is not null) EditRevisionService.Validate(edit, clip.Project.DurationSeconds);
-        var folder = editRevision is null
-            ? paths.Clip(clip.Id)
-            : Path.Combine(paths.Clip(clip.Id), "revisions", editRevision.Id.ToString("N"));
-        Directory.CreateDirectory(folder);
         var temporaryOutput = Path.Combine(folder, "rendering.mp4");
         var output = paths.ClipOutput(clip.Project.Name, clip.SequenceNumber, clip.Title);
         var start = edit?.StartSeconds ?? clip.StartSeconds;
@@ -106,7 +116,6 @@ public sealed class ClipRenderJob(AppPaths paths, MediaService media, RenderVali
         }
         else
         {
-            File.Delete(temporaryOutput);
             var currentRenderPending = await db.Jobs.AsNoTracking().AnyAsync(item =>
                 item.Id != job.Id && item.ClipId == clip.Id && item.Kind == JobKinds.Render &&
                 item.EditRevisionId == clip.CurrentEditRevisionId &&

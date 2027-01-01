@@ -43,7 +43,9 @@ public sealed class DownloadImportCoordinator(
             {
                 var active = await db.Jobs.FirstOrDefaultAsync(j => j.ProjectId == existing.Id && j.Kind == JobKinds.Download &&
                     (j.Status == JobStatus.Queued || j.Status == JobStatus.Running), ct);
-                if (active is not null) return new(active, false);
+                // The one that stops takes its project with it, and the video file is the same for both.
+                if (active is not null) return active.StillServes() ? new(active, false)
+                    : throw new InvalidOperationException("O download anterior deste link ainda está parando. Espere alguns segundos e peça de novo.");
                 if (File.Exists(existing.SourcePath))
                 {
                     var jobs = await db.Jobs.Where(j => j.ProjectId == existing.Id && j.Kind == JobKinds.Download).ToListAsync(ct);
@@ -103,8 +105,9 @@ public sealed class DownloadImportCoordinator(
         try
         {
             await using var db = await factory.CreateDbContextAsync(ct);
-            var reusable = await db.Jobs.AsNoTracking().Where(job => job.Kind == JobKinds.DownloadAudio &&
-                (job.Status == JobStatus.Queued || job.Status == JobStatus.Running || job.Status == JobStatus.Completed)).ToListAsync(ct);
+            var reusable = (await db.Jobs.AsNoTracking().Where(job => job.Kind == JobKinds.DownloadAudio &&
+                (job.Status == JobStatus.Queued || job.Status == JobStatus.Running || job.Status == JobStatus.Completed)).ToListAsync(ct))
+                .Where(job => job.Status == JobStatus.Completed || job.StillServes());
             foreach (var existing in reusable.OrderByDescending(job => job.CreatedAt))
             {
                 if (existing.Status == JobStatus.Completed && !File.Exists(AudioDownloadPayload.OutputPath(paths, existing.Id))) continue;

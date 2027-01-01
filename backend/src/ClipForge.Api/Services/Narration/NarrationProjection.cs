@@ -64,6 +64,10 @@ public sealed partial class NarrationService
             jobs.OrderByDescending(row => row.Job.CreatedAt).ThenBy(row => row.JobId).Select(JobDetail).ToArray(), capabilities, blockers, audit);
     }
 
+    /// <summary>A generation that still serves who asks for another: one that was given up only takes the time of stopping.</summary>
+    private static Task<bool> IsGeneratingAsync(AppDbContext db, Guid id, CancellationToken ct) =>
+        db.Jobs.Where(JobRequests.Serves).AnyAsync(job => db.Set<NarrationWork>().Any(row => row.JobId == job.Id && row.ProductionProjectId == id), ct);
+
     private static Task<bool> HasActiveJobAsync(AppDbContext db, Guid id, CancellationToken ct) =>
         db.Set<NarrationWork>().AnyAsync(row => row.ProductionProjectId == id
             && (row.Job.Status == JobStatus.Queued || row.Job.Status == JobStatus.Running), ct);

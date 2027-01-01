@@ -86,6 +86,26 @@ public sealed class DownloadBatchServiceTests
         await worker.StopAsync(default);
     }
 
+    /// <summary>The MP3 has a folder of its own. The video and the reference would write the same file as the one that stops.</summary>
+    [Theory, AsksAgain(JobKinds.Download, JobKinds.DownloadAudio, JobKinds.DownloadReference)]
+    public async Task A_download_that_was_given_up_can_be_asked_again(string kind)
+    {
+        await using var fixture = Fixture.Create();
+        var imports = fixture.Imports();
+        var references = fixture.References(fixture.Radar());
+        var request = new RadarReferenceRequest(Guid.NewGuid(), [new("direct", "audio", true, "Licença aberta")]);
+        var run = kind == JobKinds.DownloadReference ? await ImportReferenceAsync(fixture) : Guid.Empty;
+        var asked = false;
+        await JobTestSupport.AskAgainAsync(kind, fixture.Factory, async () =>
+        {
+            if (kind == JobKinds.Download) return (await imports.CreateAsync(YoutubeUrl, "best", "Licença aberta", null, default)).Job.Id;
+            if (kind == JobKinds.DownloadAudio) return (await imports.CreateAudioAsync(YoutubeUrl, "Licença aberta", null, default)).Id;
+            var batch = asked ? await references.RetryAsync(run, request.Id, 0, default) : await references.CreateAsync(run, request, default);
+            asked = true;
+            return batch!.Items[0].Job!.Id;
+        }, stopping: kind == JobKinds.DownloadAudio ? null : "ainda está parando");
+    }
+
     [Fact]
     public async Task An_interval_is_its_own_source_and_asks_only_for_that_part()
     {
@@ -115,17 +135,8 @@ public sealed class DownloadBatchServiceTests
     {
         await using var fixture = Fixture.Create();
         var radar = fixture.Radar();
-        var now = DateTimeOffset.UtcNow;
-        var observed = new RadarEvidence("direct", "youtube", YoutubeUrl, "7d", now.AddMinutes(-1), "Vídeo de referência",
-            "observed", "Abertura com pergunta nos primeiros segundos.");
-        var run = new RadarResearch("clipforge.radar-research", 1, Guid.NewGuid(), "clipes", now, "BR", "pt-BR", "Aberturas de vídeos",
-            "Amostra editorial", [observed, observed with { Id = "search", Url = "https://www.youtube.com/results?search_query=video" },
-            observed with { Id = "blocked", Url = "https://www.youtube.com/watch?v=BBBBBBBBBBB", Status = "blocked", Observed = null, Limitation = "Indisponível" }],
-            [new RadarIdea("ideia", "Perguntas", ["direct"], "Público", "Teste", "Ideia de corte", "Gancho", "Reels",
-                "low", "today", new RadarScore(25, 20, 15, 10, 5), "Exemplo editorial")], []);
-        var original = JsonSerializer.SerializeToUtf8Bytes(run, RadarContract.Json);
+        var (run, original) = Research();
         await radar.ImportAsync(original, false, default);
-
         var service = fixture.References(radar);
         var before = await service.GetAsync(run.Id, default);
         Assert.Equal("direct", Assert.Single(before!.Sources).Id);
@@ -158,6 +169,27 @@ public sealed class DownloadBatchServiceTests
         Assert.Equal(job.Id, Assert.Single(result.Items).Job!.Id);
     }
 
+    private static async Task<Guid> ImportReferenceAsync(Fixture fixture)
+    {
+        var (run, bytes) = Research();
+        await fixture.Radar().ImportAsync(bytes, false, default);
+        return run.Id;
+    }
+
+    /// <summary>A research with one direct link of a video, one search and one link that could not be seen.</summary>
+    private static (RadarResearch Run, byte[] Bytes) Research()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var observed = new RadarEvidence("direct", "youtube", YoutubeUrl, "7d", now.AddMinutes(-1), "Vídeo de referência",
+            "observed", "Abertura com pergunta nos primeiros segundos.");
+        var run = new RadarResearch("clipforge.radar-research", 1, Guid.NewGuid(), "clipes", now, "BR", "pt-BR", "Aberturas de vídeos",
+            "Amostra editorial", [observed, observed with { Id = "search", Url = "https://www.youtube.com/results?search_query=video" },
+            observed with { Id = "blocked", Url = "https://www.youtube.com/watch?v=BBBBBBBBBBB", Status = "blocked", Observed = null, Limitation = "Indisponível" }],
+            [new RadarIdea("ideia", "Perguntas", ["direct"], "Público", "Teste", "Ideia de corte", "Gancho", "Reels",
+                "low", "today", new RadarScore(25, 20, 15, 10, 5), "Exemplo editorial")], []);
+        return (run, JsonSerializer.SerializeToUtf8Bytes(run, RadarContract.Json));
+    }
+
     private static async Task<DownloadBatchDto> EventuallyAsync(DownloadBatchService service, Guid id, Func<DownloadBatchDto, bool> condition)
     {
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
@@ -178,6 +210,7 @@ public sealed class DownloadBatchServiceTests
 
         public static Fixture Create() => new(Directory.CreateTempSubdirectory("clipforge-batch-tests-").FullName);
 
+        public IDbContextFactory<AppDbContext> Factory => database;
         public AppDbContext Database() => database.CreateDbContext();
 
         public RadarStore Radar() => new(new AppPaths(Path.Combine(root, "data")), TimeProvider.System);

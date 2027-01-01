@@ -118,6 +118,15 @@ public sealed partial class SequenceReviewTests
         await Assert.ThrowsAsync<SequenceConflictException>(() => pieces.KeepAsync(project, new(Guid.NewGuid(), null, null), default));
     }
 
+    /// <summary>Nothing else of the project runs while its source is copied, not even the one that stops.</summary>
+    [Theory, AsksAgain(JobKinds.SourcePieces)]
+    public async Task ACopyOfTheSourceThatWasGivenUpCanBeAskedAgain(string kind)
+    {
+        var (project, _, factory, paths, _) = await SetupAsync(false);
+        var pieces = Pieces(factory, paths);
+        await JobTestSupport.AskAgainAsync(kind, factory, async () => (await pieces.KeepAsync(project, new(Guid.NewGuid(), null, [new(0, 1)]), default)).Retention!.JobId, stopping: "Espere terminar");
+    }
+
     [Fact]
     public async Task AFileOfTheUserBecomesOneProjectWithoutBeingCopiedAndSurvivesItsDeletion()
     {

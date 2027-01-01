@@ -89,7 +89,7 @@ public sealed partial class TimelineService(IDbContextFactory<AppDbContext> dbFa
             {
                 await CurrentRenderRequestAsync(db, id, input, token);
                 var existing = await db.Set<TimelineWork>().AsNoTracking().Where(row => row.RevisionId == input.RevisionId && row.Mode == input.Mode
-                    && (row.OutputId != null || row.Job.Status == JobStatus.Queued || row.Job.Status == JobStatus.Running))
+                    && (row.OutputId != null || db.Jobs.Where(JobRequests.Serves).Any(job => job.Id == row.JobId)))
                     .Select(row => (Guid?)row.JobId).SingleOrDefaultAsync(token);
                 if (existing is { } jobId)
                     return new ReceiptTarget(RevisionId: input.RevisionId, JobId: jobId);

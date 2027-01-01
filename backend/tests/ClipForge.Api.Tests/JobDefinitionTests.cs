@@ -81,6 +81,14 @@ public sealed partial class JobDefinitionTests : IClassFixture<AnimationLintQueu
             JobTestSupport.All.Where(job => job.ProjectsAsync == JobProjects.None).Select(job => job.Kind).Order(StringComparer.Ordinal));
     }
 
+    [Fact]
+    public void Every_kind_that_runs_has_its_test_of_being_given_up_and_asked_again()
+    {
+        var proved = typeof(JobDefinitionTests).Assembly.GetTypes().SelectMany(type => type.GetMethods()).SelectMany(test => test.GetCustomAttribute<AsksAgainAttribute>()?.Kinds ?? []);
+        // The transcription of a voice test is asked by the test itself when it ends: who wants another asks for the test again.
+        Assert.Equal(JobTestSupport.All.Where(job => job.Retired is null).Select(job => job.Kind).Order(StringComparer.Ordinal), proved.Append(JobKinds.NarrationTestTranscribe).Order(StringComparer.Ordinal));
+    }
+
     /// <summary>A kind that the queue never heard of, with everything a description can say; and one that nobody described.</summary>
     [Fact]
     public async Task A_new_kind_only_needs_its_description()

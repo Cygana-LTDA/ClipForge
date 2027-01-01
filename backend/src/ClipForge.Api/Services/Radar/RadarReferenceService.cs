@@ -81,13 +81,17 @@ public sealed class RadarReferenceService(RadarStore radar, AppPaths paths, IDbC
             if (saved is null || index < 0 || index >= saved.Items.Length) return null;
             var item = saved.Items[index];
             await using var db = await factory.CreateDbContextAsync(ct);
-            var status = await db.Jobs.Where(job => job.Id == item.JobId).Select(job => job.Status).SingleOrDefaultAsync(ct);
+            var job = await db.Jobs.AsNoTracking().SingleOrDefaultAsync(job => job.Id == item.JobId, ct);
+            var status = job?.Status;
             if (status is JobStatus.Failed or JobStatus.Cancelled)
             {
                 EnsureFreeSpace();
                 saved.Items[index] = item with { JobId = Guid.NewGuid() };
                 await SaveManifestAsync(saved, ct);
             }
+            // Both would write the same file of the batch.
+            else if (status == JobStatus.Running && !job!.StillServes())
+                throw new RadarConflictException("O download anterior desta referência ainda está parando. Espere alguns segundos e peça de novo.");
             else if (status is not null && status is not (JobStatus.Queued or JobStatus.Running))
                 throw new RadarConflictException("Só é possível repetir referências que falharam ou foram canceladas.");
             await EnsureJobsAsync(saved, ct);
