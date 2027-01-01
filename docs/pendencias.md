@@ -325,7 +325,7 @@ da Edição; juntar as cores das marcas numa pasta só (usuário, 24/12); e igua
 
 316. **Medição do Blender fora da regra.** `scene3d/bench` chama o `blender.exe` direto, e o `AGENTS.md` só aceita pelo `scene3d.render`. Escrever a exceção
     ou mudar a medição.
-317. **Guardador repetido na produção narrativa.** `MutateAsync` aparece em vários serviços (roteiro, pesquisa, plano, linha do tempo). Mexe em transação do
+317. **Guardador repetido na produção narrativa.** `MutateAsync` aparece em sete serviços (roteiro, pesquisa, plano, linha do tempo e outros), e a regra do `Idempotency-Key`, em 19 arquivos. Mexe em transação do
     banco e nenhum defeito foi achado: juntar só quando alguém for trabalhar ali.
 242. **Pastas da tela: o que sobrou.** Os arquivos já estão em pastas por assunto (`docs/index.html#tela-pastas`).
     - Os testes da tela continuam todos numa pasta só, porque o mapa de testes cita sete deles pelo caminho. (`frontend/tests`, `scripts/suite_map.py`)
@@ -369,6 +369,69 @@ O porquê de cada um: <https://claude.ai/artifact/W4UuVFbWg7QJpqXeCizvLk>.
     - Depois que o original é liberado, o envio repetido é comparado só pelo nome do arquivo.
 326. **O carrossel só tem três letras** (Arial, Exo 2 e Urbanist), nenhuma com serifa ou arredondada, e a área segura do quadrado não está definida. Apareceu em
     01/01/2027, na prova das Skills, com um escritório de advocacia e um canal infantil. (`MotionDocument.cs`: `FontFamilies`)
+
+## Remendos: trocar pela solução da causa
+
+Levantamento de 01/01/2027, a pedido do usuário («Talvez tenhae ses tipos de remendo pelo sistema»): 51 suspeitos lidos no código e no histórico, 35 descartados, 7 que já
+estavam aqui e estes nove, do mais caro ao mais barato. A lista inteira, com o que parecia remendo e está certo, fica só nesta máquina, em `artifacts/remendos-2027-01/remendos.md`.
+Resolvem-se juntos: 329, 335 e 336 (a recusa passa a levar código); 331 e 333 (o trabalho diz o seu estado, com uma mudança só no banco). O 330 é a mesma ideia na fila, em entrega separada.
+
+328. **O mapa dos testes é uma lista à mão do que o programa já sabe calcular.** Quem muda um arquivo precisa dizer, à mão, que testes ele chama. Ao
+    lado há testes que calculam a mesma lista lendo o código, e só servem para reprovar quem esqueceu de copiar. Custou 70 mudanças no mapa em seis
+    dias (26/12 a 01/01), 44 delas de trabalho de outro assunto (a divisão é pelo título do commit), 18 consertos, e outras 24 mudanças antes, quando
+    ele morava no `run_tests.py`. Um agente espera o outro por causa dele. Fazer: o rodador faz a conta, e o mapa guarda só o que é decisão (o que
+    chamar sempre, o que ficou de fora por medida). Começar pela API: a conta leva menos de um segundo e já cobre as oito pastas de hoje sem faltar
+    nenhum teste. Outras oito pastas, que hoje chamam os 806 testes, chamariam de 43 a 159, mais os de sempre. Depois: som, anúncio e rodador. Risco
+    médio: um teste que ninguém chama passa em silêncio, então rodar a conta e a lista lado a lado antes de trocar. Completa a 231, a 241 e a 242.
+    (`scripts/suite_map.py`: `API_FOLDERS`, `API_ROUTES_READERS`, `AUDIO_TESTS`, `AD_SUBJECTS`, `AD_BUILD_FILES`, `RUNNER_PARTS`; a conta:
+    `scripts/tests/test_api_folders.py`, `test_suite_map.py`, `test_ad_subjects.py`, `test_testrunner_parts.py`)
+329. **A tela da Edição traduz a mensagem do servidor procurando palavras nela.** O servidor recusa com uma frase para programas, e a tela tem 62
+    padrões de texto para adivinhar qual recusa foi. Na Cor isso já foi trocado por código e dados em 26/12 (`48f6c580`); três dias depois o mesmo
+    jeito voltou para o resto da Edição (`bf263330`), com dois consertos no mesmo dia, porque a troca escondia defeito do arquivo da pessoa. O teste
+    que protege isso lê o código do servidor e precisou de um remendo hoje, para pular a descrição das rotas. Fazer: levar para o resto da Edição o
+    que a Cor já usa (`EditRefusal`: código e valores junto da recusa), por assunto, e apagar cada padrão que ficar sem uso. Mensagem sem código
+    continua passando como veio. Grande, mas em partes; risco baixo. (`plainReason.ts`, `plainReason.test.ts`, `EditRefusal.cs`, `Core/Editing`,
+    `Services/Editing`)
+330. **O motivo da espera na fila é descoberto lendo a frase.** A fila sabe se falta memória, processador ou a vez. Ela escreve uma frase, e três
+    lugares leem a frase de volta: a fila em Python, a fila em C# e a tela. Cada palavra mudada na frase pode calar os três. Custou quatro mudanças no
+    leitor da tela, uma delas conserto (dizia «em uso» do que só estava reservado). E já ficou para trás: «um trabalho com a máquina inteira» existe
+    na fila, e a tela não o conhece, então diz só «Esperando a vez». Fazer: a fila guarda o motivo como dado (código e números) ao lado da frase, num
+    campo novo que a versão antiga ignora. Tamanho médio; risco médio, porque a fila está viva e é de todos. (`scheduler/scheduler.py`: `WAIT_KEYS`;
+    `MachineScheduler.cs`: `WaitKeys`; `JobWaitReasons.cs`: `Friendly`)
+331. **O estado do corte é uma cópia do estado do trabalho.** Cada corte guarda o seu «na fila», «gerando» e «pronto», e alguém tem de lembrar de
+    copiar. Três consertos: corte cancelado preso na fila para sempre (`f1c9ceb7`), cancelar um render antigo mudava o corte novo (`b3d3599f`), pedir
+    de novo (`6e566daa`), e uma limpeza na abertura só para soltar os presos. As palavras também diferem: a lista de projetos procura «running», que
+    corte nenhum tem (o dele é «rendering»), e desde 05/12 não diz «Renderizando» durante o render, só na fila. Fazer: o estado sai do último trabalho
+    daquele corte; o corte guarda só o vídeo que tem. Antes disso, o conserto da palavra é de uma linha. Médio; risco médio, por causa dos bancos
+    antigos. (`ClipRenderJob.cs`, `ClipProductionService.cs`, `EditRevisionService.cs`, `ProjectLibrary.tsx`)
+332. **Trocar um arquivo pequeno sem ninguém ler pela metade tem dezenas de cópias.** O Windows recusa a troca enquanto alguém lê. Uma cópia boa
+    espera e tenta de novo; achei 6 que esperam e 47 trocas que não esperam (contagem por programa; li 8: 7 sem espera e a da Cor protegida por uma
+    vez própria; nem todas têm leitor ao mesmo tempo). O mesmo defeito foi consertado de novo em lugares diferentes: cinco consertos, entre eles a
+    volta sem fim na pasta sem permissão, no anúncio em 27/12 e na fila e na voz em 28/12. Hoje três desses arquivos foram mexidos (Radar, referências
+    e lotes de download) e seguiram com a cópia sem espera. Fazer: C# usa `JsonFile` e Python usa `media/safe_write.py`; o conferidor de ligações
+    recusa uma troca nova fora deles. A fila e a narração ficam com a sua, por serem separadas. Médio, em partes; risco baixo. Ajuda a 324.
+    (`JsonFile.cs`, `media/safe_write.py`, `RadarStore.cs`, `RadarReferenceService.cs`, `DownloadBatchService.cs`, `YtDlpHealth.cs`,
+    `scene3d/render/pipeline.py`, `scripts/testrunner/`)
+333. **«Foi cancelado e está parando» só existe como uma frase.** O trabalho cancelado continua «em andamento» até o programa dele fechar. O único
+    sinal é a mensagem ser igual a «Cancelamento solicitado.». Por isso a API compara a frase, a narração adivinha pelo botão de gerar, e as outras
+    telas não sabem. Custou hoje três commits e 26 arquivos só no primeiro. Pela leitura, se o programa for derrubado nesse meio-tempo, a abertura
+    seguinte troca a frase e roda de novo o que a pessoa cancelou (concluído, não testado). Fazer: gravar a hora do pedido de cancelar no trabalho,
+    devolver isso na API, cancelar na abertura o que já estava pedido, e a tela mostrar «Cancelando» em todo lugar. Médio: uma coluna nova no banco,
+    com a cópia de segurança de sempre. Risco baixo a médio. (`JobQueue.cs`, `JobRequests.cs`, `Entities.cs`: `Job`, `JobDto`;
+    `ProductionNarrationPanel.tsx`: `stopping`)
+334. **A lista dos programas de vídeo que acompanham o aplicativo é escrita à mão em três lugares.** O detector de rosto e o recorte da pessoa são
+    copiados arquivo por arquivo. A mesma lista está no projeto, no código e no mapa dos testes. Custou oito mudanças desde 23/12 e um defeito: o
+    detector da versão publicada parou porque faltou um arquivo (`0f2233f0`). Fazer: copiar a pasta inteira e ler os nomes dela; só o que entra na
+    identidade do resultado guardado fica escolhido. Pequeno; risco baixo (um resultado guardado pode ser refeito uma vez). (`ClipForge.Api.csproj`,
+    `SequencePerson.cs`: `Files`, `SequenceReframingRenderer.cs`: `DetectorFiles`, `suite_map.py`: `PERSON_FILES`)
+335. **O código do «não existe» sai da frase.** Seis frases, de cerca de quarenta, viram código por comparação de texto; as outras levam o código da
+    rota. A frase estava copiada em 23 arquivos, e juntar custou 42 arquivos hoje. Nenhuma tela usa esses seis códigos ainda, então o dano de não
+    fazer nada é pequeno. Juntar as frases foi melhora de verdade, mas a causa ficou: o aviso de «não existe» não carrega o código. Fazer: uma exceção
+    com código, lançada por quem procurou. Inclui o caso igual do corpo que não é JSON (`ApiPipeline.cs`, `NeedsJson`). Pequeno a médio; risco baixo.
+    Completa a linha da 325 sobre `sequence_item_not_found`. (`NotFoundSentences.cs`, `ApiError.cs`: `Missing`)
+336. **O motivo de a música do anúncio não ficar pronta é reconhecido por três pedaços de frase.** O resto do anúncio já usa código. Nenhum defeito
+    achado. Fazer: o trabalho guarda o código da falha. Pequeno, risco baixo. O mesmo jeito aparece uma vez na base de voz («formato desconhecido»).
+    (`plainAdReason.ts`: `plainAdFailure`; `VerticalAdMusicService.cs`; `voicebase/coverage.py`: `validate`)
 
 ## Melhorias pedidas pelos agentes
 
