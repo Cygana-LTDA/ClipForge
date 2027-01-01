@@ -244,7 +244,12 @@ RUNNER_TESTS = sorted({name for tests in RUNNER_PARTS.values() for name in tests
 
 # Folders of the API that few others use, and the tests a change there can break, by class or by name: the ones that name a type of the folder, or of a file that uses
 # it (test_api_folders.py counts them again and fails when one is missing). Any other folder runs the whole suite, and --full runs it for all of them.
-API_ALWAYS = ("ClipForgeServicesTests", "RouteRecordTests", "JobDefinitionTests", "BoundaryTests", "ApiPipelineTests")
+# What holds for every folder goes with all of them, and only that: how the queue runs a kind, and the tests of the readers themselves (RouteRecord, ModuleBoundary), which no
+# folder can break, run with the whole suite.
+API_ALWAYS = ("ClipForgeServicesTests", "The_routes_and_the_shape_of_what_they_take", "Every_kind_that_somebody_schedules", "Each_kind_keeps_its_lane",
+              "AudioBoundaryTests", "BaseBoundaryTests", "ColorBoundaryTests", "ApiPipelineTests")
+# Who reads Fixtures/api-routes.txt, the record of the routes (test_suite_map.py counts them).
+API_ROUTES_READERS = ("RouteRecordTests", "RouteListTests", "ApiPipelineTests")
 API_FOLDERS = {
     "Narration": ("NarrationServiceTests", "NarrationWorkerGpuTests", "MachineSchedulerProtocolTests", "MachineSchedulerHeavyWorkGateTests", "MachineSchedulerJobQueueTests", "TimelineServiceTests",
                   "AnimationAssetTests", "AnimationAudioEndToEndTests", "AnimationAudioMixerTests", "AnimationEndToEndTests", "AnimationExchangeTests", "AnimationLintEndToEndTests",
@@ -275,8 +280,10 @@ CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
     (r"backend/src/ClipForge\.Api/Services/Scriptwriting/EnglishScriptValidation\.cs$", {"animation-composer": ["test_narrative_file.py"]}),
     (r"backend/tests/ClipForge\.Core\.Tests/", {"core": None}),
     (r"backend/tests/Shared/", {"core": None, "api": None}),
-    (r"backend/tests/ClipForge\.Api\.Tests/", {"api": None}),
-    (r"backend/tests/ClipForge\.Api\.Tests/Fixtures/api-routes\.txt$", {"scripts": ["test_docs_index.py"]}),     # the addresses that the reference cites
+    (r"backend/tests/ClipForge\.Api\.Tests/(?!Fixtures/api-routes\.txt$)", {"api": None}),
+    # it changes with every word of a route, and only these read it; the reference cites the addresses of it
+    (r"backend/tests/ClipForge\.Api\.Tests/Fixtures/api-routes\.txt$",
+     {"api": ["--filter", "|".join(f"FullyQualifiedName~{name}" for name in API_ROUTES_READERS)], "scripts": ["test_docs_index.py"]}),
     (r"(ClipForge\.slnx|Directory\.[^/]*\.props)$", {"core": None, "api": None}),
     (r"frontend/", {"frontend": None}),
     (r"animation/render/", {"animation-render": None}),

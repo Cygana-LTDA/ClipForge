@@ -24,4 +24,34 @@ internal static class ApiError
         {
             More = more is null ? null : JsonSerializer.SerializeToElement(more, JsonSerializerOptions.Web).EnumerateObject().ToDictionary(field => field.Name, field => field.Value),
         }, statusCode: status);
+
+    /// <summary>400: the request was read and does not serve. The sentence says why.</summary>
+    internal static IResult Invalid(string error, string code = "invalid_request", object? more = null) => Result(StatusCodes.Status400BadRequest, code, error, more: more);
+
+    internal static IResult Conflict(string code, string error, object? more = null) => Result(StatusCodes.Status409Conflict, code, error, more: more);
+
+    internal static IResult NotFound(string code, string error) => Result(StatusCodes.Status404NotFound, code, error);
+
+    internal static IResult ProjectNotFound() => NotFound(Missing[NotFoundSentences.NoProject], NotFoundSentences.NoProject);
+
+    /// <summary>
+    /// The services say what is missing only in the sentence. What many routes look for is told by it, so one address may say that the project is
+    /// missing or that the revision is; the rest has the code of the route that asks.
+    /// </summary>
+    internal static IResult NotFound(KeyNotFoundException error, string code, object? more = null) =>
+        Result(StatusCodes.Status404NotFound, Missing.GetValueOrDefault(error.Message, code), error.Message, more: more);
+
+    private static readonly Dictionary<string, string> Missing = new()
+    {
+        [NotFoundSentences.NoProject] = "project_not_found",
+        [NotFoundSentences.NoClip] = "clip_not_found",
+        [NotFoundSentences.NoCandidate] = "candidate_not_found",
+        [NotFoundSentences.NoComposition] = "composition_not_found",
+        [NotFoundSentences.NoSequenceRevision] = "sequence_revision_not_found",
+        [NotFoundSentences.NoSequenceReview] = "sequence_review_not_found",
+    };
+
+    /// <summary>Without a Content-Type, <c>ReadFromJsonAsync</c> fails as a defect of the API would. This is the answer of any route that gets the wrong one.</summary>
+    internal static HttpRequest RequireJson(HttpRequest request) => request.HasJsonContentType() ? request
+        : throw new BadHttpRequestException("Envie um objeto application/json.", StatusCodes.Status415UnsupportedMediaType);
 }

@@ -54,7 +54,8 @@ test('no message of the sequence in the code of the server brings the name of a 
   let read = 0
   const said: string[] = []
   for (const file of files) {
-    const code = readFileSync(file, 'utf8').replace(/^\s*\/\/.*$/gm, '')
+    // What a route says of itself is for agents (docs/index.html#api-descricao): no answer brings it to the screen.
+    const code = readFileSync(file, 'utf8').replace(/^\s*\/\/.*$/gm, '').replace(/\.WithSummary\("[^"\n]*"\)/g, '')
     // The pieces of one message are written one after the other, joined by «+». What is between braces is a value of the moment.
     for (const [whole] of code.matchAll(/\$?"(?:[^"\\\n]|\\.)*"(?:\s*\+\s*\$?"(?:[^"\\\n]|\\.)*")*/g)) {
       const message = [...whole.matchAll(/"((?:[^"\\\n]|\\.)*)"/g)].map(([, part]) => part.replace(/\{(?:[^{}]|\{[^{}]*\})*\}/g, '7')).join('')

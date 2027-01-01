@@ -1,4 +1,4 @@
-using ClipForge.Api.Services.Scheduling;
+using System.Reflection;
 
 namespace ClipForge.Api.Tests;
 
@@ -7,6 +7,7 @@ namespace ClipForge.Api.Tests;
 /// rest of the API is written here, as <see cref="ModuleBoundary"/> reads it: the list of folders in scripts/boundaries.json lets the base use the
 /// models, only because it takes a member with the name of a type for a link.
 /// </summary>
+[Collection(ModuleBoundary.Turn)]
 public sealed class BaseBoundaryTests
 {
     private const string Base = "Services/Base/";
@@ -27,6 +28,9 @@ public sealed class BaseBoundaryTests
         var rest = files.Where(file => !file.Name.StartsWith(Base)).ToList();
         Assert.True(common.Count > 5 && rest.Count > 10, "a pasta da base mudou de lugar: atualize este teste");
 
-        ModuleBoundary.Check(UsesOfTheRest, ModuleBoundary.Uses(common, ModuleBoundary.Types(rest), typeof(JobMemoryMeter).Assembly), nameof(UsesOfTheRest), "a base e o resto da API");
+        ModuleBoundary.Check(UsesOfTheRest, ModuleBoundary.Uses(common, ModuleBoundary.Types(rest), ModuleBoundary.ApiTypes), nameof(UsesOfTheRest), "a base e o resto da API");
+        var sentences = typeof(NotFoundSentences).GetFields(BindingFlags.Static | BindingFlags.NonPublic).Select(field => $"\"{field.GetRawConstantValue()}\"").ToArray();
+        Assert.True(sentences.Length >= 6, "as frases do 404 mudaram de lugar: atualize este teste");
+        Assert.Equal([Base + "NotFoundSentences.cs"], files.Where(file => sentences.Any(sentence => file.Text.Contains(sentence, StringComparison.Ordinal))).Select(file => file.Name));
     }
 }

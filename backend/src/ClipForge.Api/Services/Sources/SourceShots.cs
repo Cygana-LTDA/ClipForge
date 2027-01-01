@@ -29,7 +29,7 @@ public sealed class SourceShots(IDbContextFactory<AppDbContext> factory, IExtern
     {
         var shape = Aspect(aspect ??= "9:16");
         await using var db = await factory.CreateDbContextAsync(ct);
-        var project = await db.Projects.AsNoTracking().SingleOrDefaultAsync(row => row.Id == projectId, ct) ?? throw new KeyNotFoundException("Projeto não encontrado.");
+        var project = await db.Projects.AsNoTracking().SingleOrDefaultAsync(row => row.Id == projectId, ct) ?? throw new KeyNotFoundException(NotFoundSentences.NoProject);
         if (from < 0 || to > (decimal)project.DurationSeconds + .05m || to - from < .1m) throw new ArgumentException("from, to: use um intervalo dentro do vídeo, em segundos, com o fim depois do começo.");
         if (to - from > MaxSeconds) throw new ArgumentException($"from, to: o mapa de planos lê até {MaxSeconds} s por pedido. Divida o intervalo.");
         KeptSource.Of(project)?.Require(from, to);

@@ -17,18 +17,23 @@ internal static class VisualAssetEndpoints
     {
         var group = endpoints.MapGroup("/api/production-projects/{id:guid}/assets");
         group.MapGet("", (Guid id, VisualAssetService assets, CancellationToken ct) =>
-            ProductionEditorialHttp.ReadAsync(() => assets.GetAsync(id, ct)));
+            ProductionEditorialHttp.ReadAsync(() => assets.GetAsync(id, ct)))
+            .WithSummary("Lista as imagens e os vídeos da produção e o que cada cena usa.");
         group.MapGet("/credits", (Guid id, VisualAssetService assets, CancellationToken ct) =>
-            ProductionEditorialHttp.ReadAsync(() => assets.GetCreditsAsync(id, ct)));
+            ProductionEditorialHttp.ReadAsync(() => assets.GetCreditsAsync(id, ct)))
+            .WithSummary("Lista autoria, fonte e licença do que as cenas da produção usam.");
         group.MapGet("/{assetId:guid}/content", (Guid id, Guid assetId, VisualAssetService assets, CancellationToken ct) =>
             ProductionEditorialHttp.ReadAsync(() => assets.GetContentAsync(id, assetId, ct),
-                content => Results.File(content.AbsolutePath, content.ContentType, enableRangeProcessing: true)));
+                content => Results.File(content.AbsolutePath, content.ContentType, enableRangeProcessing: true)))
+            .WithSummary("Devolve um arquivo de imagem ou vídeo da produção.");
         group.MapPost("/imports/local", (Guid id, HttpRequest request, VisualAssetService assets, CancellationToken ct) =>
-            ProductionEditorialHttp.ReadAsync(() => ImportAsync(id, request, assets, ct)));
+            ProductionEditorialHttp.ReadAsync(() => ImportAsync(id, request, assets, ct)))
+            .WithSummary("Importa um arquivo de imagem ou vídeo para a produção, com fonte e licença. Não põe em cena nenhuma.");
         group.MapPost("/scenes/{sceneId:guid}/selection",
             (Guid id, Guid sceneId, HttpRequest request, VisualAssetService assets, CancellationToken ct) =>
                 ProductionEditorialHttp.WriteAsync<SelectVisualAssetInput, VisualSelectionMutation>(request,
                     (input, key) => assets.SelectAsync(id, sceneId, input, key, ct), ct))
+            .WithSummary("Grava a escolha de uma pessoa para a imagem de uma cena, ou tira a que está lá. Agente não deve chamar: peça a decisão à pessoa.")
             .Accepts<SelectVisualAssetInput>("application/json");
     }
 

@@ -31,7 +31,7 @@ public sealed class EditRevisionService(IDbContextFactory<AppDbContext> factory)
         var clip = await db.Clips.AsNoTracking().Include(item => item.Project)
             .Include(item => item.CurrentEditRevision)
             .FirstOrDefaultAsync(item => item.Id == clipId, ct)
-            ?? throw new KeyNotFoundException("Corte não encontrado.");
+            ?? throw new KeyNotFoundException(NotFoundSentences.NoClip);
         if (clip.CurrentEditRevision is not null)
             return ToDto(clip.CurrentEditRevision, true);
         var initial = await BuildDefaultDocumentAsync(clip, ct);
@@ -43,7 +43,7 @@ public sealed class EditRevisionService(IDbContextFactory<AppDbContext> factory)
         await using var db = await factory.CreateDbContextAsync(ct);
         var current = await db.Clips.AsNoTracking().Where(item => item.Id == clipId)
             .Select(item => new { Exists = true, item.CurrentEditRevisionId }).FirstOrDefaultAsync(ct);
-        if (current is null) throw new KeyNotFoundException("Corte não encontrado.");
+        if (current is null) throw new KeyNotFoundException(NotFoundSentences.NoClip);
         return (await db.EditRevisions.AsNoTracking().Where(item => item.ClipId == clipId)
                 .OrderBy(item => item.RevisionNumber).ToListAsync(ct))
             .Select(item => ToDto(item, item.Id == current.CurrentEditRevisionId)).ToArray();
@@ -61,7 +61,7 @@ public sealed class EditRevisionService(IDbContextFactory<AppDbContext> factory)
         {
             await using var db = await factory.CreateDbContextAsync(ct);
             var clip = await db.Clips.Include(item => item.Project).FirstOrDefaultAsync(item => item.Id == clipId, ct)
-                ?? throw new KeyNotFoundException("Corte não encontrado.");
+                ?? throw new KeyNotFoundException(NotFoundSentences.NoClip);
             if (clip.CurrentEditRevisionId != request.ExpectedCurrentRevisionId)
                 throw new InvalidOperationException("O documento de edição mudou. Recarregue antes de salvar uma nova revisão.");
             Validate(request.Document, clip.Project.DurationSeconds);
@@ -97,7 +97,7 @@ public sealed class EditRevisionService(IDbContextFactory<AppDbContext> factory)
         {
             await using var db = await factory.CreateDbContextAsync(ct);
             var clip = await db.Clips.FirstOrDefaultAsync(item => item.Id == clipId, ct)
-                ?? throw new KeyNotFoundException("Corte não encontrado.");
+                ?? throw new KeyNotFoundException(NotFoundSentences.NoClip);
             if (clip.CurrentEditRevisionId != request.ExpectedCurrentRevisionId)
                 throw new InvalidOperationException("A revisão atual mudou. Recarregue o histórico antes de desfazer ou refazer.");
             var revision = await db.EditRevisions.AsNoTracking()

@@ -209,5 +209,5 @@ public sealed class SourcePiecesService(IDbContextFactory<AppDbContext> factory,
             .OrderByDescending(row => row.ReleasedAt is not null).ThenByDescending(row => row.CreatedAt).FirstOrDefault();
 
     private static async Task<Project> ProjectAsync(AppDbContext db, Guid projectId, CancellationToken ct) =>
-        await db.Projects.AsNoTracking().SingleOrDefaultAsync(row => row.Id == projectId, ct) ?? throw new KeyNotFoundException("Projeto não encontrado.");
+        await db.Projects.AsNoTracking().SingleOrDefaultAsync(row => row.Id == projectId, ct) ?? throw new KeyNotFoundException(NotFoundSentences.NoProject);
 }

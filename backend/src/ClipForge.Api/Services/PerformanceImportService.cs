@@ -111,7 +111,7 @@ public sealed class PerformanceImportService(IDbContextFactory<AppDbContext> fac
     {
         await using var db = await factory.CreateDbContextAsync(ct);
         if (!await db.Clips.AsNoTracking().AnyAsync(item => item.Id == clipId, ct))
-            throw new KeyNotFoundException("Corte não encontrado.");
+            throw new KeyNotFoundException(NotFoundSentences.NoClip);
         var origin = await db.ClipCandidates.AsNoTracking().Include(item => item.AnalysisRun)
             .Where(item => item.PromotedClipId == clipId)
             .Select(item => new { CandidateId = (Guid?)item.Id, SkillVersion = item.AnalysisRun.PromptVersion })

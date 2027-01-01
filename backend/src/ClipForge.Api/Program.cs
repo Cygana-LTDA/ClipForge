@@ -65,9 +65,11 @@ public partial class Program
         app.UseApiErrors();
         app.UseLocalWritesOnly();
         app.UseCors();
-        if (app.Environment.IsDevelopment()) app.MapOpenApi();
+        // For the agents of this machine, the only ones it answers: every route with what it is for, at /openapi/v1.json.
+        app.MapOpenApi();
 
-        app.MapGet("/api/health", () => Results.Ok(new { status = "ok" }));
+        app.MapGet("/api/health", () => Results.Ok(new { status = "ok" }))
+            .WithSummary("Responde se a API está no ar. Não confere programas, banco nem fila.");
         app.MapProductionEndpoints();
         app.MapOpportunityEndpoints();
         app.MapVideoPlanEndpoints();

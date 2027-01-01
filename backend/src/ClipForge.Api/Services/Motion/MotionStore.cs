@@ -89,7 +89,7 @@ public sealed class MotionStore(AppPaths paths, IExternalProcessRunner processes
     }
 
     internal async Task<MotionProject> RequireProjectAsync(Guid id, CancellationToken ct) =>
-        await ReadAsync<MotionProject>(ProjectFile(id), ct) ?? throw new KeyNotFoundException("Composição não encontrada.");
+        await ReadAsync<MotionProject>(ProjectFile(id), ct) ?? throw new KeyNotFoundException(NotFoundSentences.NoComposition);
 
     internal async Task<MotionDocument> RequireRevisionAsync(Guid id, Guid revision, CancellationToken ct)
     {

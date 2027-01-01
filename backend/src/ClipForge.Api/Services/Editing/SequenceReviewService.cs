@@ -390,7 +390,7 @@ public sealed partial class SequenceReviewService(IDbContextFactory<AppDbContext
     private static async Task<SequenceReviewWork> FindAsync(AppDbContext db, Guid projectId, Guid revisionId, Guid jobId, CancellationToken ct) =>
         await db.SequenceReviewWorks.AsNoTracking().Include(w => w.Job)
             .SingleOrDefaultAsync(w => w.JobId == jobId && w.RevisionId == revisionId && w.Job.ProjectId == projectId, ct)
-        ?? throw new KeyNotFoundException("Pedido de revisão de mídia não encontrado.");
+        ?? throw new KeyNotFoundException(NotFoundSentences.NoSequenceReview);
 
     private static SequenceReviewJob Replay(SequenceReviewWork previous, string specJson) =>
         previous.SpecJson == specJson ? ToDto(previous) : throw new SequenceConflictException("Este requestId já pertence a outro pedido de mídia.");
