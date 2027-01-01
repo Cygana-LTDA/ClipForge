@@ -146,6 +146,25 @@ public sealed partial class SequenceReviewRenderer
         return await File.ReadAllBytesAsync(Path.Combine(work, "quadro.png"), ct);
     }
 
+    /// <summary>How many frames one FFmpeg call draws. Every distinct instant of the source is one more decoder open, so a
+    /// long list is drawn in batches to keep the memory of the machine bounded. Measured with 1080p (docs/index.html#api-montagem-clipe):
+    /// one frame peaks near 180 MiB, 4 near 500 MiB and 8 near 930 MiB, for little more speed.</summary>
+    internal const int StillBatch = 4;
+
+    /// <summary>Finished frames, in the given order, with the pixels <see cref="FinishedFrameAsync"/> gives one at a time.</summary>
+    internal async Task<byte[][]> FinishedFramesAsync(SequenceRenderPlan plan, IReadOnlyList<long> frames, string source, string work, CancellationToken ct)
+    {
+        var pictures = new List<byte[]>(frames.Count);
+        foreach (var batch in frames.Chunk(StillBatch))
+        {
+            var name = $"quadros-{pictures.Count}-";
+            await StillsAsync(plan, batch, source, work, name + "%03d.png", "null", ["-f", "image2", "-start_number", "0"], ct);
+            for (var index = 0; index < batch.Length; index++)
+                pictures.Add(await File.ReadAllBytesAsync(Path.Combine(work, FormattableString.Invariant($"{name}{index:D3}.png")), ct));
+        }
+        return pictures.ToArray();
+    }
+
     private static SequenceRenderPlan WithoutCaptions(SequenceRenderPlan plan) => plan with
     {
         Document = plan.Document with { Tracks = plan.Document.Tracks.Where(track => track.Kind != "captions").ToArray() }
@@ -247,10 +266,32 @@ public sealed partial class SequenceReviewService
             : ImageAsync(document, (plan, source, work, token) => renderer.FinishedFrameAsync(plan, frame, source, work, token),
                 "Não foi possível montar este quadro.", ct);
 
-    internal async Task<byte[]> ImageAsync(SequenceDocument document, Func<SequenceRenderPlan, string, string, CancellationToken, Task<byte[]>> read,
-        string failure, CancellationToken ct)
+    /// <summary>Frames one request may ask for: the answer carries them all at once.</summary>
+    internal const int MaxStills = 24;
+
+    internal static long[] StillFrames(string list)
     {
-        try { return await OverPictureAsync(document, read, ct); }
+        var parts = list.Split(',');
+        var frames = new long[parts.Length];
+        if (parts.Length > MaxStills || parts.Select((part, index) => long.TryParse(part, NumberStyles.None, CultureInfo.InvariantCulture, out frames[index]))
+            .Any(read => !read))
+            throw new ArgumentException($"frames: envie de 1 a {MaxStills} quadros separados por vírgula, como 0,45,90.");
+        return frames;
+    }
+
+    /// <summary>Several frames of a clip from one reading of the project and of its video.</summary>
+    internal Task<byte[][]> FinishedFramesAsync(SequenceDocument document, IReadOnlyList<long> frames, CancellationToken ct) =>
+        frames.Any(frame => frame < 0 || frame >= document.DurationFrames)
+            ? throw new ArgumentException($"frames: escolha quadros de 0 a {document.DurationFrames - 1}.")
+            : ImageAsync(document, (plan, source, work, token) => renderer.FinishedFramesAsync(plan, frames, source, work, token),
+                "Não foi possível montar estes quadros.", ct, StillDeadline + TimeSpan.FromSeconds(3) * frames.Count);
+
+    private static readonly TimeSpan StillDeadline = TimeSpan.FromSeconds(90);
+
+    internal async Task<T> ImageAsync<T>(SequenceDocument document, Func<SequenceRenderPlan, string, string, CancellationToken, Task<T>> read,
+        string failure, CancellationToken ct, TimeSpan? limit = null)
+    {
+        try { return await OverPictureAsync(document, read, ct, limit); }
         catch (Exception error) when (!ct.IsCancellationRequested && error is IOException or UnauthorizedAccessException or ProcessFailedException or OperationCanceledException)
         {
             logger.LogWarning(error, "Falha ao ler quadros da montagem do projeto {ProjectId}.", document.Source.ProjectId);
@@ -259,10 +300,11 @@ public sealed partial class SequenceReviewService
     }
 
     // The original is not hashed here: these pixels only advise, and a long file would take minutes.
-    private async Task<T> OverPictureAsync<T>(SequenceDocument document, Func<SequenceRenderPlan, string, string, CancellationToken, Task<T>> read, CancellationToken ct)
+    private async Task<T> OverPictureAsync<T>(SequenceDocument document, Func<SequenceRenderPlan, string, string, CancellationToken, Task<T>> read, CancellationToken ct,
+        TimeSpan? limit = null)
     {
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        deadline.CancelAfter(TimeSpan.FromSeconds(90));
+        deadline.CancelAfter(limit ?? StillDeadline);
         await contrastSlot.WaitAsync(deadline.Token);
         var work = Directory.CreateTempSubdirectory("clipforge-caption-contrast-").FullName;
         try

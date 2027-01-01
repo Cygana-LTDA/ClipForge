@@ -32,10 +32,32 @@ public sealed partial class SequenceReviewTests
         // A second montage replaces the content and leaves the first in the history.
         var next = await sequences.MontageAsync(project, Parse(Guid.NewGuid(), saved.Revision.Id), false, default);
         Assert.Equal(new[] { 2, 1 }, (await sequences.GetStateAsync(project, default)).History.Select(revision => revision.Number));
+        // Another clip saved meanwhile: a simulation of the old document still answers, and says what saving would meet.
+        var late = await sequences.MontageAsync(project, Parse(Guid.NewGuid(), null), true, default);
+        Assert.Equal((null, (Guid?)next.Revision!.Id), (late.Revision, late.Stale!.CurrentRevisionId));
+        Assert.Null(preview.Stale);
+        // Pictures of a document already saved are of that version, even after the sequence moved on.
+        Assert.Equal(JsonSerializer.Serialize(saved.Document), JsonSerializer.Serialize(await sequences.SavedMontageAsync(project, montage, default)));
         // It is an ordinary revision: every operation still works on it.
         var edited = await sequences.AssembleAsync(project, Batch(next.Revision!.Id, "Depois",
             new SetFade(next.Segments[0].SegmentIds[0], "audio", 1, 1)), false, default);
         Assert.Equal(3, edited.Revision!.Number);
+    }
+
+    [Fact]
+    public async Task ManyFramesInOnePassAreTheFramesOneAtATime()
+    {
+        var (project, _, factory, paths, sequences) = await SetupAsync(false);
+        var document = (await sequences.MontageAsync(project, Parse(Guid.NewGuid(), null), true, default)).Document;
+        var reviews = Service(factory, paths);
+        // Five frames cross the size of a batch, so FFmpeg runs twice; both layouts and the title are among them.
+        long[] frames = [0, 4, 8, 16, 20];
+        var together = await reviews.FinishedFramesAsync(document, frames, default);
+        Assert.Equal(frames.Length, together.Length);
+        foreach (var index in (int[])[1, 4])
+            Assert.Equal(await reviews.FinishedFrameAsync(document, frames[index], default), together[index]);
+        Assert.Equal([0L, 45], SequenceReviewService.StillFrames("0,45"));
+        Assert.Throws<ArgumentException>(() => SequenceReviewService.StillFrames(string.Join(',', Enumerable.Range(0, 25))));
     }
 
     [Theory]

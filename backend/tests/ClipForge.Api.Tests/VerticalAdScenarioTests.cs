@@ -138,7 +138,13 @@ public sealed class VerticalAdScenarioTests
     [InlineData("na fila atrás de 1 trabalho(s)", "Esperando a vez no computador: há 1 trabalho na frente.")]
     [InlineData("na fila atrás de 3 trabalho(s)", "Esperando a vez no computador: há 3 trabalhos na frente.")]
     [InlineData("medição pesada em curso (bench, desde 10:00): nenhum trabalho novo começa", "Esperando uma medição de desempenho terminar no computador.")]
-    [InlineData("RAM: 20,0 GB de 32,0 GB em uso, faltam 1,0 GB (limite 80%, este trabalho declara 2,0 GB)", "Esperando o computador ficar menos ocupado.")]
+    [InlineData("RAM: 20,0 GB de 32,0 GB em uso, faltam 1,0 GB (limite 80%, este trabalho declara 2,0 GB)",
+        "Esperando memória: 20,0 de 32,0 GB em uso, este trabalho pede 2,0 GB, e o limite da fila é 25,6 GB.")]
+    [InlineData("RAM: 13,3 GB de 15,1 GB em uso por outros programas, acima do limite de 85% (12,8 GB)",
+        "Esperando memória: 13,3 de 15,1 GB em uso, e o limite da fila é 12,8 GB.")]
+    [InlineData("CPU: 95% em uso por outros programas, acima do limite de 85%; VRAM: 7,0 GB de 8,0 GB reservados pelos trabalhos em curso (medidos: 2,0 GB), faltam 0,5 GB (limite 85%, este trabalho declara 0,3 GB)",
+        "Esperando processador: 95% em uso, e o limite da fila é 85%; memória de vídeo: 7,0 de 8,0 GB reservados por outros trabalhos, este trabalho pede 0,3 GB, e o limite da fila é 6,8 GB.")]
+    [InlineData("RAM: num formato novo", "Esperando o computador ficar menos ocupado.")]
     [InlineData("GPU ocupada por outro trabalho (uma vaga de GPU por máquina)", "Esperando outro trabalho terminar no computador.")]
     [InlineData("um motivo que ainda não existe", "Esperando a vez no computador.")]
     [InlineData(null, "Esperando a vez no computador.")]

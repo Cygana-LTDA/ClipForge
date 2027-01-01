@@ -1187,6 +1187,16 @@
   lê ClipMontage
   responde File
 
+/api/projects/{projectId:guid}/sequence/montage/preview/frames POST
+  endereço projectId: Guid
+  consulta frames: string
+  corpo input: JsonElement
+  aceita application/json JsonElement
+  até 262144 bytes
+  usa SequenceEndpoints.RunResultAsync
+  lê ClipMontage
+  responde Ok { frames: { frame: long; png: Byte[]? }[]? }
+
 /api/projects/{projectId:guid}/sequence/music-assets/ GET
   endereço projectId: Guid
   até 32768 bytes
@@ -2085,11 +2095,12 @@ MontagePiece { index: int; label: string?; startSeconds: decimal; endSeconds: de
 MontagePoint { seconds: decimal?; x: double?; y: double?; curve: string? }
 MontageProblem { field: string; message: string; reason: string? às vezes; accepts: object[]? às vezes; sentence: string às vezes só entra }
 MontageRect { x: double?; y: double?; width: double?; height: double? }
-MontageResponse { revision: SequenceRevisionInfo?; document: SequenceDocument; segments: MontagePiece[]; notes: MontageNote[]? às vezes; warnings: SequenceTextWarning[]? às vezes }
+MontageResponse { revision: SequenceRevisionInfo?; document: SequenceDocument; segments: MontagePiece[]; notes: MontageNote[]? às vezes; warnings: SequenceTextWarning[]? às vezes; stale: MontageStale? às vezes }
 MontageSegment { label: string?; startSeconds: decimal?; endSeconds: decimal?; words: MontageWords?; layout: MontageLayout?; captions: MontageSegmentCaptions?; volume: MontageSegmentVolume?; voice: VoiceFinish? às vezes }
 MontageSegmentCaptions { enabled: bool?; maxWords: int?; style: FinishType?; highlight: CaptionHighlight?; position: CaptionPosition? }
 MontageSegmentVolume { gainDb: double?; muted: bool?; fadeInFrames: int?; fadeOutFrames: int? }
 MontageSource { sha256: string? }
+MontageStale { currentRevisionId: Guid?; message: string }
 MontageTitle { text: string?; startSeconds: decimal?; endSeconds: decimal?; style: FinishType?; lineColors: string[]?; fadeInFrames: int?; fadeOutFrames: int?; keys: {string: MontageKey[]}? às vezes }
 MontageTranscript { revisionId: Guid?; contentHash: string? }
 MontageView { points: MontagePoint[]?; size: double? }

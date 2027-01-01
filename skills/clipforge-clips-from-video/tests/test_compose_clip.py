@@ -1,4 +1,5 @@
 """The composed-clip helper simulates unless told to save, repeats without duplicating and says what the API refused."""
+import base64
 import importlib.util
 import io
 import json
@@ -29,19 +30,25 @@ def clip(monkeypatch, tmp_path):
         sent.append((path, body))
         if path == "":
             answer = {"currentRevisionId": "atual"}
-        elif path.startswith("/montage/preview/frame"):
-            return Answer(b"png")
+        elif path.startswith("/montage/preview/frames"):
+            asked = path.split("=")[1].split(",")
+            answer = {"frames": [{"frame": int(frame), "png": base64.b64encode(b"png").decode()} for frame in asked]}
         elif path.startswith("/montage"):
             if not body.get("segments"):
                 problem = {"problems": [{"field": "segments", "message": "Envie de 1 a 50 trechos."}]}
                 raise urllib.error.HTTPError(request.full_url, 400, "", {}, io.BytesIO(json.dumps(problem).encode()))
             answer = {"revision": {"id": "r", "number": 3} if path.endswith("apply") else None, "segments": SEGMENTS, "warnings": WARNINGS}
+            if body["expectedCurrentRevisionId"] not in (None, "atual"):
+                answer["stale"] = {"currentRevisionId": "atual", "message": "Gravar será recusado."}
         elif path.endswith("/reviews"):
             answer = {"id": body["mode"], "status": "queued"}
         elif "/wait" in path:
             answer = {"id": path.split("/")[-2], "status": "completed"}
         elif path.endswith("audio-level/artifact"):
-            answer = {"before": {}, "measuredAfter": {}}
+            # The clip that went out quiet and too hot with exit code 0.
+            answer = {"profile": {"targetLufs": -14, "toleranceLufs": 1, "maxTruePeakDbtp": -1.5}, "before": {},
+                      "measuredAfter": {"integratedLufs": -15.17, "truePeakDbtp": -0.46}, "limit": None,
+                      "limiterApplied": True, "afterCheck": {"withinLoudness": False, "withinPeak": False}}
         else:
             return Answer(b"bytes:" + path.encode())
         return Answer(json.dumps(answer).encode())
@@ -73,7 +80,7 @@ def test_it_only_simulates_and_repeats_with_the_same_id(clip, capsys):
 def test_looks_are_compared_on_simulated_frames_without_a_version(clip):
     run, sent, folder = clip
     run(DOCUMENT, "--frames", str(folder / "azul"), "--at", "0,1.5")
-    assert [path for path, _ in sent] == ["/montage/preview", "/montage/preview/frame?frame=0", "/montage/preview/frame?frame=45"]
+    assert [path for path, _ in sent] == ["/montage/preview", "/montage/preview/frames?frames=0,45"]
     assert all(body == sent[0][1] for _, body in sent)
     assert sorted(path.name for path in (folder / "azul").iterdir()) == ["simulado-00000.png", "simulado-00045.png"]
 
@@ -87,16 +94,30 @@ def test_a_refusal_names_the_field_and_a_missing_version_is_never_guessed(clip):
     assert [path for path, _ in sent] == ["/montage/preview", ""]
 
 
-def test_frames_and_the_file_come_from_the_saved_version(clip):
+def test_frames_and_the_file_come_from_the_saved_version(clip, capsys):
     run, sent, folder = clip
     run({**DOCUMENT, "volume": {"loudness": {"targetLufs": -14}}}, "--apply", "--frames", str(folder / "q"), "--export", str(folder / "a.mp4"))
-    assert [body["startFrame"] for _, body in sent if body and body.get("mode") == "frame"] == [0, 30, 59]
+    assert [path for path, _ in sent if "frames" in path] == ["/montage/preview/frames?frames=0,30,59"]
+    printed = capsys.readouterr().out
+    assert "aviso volume: o volume ficou em -15,17 LUFS, e o pedido era -14" in printed
+    assert "aviso volume: o pico ficou em -0,46 dBTP, acima do teto de -1,5" in printed
     assert sorted(path.name for path in (folder / "q").iterdir()) == ["v3-00000.png", "v3-00030.png", "v3-00059.png"]
     assert (folder / "a.mp4").read_bytes().endswith(b"audio-level/mp4?download=true")
     with pytest.raises(SystemExit):
         run(DOCUMENT, "--apply", "--export", str(folder / "a.mp4"))
     with pytest.raises(SystemExit):
         run(DOCUMENT, "--export", str(folder / "b.mp4"))
+
+
+def test_an_old_version_is_said_and_only_replaced_when_asked(clip, capsys):
+    run, sent, _ = clip
+    old = {**DOCUMENT, "expectedCurrentRevisionId": "velha"}
+    run(old)
+    assert "Gravar será recusado. Para gravar por cima da atual, use --apply --replace-current." in capsys.readouterr().out
+    run(old, "--apply", "--replace-current")
+    assert sent[-1][1]["expectedCurrentRevisionId"] == "atual"
+    with pytest.raises(SystemExit):
+        run(old, "--replace-current")
 
 
 def test_the_plain_export_is_kept_when_the_document_sets_no_loudness(clip):

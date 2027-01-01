@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **O clipe montado diz o que o programa já sabe (2027-01-01).** `aviso volume:` quando o MP4 sai fora do volume ou do pico pedidos; vários quadros desenhados numa passada; simular aceita a versão antiga e avisa; `--replace-current` grava por cima da atual só quando pedido; onde `x` e `y` apontam no título e na legenda.
+
 - **1.1.3 (2026-12-29).** O trecho de um clipe montado agora estica pela borda: a página do corte só aponta os caminhos.
 
 - **1.1.2 (2026-12-29).** Nomes da tela nova da Edição para mover o recorte e seguir a pessoa.
