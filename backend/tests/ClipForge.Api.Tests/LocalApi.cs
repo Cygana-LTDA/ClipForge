@@ -33,6 +33,8 @@ public sealed class LocalApi : IAsyncLifetime
     internal HttpClient Client { get; private set; } = null!;
     internal TestDatabase Database { get; private set; } = null!;
     internal IServiceProvider Services => app.Services;
+    /// <summary>What ffprobe says of the file at this address, for a test that sends a video. Null, as it is left: no program answers.</summary>
+    internal Func<string, Task<string>>? Ffprobe { get; set; }
     /// <summary>What the API wrote as an error in its log.</summary>
     internal ConcurrentQueue<string> Errors { get; } = new();
 
@@ -51,7 +53,7 @@ public sealed class LocalApi : IAsyncLifetime
         Program.Prepare(builder);
         foreach (var background in services.Skip(own).Where(added => added.ServiceType == typeof(IHostedService)).ToArray()) services.Remove(background);
         services.AddSingleton<IDbContextFactory<AppDbContext>>(Database);
-        var nothing = new NothingRuns();
+        var nothing = new NothingRuns(this);
         services.AddSingleton<IExternalProcessRunner>(nothing).AddSingleton<IAnimationRendererProcess>(nothing).AddSingleton<IVerticalAdMusicRunner>(nothing);
         services.PostConfigureAll<HttpClientFactoryOptions>(options => options.HttpMessageHandlerBuilderActions.Add(client => client.PrimaryHandler = new NoNetwork()));
 
@@ -76,11 +78,12 @@ public sealed class LocalApi : IAsyncLifetime
         folder.Dispose();
     }
 
-    private sealed class NothingRuns : IExternalProcessRunner, IAnimationRendererProcess, IVerticalAdMusicRunner
+    private sealed class NothingRuns(LocalApi api) : IExternalProcessRunner, IAnimationRendererProcess, IVerticalAdMusicRunner
     {
         private static ProcessFailedException Refused(string executable) => new(executable, new(1, "", "Nenhum programa abre na API dos testes."));
 
-        public Task<ProcessResult> RunAsync(string executable, IEnumerable<string> arguments, CancellationToken ct, string? workingDirectory = null, TimeSpan? timeout = null) => throw Refused(executable);
+        public async Task<ProcessResult> RunAsync(string executable, IEnumerable<string> arguments, CancellationToken ct, string? workingDirectory = null, TimeSpan? timeout = null) =>
+            executable == "ffprobe" && api.Ffprobe is { } answer ? new(0, await answer(arguments.Last()), "") : throw Refused(executable);
         public Task<ProcessResult> RunStreamingAsync(string executable, IEnumerable<string> arguments, Action<string>? onStandardOutput, Action<string>? onStandardError,
             CancellationToken ct, string? workingDirectory = null, TimeSpan? timeout = null) => throw Refused(executable);
         public Task<ProcessResult> RunPipedAsync(string executable, IEnumerable<string> arguments, Func<Stream, CancellationToken, Task>? write, Func<Stream, CancellationToken, Task>? read,
