@@ -194,7 +194,7 @@ AD_ASSEMBLER = ("ad_delivery", "ad_files", "ad_sound", "ad_timing", "base_stage"
 AD_ASSEMBLER_USERS_SCENE3D = ["test_boards.py", "test_fit.py"]
 
 # What the cut-out of the person loads from media/: PersonCutter.Files (SequencePerson.cs), without the worker's own.
-PERSON_FILES = r"media/(__init__|checkout|keys|matte|media_cache|media_tools|safe_write)\.py$"
+PERSON_FILES = r"media/(__init__|checkout|keys|matte|media_cache|media_tools|safe_write|weights)\.py$"
 
 # {example of the Core: tests of the screen that read the same one}
 SCREEN_EXAMPLES = {"caption-contrast": ["captionContrast"], "color-curves": ["sequenceColor"], "gestures": ["gestures", "projectOperations"],
@@ -396,6 +396,7 @@ CHANGE_RULES: list[tuple[str, dict[str, list[str] | None]]] = [
     # the list of files of the cut-out of the person, which a test in Python compares with what person.py imports
     (r"backend/src/ClipForge\.Api/(Services/Editing/Color/SequencePerson\.cs|ClipForge\.Api\.csproj)$", {"worker": ["test_person_matting.py"]}),
     (PERSON_FILES, {"worker": ["test_person_matting.py"]}),      # one more import there needs a place in the list
+    (r"media/face_net\.py$", {"worker": None}),                   # worker/reframing/shots.py
     (r"backend/src/ClipForge\.Core/Animation/AnimationLint\.cs$", {"animation": ["tests/f5-close.test.ts", "tests/lint-pattern.test.ts"]}),
     # who reads or imports a file of another module (scripts/tests/test_map_reads.py finds them)
     (r"backend/tests/ClipForge\.Core\.Tests/Fixtures/vertical-ad/", {"vertical-ad": AD_EXAMPLES}),

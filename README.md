@@ -62,6 +62,7 @@ Os `.ps1` rodam com o mesmo `powershell -ExecutionPolicy Bypass -File`:
 | Animação e a página Acervo | [Motor de animação](#motor-de-animação) |
 | Cenário 3D (só no desktop com a RX) | `scripts/setup-scene3d.ps1 -Download` e `& .venv/Scripts/python.exe -m scene3d.library fetch --download` |
 | Narração por IA | [Narração](#narração) |
+| Achar rostos no mapa de planos e avisar de texto em cima deles | `& .venv/Scripts/python.exe -m media.face_net --download` (modelo YuNet, MIT, 232 KB) |
 | Recorte da pessoa sem fundo verde | `& .venv/Scripts/python.exe verticalad/scripts/recorte/matte.py --download` (modelo RVM, GPL-3.0) |
 | Limpador de voz da Edição | [Limpador de voz](#limpador-de-voz) |
 

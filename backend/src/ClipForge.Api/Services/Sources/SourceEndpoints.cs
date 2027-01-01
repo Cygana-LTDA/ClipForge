@@ -27,6 +27,8 @@ public static class SourceEndpoints
             RunAsync(async () => Results.Ok(await service.ReleaseAsync(projectId, retentionId, input, ct))));
         app.MapGet("/api/projects/{projectId:guid}/source-frame", (Guid projectId, decimal seconds, IDbContextFactory<AppDbContext> factory,
             IExternalProcessRunner runner, CancellationToken ct) => RunAsync(async () => Results.File(await FrameAsync(projectId, seconds, factory, runner, ct), "image/jpeg")));
+        app.MapGet("/api/projects/{projectId:guid}/source-shots", (Guid projectId, decimal from, decimal to, string? aspect, SourceShots shots, CancellationToken ct) =>
+            RunAsync(async () => Results.Ok(await shots.ReadAsync(projectId, from, to, aspect, ct))));
     }
 
     // A still for the browsers that cannot play the container or the codec of the original.

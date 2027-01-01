@@ -43,7 +43,7 @@ public sealed partial class SequenceReviewTests
         var reviews = Service(factory, paths);
         var proposal = await sequences.MontageAsync(project, montage, true, default);
         var plain = await sequences.MontageAsync(project, montage, false, default);
-        var result = await reviews.WithContrastAsync(plain, default);
+        var result = await reviews.WithPictureWarningsAsync(plain, default);
         Assert.Null(plain.Warnings);
         Assert.Same(plain.Document, result.Document);
         var warning = Assert.Single(result.Warnings!);
@@ -75,7 +75,7 @@ public sealed partial class SequenceReviewTests
 
         // A measure that cannot be made is said, and the clip that was saved is still the answer.
         File.Delete(source);
-        var blind = await reviews.WithContrastAsync(plain, default);
+        var blind = await reviews.WithPictureWarningsAsync(plain, default);
         Assert.Equal((plain.Revision, SequenceCaptionContrast.NotMeasured), (blind.Revision, Assert.Single(blind.Warnings!).Code));
     }
 

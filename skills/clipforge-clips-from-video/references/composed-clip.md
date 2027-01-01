@@ -38,7 +38,13 @@ Captions of quiet speech may still come early: check the first word after each p
 
 ## 3. Look
 
-See the original before deciding a window: `GET /api/projects/{id}/source-frame?seconds=` returns one frame. Take a few along every segment, more where someone moves. Note, as fractions of the picture, where the face, the hands, the object or the game is.
+See the original before deciding a window. Start with the shot map of each segment: where the camera cuts, which faces are there and a proposed window for each shot, with a sheet of pictures to check at a glance. Ask for exactly the seconds of the segment; `--aspect 1080:608` is a 608-pixel strip of a `split`.
+
+```powershell
+& .venv\Scripts\python.exe skills/clipforge-clips-from-video/scripts/shot_map.py --project-id "<project-id>" --from 1323 --to 1348 --out mapa
+```
+
+The same map, without the script: `GET /api/projects/{id}/source-shots?from=&to=&aspect=`. Each `view` it prints goes straight into `view`, `top` or `bottom`; for a segment with several shots, join their points in order. It is a proposal and knows only faces: open `folha.jpg`, correct what it got wrong, and choose yourself where there is no face, where the object matters more, or who stays when it says someone is outside ([`#mapa-planos`](../../../docs/index.html#mapa-planos)). For another moment, `GET /api/projects/{id}/source-frame?seconds=` returns one frame.
 
 | Layout | Shows | Costs |
 |---|---|---|
@@ -53,7 +59,7 @@ Any of them may be the right one, and one clip may mix them. What the footage ne
 
 Two people in one wide picture can share the screen (`split`), or take turns in `full-screen`, one segment for each turn of speech. The transcript does not say who is speaking: look at the frames and listen.
 
-To follow a person, use several points in the window, on the seconds where they move; between points the window travels. When the camera cuts inside a segment, the window must jump with it: write the second of the cut in the new point and `"curve": "hold"` in the one before it. On the screen, **Edição → Zoom → Câmera que passeia** lets a person drag the window over the video, and **Seguir a pessoa** proposes the points ([`#seguir-pessoa`](../../../docs/index.html#seguir-pessoa)).
+To follow a person, use several points in the window, on the seconds where they move; between points the window travels. When the camera cuts inside a segment, the window must jump with it: write the second of the cut in the new point and `"curve": "hold"` in the one before it. The shot map already writes both. On the screen, **Edição → Zoom → Câmera que passeia** lets a person drag the window over the video, and **Seguir a pessoa** proposes the points ([`#seguir-pessoa`](../../../docs/index.html#seguir-pessoa)).
 
 ## 4. Document
 
@@ -107,10 +113,12 @@ A long original can then give its space back: keep the used stretches and, only 
 |---|---|
 | 409 | Someone saved another version. Read it before replacing it. |
 | `aviso versão:` in a simulation | Another version was saved after the one in the JSON. The simulation is good; `--apply` alone will be refused (section 5). |
-| `aviso volume:` | Say the numbers to the user. Try what the line suggests, or accept the file as it is. |
+| `aviso volume:` | Say the numbers to the user. The line says what moves that case: with the peak ceiling in the way, a higher target changes nothing. |
 | `camera-game` refused because the camera appears in the game | Move or shrink the game window, or the camera would show twice. |
 | Warning that a cut drops a word | Move the cut to the edge of the word, or cut by `words`. |
 | Warning that a colour almost vanishes | Look at the frame it names. Offer another colour, an outline or another height; the user may also keep it. |
+| Warning that a title or the caption covers a face | Look at the frame of the seconds it names. Change the height, the time or the window, or keep it if the user wants it so. Only a few frames are looked at: no warning is not a guarantee. |
+| `faces-not-checked` | The face model is not on this computer. The line says the command that installs it: ask the user before downloading. |
 | The person leaves the window | Add a point where they leave, or shorten the segment. |
 | A small correction in a finished clip | Use the [editorial editing Skill](../../clipforge-editorial-editing/SKILL.md): the clip is an ordinary sequence. A segment there only gets shorter. |
 | The clip cuts off speech that has to come back | Change the seconds in the document and apply it again, or see [the three ways](../../clipforge-editorial-editing/references/corte-ou-sequencia.md#trazer-de-volta-uma-fala-cortada) (in Portuguese). |

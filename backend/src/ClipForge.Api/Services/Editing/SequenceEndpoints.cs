@@ -103,7 +103,7 @@ public static class SequenceEndpoints
                 RequestClient.ClientOf(request))))
             .WithMetadata(new RequestSizeLimitAttribute(196_608));
         group.MapPost("/montage/preview", (Guid projectId, JsonElement input, SequenceService service, SequenceReviewService reviews, CancellationToken ct) =>
-            RunAsync(async () => await reviews.WithContrastAsync(await service.MontageAsync(projectId, SequenceMontageContract.Parse(input), dryRun: true, ct), ct)))
+            RunAsync(async () => await reviews.WithPictureWarningsAsync(await service.MontageAsync(projectId, SequenceMontageContract.Parse(input), dryRun: true, ct), ct)))
             .WithMetadata(new RequestSizeLimitAttribute(SequenceMontageContract.MaxBytes));
         group.MapPost("/montage/preview/frames", (Guid projectId, string frames, JsonElement input, SequenceService service, SequenceReviewService reviews,
             CancellationToken ct) => RunAsync(async () =>
@@ -116,7 +116,7 @@ public static class SequenceEndpoints
                 return new { frames = wanted.Zip(pictures, (frame, png) => new { frame, png }).ToArray() };
             })).WithMetadata(new RequestSizeLimitAttribute(SequenceMontageContract.MaxBytes));
         group.MapPost("/montage/apply", (Guid projectId, JsonElement input, HttpRequest request, SequenceService service, SequenceReviewService reviews, CancellationToken ct) =>
-            RunAsync(async () => await reviews.WithContrastAsync(await service.MontageAsync(projectId, SequenceMontageContract.Parse(input), dryRun: false, ct,
+            RunAsync(async () => await reviews.WithPictureWarningsAsync(await service.MontageAsync(projectId, SequenceMontageContract.Parse(input), dryRun: false, ct,
                 RequestClient.ClientOf(request)), ct)))
             .WithMetadata(new RequestSizeLimitAttribute(SequenceMontageContract.MaxBytes));
         group.MapPost("/operations/preview/broll/{insertionId:guid}", (Guid projectId, Guid insertionId, JsonElement input,
