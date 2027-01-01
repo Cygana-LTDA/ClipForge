@@ -308,6 +308,53 @@ consertar depende do ok do usuário.
     - Quem fala no vídeo: a função principal calcula e imprime o relatório junto. (`speakers.py`)
     - Uma cena da animação: uma função de 561 linhas, que dá para partir em etapas. (`handoff/logic.ts`, `handoffModel`)
 
+## API local
+
+O que a leitura do código da API mostrou em 01/01/2027, com a API desligada: nada aqui foi provado com ela no ar. O usuário pediu para registrar
+tudo e implementar depois. O estilo continua REST. O relatório com o porquê de cada ponto:
+<https://claude.ai/artifact/W4UuVFbWg7QJpqXeCizvLk>. Cada item só fecha com o teste que impede o problema de voltar. Os testes que valem para
+todas as rotas leem a lista oficial (`Fixtures/api-routes.txt`, 274 rotas), para uma rota nova já nascer coberta.
+
+Antes de começar, conferir se os ramos `clipes-reais*` já entraram na `main`: eles mexem nos mesmos arquivos da API.
+
+### A implementar, nesta ordem
+
+291. **Recusar escrita vinda de outro site.** O CORS só impede o outro site de ler a resposta. Um envio de formulário passa: `POST /api/projects` aceita
+    `multipart/form-data` com `DisableAntiforgery`, então uma página aberta no navegador poderia criar projetos, gastar até 10 GB por arquivo e
+    mandar `authorizationConfirmed=true` pelo usuário. Não foi testado na prática. Fazer: uma conferência só, para toda a API, que recuse escrita com
+    `Origin` de fora desta máquina e deixe passar quem não manda `Origin` (agentes e scripts). (`Program.cs`, `ProjectEndpoints.cs`)
+    - Teste: toda rota de escrita recusa um `Origin` de fora e aceita o da tela e o pedido sem `Origin`.
+292. **Um formato só de erro.** Hoje convivem três: `code` com `error`, só `error`, e 42 `Results.NotFound()` sem corpo, em nove arquivos (corte, motion,
+    análise, projeto, editorial, radar, download, lote de download e trabalho). Usar em toda a API o da Animação: `code`, `error` e, quando ajudam,
+    `hint` e `issues` (`AnimationEndpoints.cs`). Manter `error`, que a tela já lê.
+    - Junto: `POST /api/projects` responde 400 com a mensagem interna para qualquer falha, também quando o defeito é do servidor.
+    - Teste: toda rota com identificador, chamada com um que não existe, responde com `code` e `error`.
+293. **Testes gerais para os erros que já se repetiram.** Vêm das correções da API no Git; cada um vale para todas as áreas:
+    - cancelar cada tipo de trabalho na fila e no meio, e pedir de novo: nada fica preso, e o pedido novo cria outro trabalho (`f1c9ceb7`, `b3d3599f`,
+      `9632979a`);
+    - mandar corpo vazio e incompleto a toda rota que recebe dados: a resposta diz o que falta e nunca é erro interno (`55a2126a`);
+    - ler e gravar ao mesmo tempo os arquivos compartilhados, também com dois ClipForge abertos (`0fbbe4a2`, `d6e65ed4`).
+294. **Rota «o que está rodando agora?».** Só dá para consultar um trabalho pelo identificador, ou o mais novo de um projeto. Falta `GET /api/jobs`,
+    com filtro de estado, tipo e projeto, que traga também o motivo da espera. (`JobEndpoints.cs`)
+    - Teste: trabalhos de tipos diferentes, na fila e em andamento, aparecem todos.
+295. **Cada rota diz para que serve.** Nenhuma tem descrição, e a lista automática (OpenAPI) só liga em desenvolvimento, o que não acontece pelo
+    `start.ps1`. Escrever a descrição na própria rota e ligar a lista sempre, já que a API só atende nesta máquina. (`Program.cs`)
+    - Teste: rota sem descrição reprova, no mesmo lugar do registro de rotas (`RouteRecordTests`).
+296. **Skills sem o manual da API.** Depende do 295. Cinco referências, com 831 linhas, repetem endereços, campos e erros: `api.md` (motor de
+    animação), `motion-api.md`, `narration-api.md`, `cor-pela-api.md` e `cuts-api.md`. Deixar nelas a ordem do trabalho, as escolhas e as aprovações.
+    - Hoje a conferência exige que toda rota esteja numa Skill ou em `skills/internas.json`. Ela passa a aceitar a descrição da API e precisa reprovar
+      uma Skill que cite rota inexistente. (`scripts/skills_catalog.py`, `scripts/check_skills.py`)
+297. **Enviar o mesmo vídeo duas vezes cria dois projetos.** O envio pelo navegador não tem `requestId`; o do vídeo local já tem. (`POST /api/projects`)
+    - Teste: o mesmo pedido repetido devolve o mesmo projeto.
+
+### Sem pressa
+
+298. **Lista de projetos em páginas.** `GET /api/projects` traz todos os projetos com todos os clipes. Fazer quando a tela ficar lenta, medindo antes.
+299. **Avisar o progresso em vez de a tela perguntar.** Várias telas perguntam de tempos em tempos se o trabalho acabou, e só a Animação e a
+    revisão da Edição têm `/wait`. Se incomodar, o servidor avisa por eventos (SSE), ainda dentro do HTTP.
+300. **Vários tipos de «projeto».** Vídeo, produção narrativa, animação e carrossel têm cada um as suas rotas de projeto. Confunde quem chega.
+    Explicar a diferença em `docs/index.html#api`; juntar as rotas quebraria o que já funciona.
+
 ## Melhorias pedidas pelos agentes
 
 O que atrapalhou os agentes que implementaram os planos, de 21 a 24/12, e ainda não foi resolvido. O usuário pediu para
