@@ -47,7 +47,7 @@ mudou. Vídeo pronto não muda.
 ## Voz clonada
 
 O que falta, causas medidas e correções A1 a A7: `docs/planos/melhorias-voz-clonada.md`. O que gravar:
-`docs/planos/roteiro-gravacao-voz.md` (o usuário disse que esse roteiro está errado: não usar até ele corrigir). As ferramentas:
+`voices/pt-BR/roteiro/roteiro-gravacao-voz-2026-12.md`, só nesta máquina (o usuário disse que esse roteiro está errado: não usar até ele corrigir). As ferramentas:
 `skills/clipforge-narration-producer/references/voice-base.md`.
 
 **Decisão do usuário (19/12):** gravar uma base de referência boa antes de otimizar mais o código da
@@ -91,12 +91,12 @@ A pronúncia dos estrangeirismos não é bloqueio: decisão de 21/12, corrigir p
    estimada. Entra com as Skills `clipforge-youtube-publisher` e `clipforge-performance-analyst`.
 73. **Volume da narração com várias vozes.** Fica baixo quando elas variam muito. Medir com uma narração real antes de mudar o
    som: numa fixture saiu −19,5 LUFS em 1 min, para um alvo de −16. Duas passadas resolvem. (`NarrativeRenderer.cs`)
-291. **Narrativa com música: o fim pode sair mudo (não provado).** A música abaixa na voz com `sidechaincompress`, sem a proteção que o anúncio tem
+311. **Narrativa com música: o fim pode sair mudo (não provado).** A música abaixa na voz com `sidechaincompress`, sem a proteção que o anúncio tem
     para o fim do arquivo. Conferir: 20 renders e medir os últimos 0,3 s. (`NarrativeRenderer.cs`)
-292. **Caches de modelo.** Falta decidir por quanto tempo guardar, e limpar com confirmação.
+312. **Caches de modelo.** Falta decidir por quanto tempo guardar, e limpar com confirmação.
 6. **Otimização e geração visual local (futuro).** Só com ganho comprovado de qualidade ou
    produtividade, não porque a tecnologia cabe na VRAM.
-293. **Nunca conferido de verdade:** quem fala no vídeo, numa gravação com duas vozes (janela de 0,6 s, contraste de 10 dB e limiar de 3 dB foram escolhidos
+313. **Nunca conferido de verdade:** quem fala no vídeo, numa gravação com duas vozes (janela de 0,6 s, contraste de 10 dB e limiar de 3 dB foram escolhidos
     sem ela; `speakers.py`); o painel «Tempo de edição» na timeline narrativa e num corte promovido; `captions.joinShort`; o aviso de sapato perdido; o
     limitador com fala; a escolha de aparência nos candidatos e o aviso de pico na tela de volume.
 
@@ -293,9 +293,9 @@ Um trecho de 10 segundos basta em cada caso.
 
 ### A conferir com trabalho real
 
-294. **Skill que cria não fixa estilo** (usuário, 22/12/2026: «As skills nesse repo só devem auxiliar o uso do sistema, nada além disso»). Na Skill criativa
+314. **Skill que cria não fixa estilo** (usuário, 22/12/2026: «As skills nesse repo só devem auxiliar o uso do sistema, nada além disso»). Na Skill criativa
     nova ou alterada, dois pedidos bem diferentes, a agentes sem contexto, têm de dar resultados diferentes.
-295. **Fila e máquina.** Nunca conferidos: o limite de 15 min do `--measure`; o teto de RAM com o Blender; Ctrl+C do `run_tests.py` num console de verdade;
+315. **Fila e máquina.** Nunca conferidos: o limite de 15 min do `--measure`; o teto de RAM com o Blender; Ctrl+C do `run_tests.py` num console de verdade;
     desligar a máquina com a fila ocupada; dois benchmarks na mesma trava morta; o E2E do agendador (`CLIPFORGE_SCHEDULER_E2E=1`); e a memória do Cycles
     numa sala pequena, numa no limite e num N7 longo.
 
@@ -327,9 +327,9 @@ da Edição; juntar as cores das marcas numa pasta só (usuário, 24/12); e igua
 
 ### Quando alguém mexer ali
 
-296. **Medição do Blender fora da regra.** `scene3d/bench` chama o `blender.exe` direto, e o `AGENTS.md` só aceita pelo `scene3d.render`. Escrever a exceção
+316. **Medição do Blender fora da regra.** `scene3d/bench` chama o `blender.exe` direto, e o `AGENTS.md` só aceita pelo `scene3d.render`. Escrever a exceção
     ou mudar a medição.
-297. **Guardador repetido na produção narrativa.** `MutateAsync` aparece em vários serviços (roteiro, pesquisa, plano, linha do tempo). Mexe em transação do
+317. **Guardador repetido na produção narrativa.** `MutateAsync` aparece em vários serviços (roteiro, pesquisa, plano, linha do tempo). Mexe em transação do
     banco e nenhum defeito foi achado: juntar só quando alguém for trabalhar ali.
 242. **Pastas da tela: o que sobrou.** Os arquivos já estão em pastas por assunto (`docs/index.html#tela-pastas`).
     - Os testes da tela continuam todos numa pasta só, porque o mapa de testes cita sete deles pelo caminho. (`frontend/tests`, `scripts/suite_map.py`)
@@ -545,7 +545,7 @@ cada uma, está em `artifacts/historias/shiva-hd-por-dentro/dificuldades-e-melho
 
 Decisão ou conferência do usuário sobre peça já feita, e trabalho em outro lugar.
 
-298. **Peças de anúncio.**
+318. **Peças de anúncio.**
     - `003 - O notebook esquenta só na cama (teste trilha).mp4`, da Shiva Labs, saiu com uma faixa que não foi a escolhida. Manter ou apagar? Em 22/12 não foi
       achado nesta máquina.
     - Ouvir antes de publicar, pela fila `review/listen.json`: Pixel 002 R4 («foi até» × «Até»); AtomX D («bio» ouvido como «Vue»); bordas de corte perto de voz
@@ -553,7 +553,7 @@ Decisão ou conferência do usuário sobre peça já feita, e trabalho em outro 
       002, «usa assim?».
     - Capa do anúncio da Pixel em 1,6 s: cai numa animação de entrada. Escolher outro instante.
     - Publicação do anúncio da Pixel: a oferta venceu em 19/12, e falta confirmar a autorização de imagem. Sem as duas, não publicar.
-299. **Aceite das pessoas retratadas** em pixel art, para o desenho e para as falas, antes de publicar.
-300. **Repositório privado.** O usuário quer privado, e hoje ele é público. Quem administra a organização no GitHub troca. Até lá, foto e nome de pessoa não
+319. **Aceite das pessoas retratadas** em pixel art, para o desenho e para as falas, antes de publicar.
+320. **Repositório privado.** O usuário quer privado, e hoje ele é público. Quem administra a organização no GitHub troca. Até lá, foto e nome de pessoa não
     entram no Git.
-301. **Fora daqui:** uma lista com título e uma linha de cada roteiro da equipe (`lotus-brain`), e o ícone do site da Lotus, que ainda é o padrão do Laravel.
+321. **Fora daqui:** uma lista com título e uma linha de cada roteiro da equipe (`lotus-brain`), e o ícone do site da Lotus, que ainda é o padrão do Laravel.

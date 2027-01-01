@@ -14,7 +14,7 @@ de palavra. A prioridade é uma base de referência boa; as correções A1 a A7 
 
 - **Gravação (VB), pelo usuário:** a amostra neutra 07 de novo, Anúncio 08 (o «link» do fim saiu fraco: ouvir e
   regravar se não der para entender), Anúncio 09 a 25, as leituras mais fortes, as Sessões 2 e
-  3 e as respirações. O roteiro está em `docs/planos/roteiro-gravacao-voz.md`.
+  3 e as respirações. O roteiro está em `voices/pt-BR/roteiro/roteiro-gravacao-voz-2026-12.md`, fora do Git.
 - **Escolha às cegas (VE):** os quatro pares estão prontos para ouvir (`docs/pendencias.md`, «Voz clonada»). O critério
   de adoção pede três ouvintes nativos ou mais.
 - **Medição pela API (VD):** `evaluate` nunca rodou com a API e a GPU de verdade.
