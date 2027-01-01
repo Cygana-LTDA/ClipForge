@@ -7,15 +7,13 @@ using ClipForge.Api.Services.Production;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
-using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
 namespace ClipForge.Api.Tests;
 
-public sealed class OpportunityServiceTests
+[Collection(LocalApi.Name)]
+public sealed class OpportunityServiceTests(LocalApi api)
 {
     private static readonly CancellationToken Ct = CancellationToken.None;
     private static readonly ProductionActor Agent = new("request-01", "run-01", "clipforge-opportunity-researcher", "1.0.0");
@@ -114,19 +112,9 @@ public sealed class OpportunityServiceTests
     [InlineData("apply")]
     public async Task Package_import_is_refused_with_what_replaced_it(string step)
     {
-        var builder = WebApplication.CreateSlimBuilder();
-        builder.Services.AddOpportunities(builder.Configuration);
-        await using var app = builder.Build();
-        app.MapOpportunityEndpoints();
-        var endpoint = ((IEndpointRouteBuilder)app).DataSources.SelectMany(source => source.Endpoints).Cast<RouteEndpoint>()
-            .Single(route => route.RoutePattern.RawText == $"/api/opportunities/imports/{step}");
-        using var body = new MemoryStream();
-        var context = new DefaultHttpContext { RequestServices = app.Services };
-        context.Request.Method = "POST";
-        context.Response.Body = body;
-        await endpoint.RequestDelegate!(context);
-        Assert.Equal(410, context.Response.StatusCode);
-        Assert.Equal("opportunity_import_removed", System.Text.Json.JsonDocument.Parse(body.ToArray()).RootElement.GetProperty("code").GetString());
+        using var answer = await api.Client.PostAsync($"/api/opportunities/imports/{step}", null);
+        Assert.Equal(HttpStatusCode.Gone, answer.StatusCode);
+        Assert.Equal("opportunity_import_removed", System.Text.Json.JsonDocument.Parse(await answer.Content.ReadAsStringAsync()).RootElement.GetProperty("code").GetString());
     }
 
     [Fact]

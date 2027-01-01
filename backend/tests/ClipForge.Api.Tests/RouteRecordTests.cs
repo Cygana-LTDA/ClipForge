@@ -184,7 +184,7 @@ public sealed partial class RouteRecordTests
         return [.. Without(was, isNow).Select(line => "- " + line), .. Without(isNow, was).Select(line => "+ " + line)];
     }
 
-    [GeneratedRegex(@"^app\.(Map\w+)\(\);\r?$", RegexOptions.Multiline)]
+    [GeneratedRegex(@"^ *app\.(Map\w+)\(\);\r?$", RegexOptions.Multiline)]
     private static partial Regex Areas();
 
     [GeneratedRegex(@"\.\s*Map\w*\s*[(<]")]
