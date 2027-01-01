@@ -13,7 +13,15 @@ namespace ClipForge.Api.Services.Editing;
 /// <param name="Revision">Null in a preview: nothing was written.</param>
 public sealed record MontageResponse(SequenceRevisionInfo? Revision, SequenceDocument Document, IReadOnlyList<MontagePiece> Segments,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<MontageNote>? Notes,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<SequenceTextWarning>? Warnings);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<SequenceTextWarning>? Warnings)
+{
+    /// <summary>Only in a preview of a document whose expected revision is no longer the current one.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public MontageStale? Stale { get; init; }
+}
+
+/// <param name="CurrentRevisionId">Null when the project has no sequence.</param>
+public sealed record MontageStale(Guid? CurrentRevisionId, string Message);
 
 /// <summary>Reading of <c>clipforge.clip-montage</c> v1 (docs/index.html#montagem-clipe).</summary>
 public static class SequenceMontageContract
@@ -51,12 +59,17 @@ public sealed partial class SequenceService
         string client = RequestClient.ApiClient)
     {
         await using var db = await factory.CreateDbContextAsync(ct);
-        var requestHash = Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(montage, SequenceMontageContract.Json)));
+        var requestHash = RequestHash(montage);
         if (!dryRun && await FindMontageAsync(db, projectId, montage, requestHash, ct) is { } replay) return replay;
         var project = await db.Projects.AsNoTracking().SingleOrDefaultAsync(row => row.Id == projectId, ct) ?? throw ProjectNotFound();
         // Hashing a long original can take a minute. Refuse a stale request first, and never hash inside the write lock.
         var current = await CurrentAsync();
-        RequireCurrent(current, montage.ExpectedCurrentRevisionId);
+        // A simulation writes nothing, so another clip of the same project saved meanwhile does not stop it: it is said in the answer.
+        if (!dryRun) RequireCurrent(current, montage.ExpectedCurrentRevisionId);
+        var stale = dryRun && current != montage.ExpectedCurrentRevisionId ? new MontageStale(current,
+            "A simulação vale, mas gravar este documento será recusado: " + (current is null
+                ? "o projeto não tem sequência, e expectedCurrentRevisionId deve ser null."
+                : $"a versão atual é {current}, e expectedCurrentRevisionId diz outra.")) : null;
         var before = current is { } id ? ToRevision(await FindRevisionAsync(db, projectId, id, ct)).Document : null;
         string? format;
         // A wrong format is said before the minute the reading may take.
@@ -91,7 +104,7 @@ public sealed partial class SequenceService
         if (problems.Length != 0) throw new MontageException(problems);
         var notes = result.Notes.Count == 0 ? null : result.Notes;
         var warnings = await TextWarningsAsync(db, result.Document, ct);
-        if (transaction is null) return new(null, result.Document, result.Segments, notes, warnings);
+        if (transaction is null) return new(null, result.Document, result.Segments, notes, warnings) { Stale = stale };
 
         if (sequence is null) db.EditingSequences.Add(sequence = new() { Id = sequenceId, ProjectId = projectId });
         var saved = await AppendAsync(db, sequence, montage.RequestId!.Value, current, result.Document, client, ct, requestHash);
@@ -101,6 +114,19 @@ public sealed partial class SequenceService
         Task<Guid?> CurrentAsync() => db.EditingSequences.AsNoTracking().Where(row => row.ProjectId == projectId)
             .Select(row => (Guid?)row.CurrentRevisionId).SingleOrDefaultAsync(ct);
     }
+
+    /// <summary>The document this very request already saved, or null. Pictures of it must be of the saved version, even after
+    /// the sequence moved on.</summary>
+    public async Task<SequenceDocument?> SavedMontageAsync(Guid projectId, ClipMontage montage, CancellationToken ct)
+    {
+        if (montage.RequestId is not Guid requestId) return null;
+        await using var db = await factory.CreateDbContextAsync(ct);
+        var row = await Revisions(db, projectId).SingleOrDefaultAsync(revision => revision.RequestId == requestId, ct);
+        return row is null || row.AssemblyRequestHash != RequestHash(montage) ? null : ToRevision(row).Document;
+    }
+
+    private static string RequestHash(ClipMontage montage) =>
+        Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(montage, SequenceMontageContract.Json)));
 
     /// <summary>The same request again: the revision it wrote, with the report rebuilt from the request itself.</summary>
     private async Task<MontageResponse?> FindMontageAsync(AppDbContext db, Guid projectId, ClipMontage montage, string requestHash, CancellationToken ct)

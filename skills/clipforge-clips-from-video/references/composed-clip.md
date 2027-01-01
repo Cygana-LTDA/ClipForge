@@ -8,6 +8,8 @@ Contents: [Style first](#style-first) · [1. Source](#1-source) · [2. Speech](#
 
 Opening, order, rhythm, length, framing, captions, titles, volume and ending come from the channel file or are built with the user in the [shared step](../../../canais/README.md). The small test here is **one segment of the clip**, or about 5 s of it when it has a single one. If the user did not choose something that changes the result, ask; do not fill it in quietly.
 
+**Where `x` and `y` point.** On a title they are the **centre** of the block: half of its height goes above `y`. On a caption `y` is the **bottom** of the block, which grows upward with a second line. In both, `x` is the middle of the block when it is centred (its left or right edge with `align` `left` or `right`).
+
 The program does fill in what a caption or title leaves out: font, size, outline, shadow and position. Those values are the program's, not the user's: write each field yourself. They are listed in the `style` row of [`#api-montagem-clipe`](../../../docs/index.html#api-montagem-clipe).
 
 ## 1. Source
@@ -81,13 +83,15 @@ Save the document outside Git, in the channel's work folder or in `artifacts/`. 
 & .venv\Scripts\python.exe skills/clipforge-clips-from-video/scripts/compose_clip.py clipe.json --project-id "<project-id>" --apply --frames quadros
 ```
 
-The first line saves no version: it lists the segments and the warnings and, with `--frames`, writes three finished frames of every segment; `--at 0,1.5,8` picks other moments. Without the script, `POST /api/projects/{id}/sequence/montage/preview/frame?frame=` answers one finished frame of the same document. An error names the field and what to do; fix them all at once. The second one saves the version and takes the frames from it. Look at each frame: face and object inside, caption not over them, nothing cut at the divider. To change something, edit the document, put the version the helper printed in `expectedCurrentRevisionId` and run it again. The earlier version stays in the history.
+The first line saves no version: it lists the segments and the warnings and, with `--frames`, writes three finished frames of every segment; `--at 0,1.5,8` picks other moments. All of them are drawn in one request. Without the script, `POST /api/projects/{id}/sequence/montage/preview/frames?frames=0,45,90` answers up to 24 finished frames of the same document (`frames[].png` in base64), and `…/preview/frame?frame=` answers one. An error names the field and what to do; fix them all at once. The second one saves the version and takes the frames from it. Look at each frame: face and object inside, caption not over them, nothing cut at the divider. To change something, edit the document, put the version the helper printed in `expectedCurrentRevisionId` and run it again. The earlier version stays in the history.
+
+**Several clips of one project.** A project has one sequence, so each saved clip takes the place of the one before. Simulating works even when `expectedCurrentRevisionId` is old: the answer brings `stale`, with the current version, and saving that document is still refused. To save over the current version without editing the JSON, add `--replace-current` to `--apply`, only when replacing it is what the user wants: nothing does it on its own. The earlier version stays in the history. Each run with the option writes a new version; to repeat the same one (say, to export it), write in the JSON the version the helper printed and leave the option out.
 
 To test one segment in motion, write a second document with only that segment and export it (section 6). It becomes a version too, and the whole clip then replaces it.
 
 ## 6. Export and check
 
-Add `--export <new name>.mp4`. The render waits in the machine queue. With `volume.loudness` in the document, the helper also brings the finished sound to that level and prints the measure.
+Add `--export <new name>.mp4`. The render waits in the machine queue. With `volume.loudness` in the document, the helper also brings the finished sound to that level and prints the measure. The file is saved even when the goal is not met, and then a line `aviso volume:` says which of the two failed (loudness or peak), with the numbers and what to try. The exit code is still 0: read the lines, and take the warning to the user.
 
 Watch the MP4 at phone size and listen to it: every cut, the first and last second, the caption against the speech. Tell the user what you saw and heard and what you could not check. Exporting is not publishing.
 
@@ -98,6 +102,8 @@ A long original can then give its space back: keep the used stretches and, only 
 | Sign | Do |
 |---|---|
 | 409 | Someone saved another version. Read it before replacing it. |
+| `aviso versão:` in a simulation | Another version was saved after the one in the JSON. The simulation is good; `--apply` alone will be refused (section 5). |
+| `aviso volume:` | Say the numbers to the user. Try what the line suggests, or accept the file as it is. |
 | `camera-game` refused because the camera appears in the game | Move or shrink the game window, or the camera would show twice. |
 | Warning that a cut drops a word | Move the cut to the edge of the word, or cut by `words`. |
 | Warning that a colour almost vanishes | Look at the frame it names. Offer another colour, an outline or another height; the user may also keep it. |

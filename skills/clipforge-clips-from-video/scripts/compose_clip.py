@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import base64
 import json
 import sys
 import urllib.error
@@ -16,6 +17,8 @@ if hasattr(sys.stdout, "reconfigure"):
     sys.stderr.reconfigure(encoding="utf-8")
 
 FPS = 30
+# The most frames the API draws in one request.
+FRAMES_PER_REQUEST = 24
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -23,11 +26,15 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("document", type=Path, help="JSON do clipe (clipforge.clip-montage).")
     parser.add_argument("--project-id", required=True, type=uuid.UUID)
     parser.add_argument("--apply", action="store_true", help="Grava a versão da sequência.")
+    parser.add_argument("--replace-current", action="store_true",
+                        help="Com --apply: grava por cima da versão atual, seja qual for a escrita no JSON. A anterior fica no histórico.")
     parser.add_argument("--frames", type=Path, metavar="PASTA", help="Salva quadros prontos: o começo, o meio e o fim de cada trecho.")
     parser.add_argument("--at", metavar="0,1.5,8", help="Com --frames: outros instantes do clipe, em segundos.")
     parser.add_argument("--export", type=Path, metavar="ARQUIVO.mp4", help="Renderiza e salva o MP4 (nunca sobrescreve).")
     parser.add_argument("--api", default="http://127.0.0.1:5187/api")
     args = parser.parse_args(argv)
+    if args.replace_current and not args.apply:
+        parser.error("--replace-current só vale para gravar: use com --apply. A simulação já aceita a versão antiga.")
     if args.export and not args.apply:
         parser.error("--export lê a versão gravada: use com --apply.")
     if args.export and args.export.exists():
@@ -84,6 +91,39 @@ def review(api: str, revision: str, **body: Any) -> tuple[str, Any]:
     return f"{jobs}/{job['id']}", job["id"]
 
 
+def save_frames(api: str, document: dict[str, Any], frames: list[int], folder: Path, name: str) -> None:
+    for start in range(0, len(frames), FRAMES_PER_REQUEST):
+        batch = ",".join(str(frame) for frame in frames[start:start + FRAMES_PER_REQUEST])
+        for item in call(f"{api}/montage/preview/frames?frames={batch}", document, timeout=600)["frames"]:
+            path = frame_path(folder, name, item["frame"])
+            path.write_bytes(base64.b64decode(item["png"]))
+            print(f"quadro {item['frame']}: {path.resolve()}")
+
+
+def number(value: float) -> str:
+    return f"{value:.2f}".rstrip("0").rstrip(".").replace(".", ",")
+
+
+def volume_warnings(report: dict[str, Any]) -> list[str]:
+    """What the finished sound did not meet. The file is saved anyway: the person decides whether it is good enough."""
+    check, profile, after = (report.get(key) or {} for key in ("afterCheck", "profile", "measuredAfter"))
+    found = []
+    if check.get("withinLoudness") is False:
+        advice = ("o limitador segurou os picos, e isso baixa o volume: suba um pouco volume.loudness.targetLufs"
+                  if report.get("limiterApplied") else
+                  "o teto de pico pode ter segurado o ganho: na Edição, ajuste o volume marcando «Segurar os sons mais altos» "
+                  "(na API, audioLevel.limiter), ou baixe volume.loudness.targetLufs")
+        found.append(f"o volume ficou em {number(after['integratedLufs'])} LUFS, e o pedido era {number(profile['targetLufs'])} "
+                     f"com {number(profile['toleranceLufs'])} de folga. Tente: {advice}; ou aceite como está.")
+    if check.get("withinPeak") is False:
+        found.append(f"o pico ficou em {number(after['truePeakDbtp'])} dBTP, acima do teto de {number(profile['maxTruePeakDbtp'])}. "
+                     "Tente: baixar volume.loudness.maxTruePeakDbtp em 1 ou 2 dB (a codificação do MP4 soma pico) e gravar de novo; "
+                     "ou aceite como está.")
+    if None in (check.get("withinLoudness", True), check.get("withinPeak", True)):
+        found.append("o volume do MP4 não pôde ser medido por inteiro. Ouça o arquivo antes de usar.")
+    return found
+
+
 def export(api: str, revision: str, target: Path, loudness: bool) -> None:
     address, job = review(api, revision, mode="export")
     if loudness:
@@ -91,7 +131,10 @@ def export(api: str, revision: str, target: Path, loudness: bool) -> None:
         level, _ = review(api, revision, mode="audio-level", audioLevel={"exportJobId": job, "adjustment": "normalize"},
                           startFrame=0, endFrame=FPS)
         report = call(f"{level}/artifact")
-        print("volume:", json.dumps({key: report.get(key) for key in ("profile", "before", "measuredAfter", "limit")}, ensure_ascii=False))
+        shown = ("profile", "before", "measuredAfter", "limit", "limiterApplied", "afterCheck")
+        print("volume:", json.dumps({key: report.get(key) for key in shown}, ensure_ascii=False))
+        for warning in volume_warnings(report):
+            print(f"aviso volume: {warning}")
         content = call(f"{level}/audio-level/mp4?download=true", raw=True, timeout=900)
     else:
         content = call(f"{address}/artifact", raw=True, timeout=900)
@@ -105,7 +148,12 @@ def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     document = json.loads(args.document.read_text(encoding="utf-8-sig"))
     api = f"{args.api.rstrip('/')}/projects/{args.project_id}/sequence"
-    if "expectedCurrentRevisionId" not in document:
+    if args.replace_current:
+        previous = call(api)["currentRevisionId"]
+        document = {**document, "expectedCurrentRevisionId": previous}
+        # Printed because with it written in the JSON, running again without the option is the same request and writes nothing new.
+        print(f"--replace-current: gravando por cima da versão {json.dumps(previous)}, que fica no histórico.")
+    elif "expectedCurrentRevisionId" not in document:
         current = call(api)["currentRevisionId"]
         raise SystemExit(f"expectedCurrentRevisionId: escreva {json.dumps(current)}, a versão atual do projeto. O clipe novo toma o lugar dela, e ela fica no histórico.")
     document = with_request_id(document, args.project_id)
@@ -118,20 +166,17 @@ def main(argv: list[str] | None = None) -> int:
     for warning in result.get("warnings") or []:
         print(f"aviso {where.get(warning.get('segmentId'), 'texto')}: {warning['message']}")
     if not args.apply:
-        for frame in still_frames(result["segments"], args.at) if args.frames else ():
-            path = frame_path(args.frames, "simulado", frame)
-            path.write_bytes(call(f"{api}/montage/preview/frame?frame={frame}", document, raw=True))
-            print(f"quadro {frame}: {path.resolve()}")
+        if args.frames:
+            save_frames(api, document, still_frames(result["segments"], args.at), args.frames, "simulado")
+        if result.get("stale"):
+            print(f"aviso versão: {result['stale']['message']} Para gravar por cima da atual, use --apply --replace-current.")
         print("Simulação: nada foi gravado. Repita com --apply.")
         return 0
     revision = result["revision"]["id"]
     print(f"versão {result['revision']['number']}: {revision}")
     if args.frames:
-        for frame in still_frames(result["segments"], args.at):
-            address, _ = review(api, revision, mode="frame", startFrame=frame)
-            path = frame_path(args.frames, f"v{result['revision']['number']}", frame)
-            path.write_bytes(call(f"{address}/artifact", raw=True))
-            print(f"quadro {frame}: {path.resolve()}")
+        # The API recognises the document it just saved and draws that version.
+        save_frames(api, document, still_frames(result["segments"], args.at), args.frames, f"v{result['revision']['number']}")
     if args.export:
         export(api, revision, args.export, bool((document.get("volume") or {}).get("loudness")))
     return 0
