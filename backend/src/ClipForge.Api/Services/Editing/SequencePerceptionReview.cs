@@ -17,7 +17,7 @@ public sealed record SequenceAlertDecisionRequest(
     {
         SequenceAlertDecisionRequest? input;
         try { input = json.Deserialize<SequenceAlertDecisionRequest>(SequenceReviewRequest.RequestJson); }
-        catch (JsonException) { throw new ArgumentException("O pedido de decisão tem campos inválidos ou repetidos."); }
+        catch (JsonException error) { throw new ArgumentException(ApiError.WhatIsWrong(error) ?? "O pedido de decisão tem campos inválidos ou repetidos."); }
         if (input is not { Schema: "clipforge.sequence-alert-decision", Version: 1, ExpectedVersion: >= 0 and < int.MaxValue } ||
             input.RequestId == Guid.Empty || input.Decision is not ("confirmed" or "dismissed" or "pending") ||
             input.Note is { Length: > 1000 })

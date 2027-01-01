@@ -63,7 +63,7 @@ internal static class OpportunityEndpoints
     {
         try { return Results.Ok(await execute()); }
         catch (OpportunityRequestException ex) { return ApiError.Result(ex.Status, ex.Code, ex.Message); }
-        catch (JsonException) { return ApiError.Invalid("Envie um objeto JSON válido para esta operação.", "invalid_json"); }
+        catch (JsonException ex) { return ApiError.InvalidJson(ex, "Envie um objeto JSON válido para esta operação."); }
     }
 
     private static async Task<T> ReadAsync<T>(HttpRequest request, CancellationToken ct) where T : class =>

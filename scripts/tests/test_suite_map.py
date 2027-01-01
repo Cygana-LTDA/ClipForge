@@ -87,7 +87,7 @@ def test_every_suite_has_a_first_guess_of_its_time():
     (["backend/tests/ClipForge.Api.Tests/JobMemoryTests.cs"], {"scheduler": suite_map.SCHEDULER_TESTS, "api": [], "scripts": ["test_map_reads.py", "test_suite_map.py"]}),
     # a word of a route changes the record, and only who reads it runs; the other files of the folder still call them all
     (["backend/tests/ClipForge.Api.Tests/Fixtures/api-routes.txt"],
-     {"api": ["--filter", "FullyQualifiedName~RouteRecordTests|FullyQualifiedName~RouteListTests|FullyQualifiedName~ApiPipelineTests"], "scripts": ["test_docs_index.py"]}),
+     {"api": ["--filter", "FullyQualifiedName~RouteRecordTests|FullyQualifiedName~RouteListTests|FullyQualifiedName~ApiPipelineTests|FullyQualifiedName~ApiEmptyBodyTests"], "scripts": ["test_docs_index.py"]}),
     (["backend/tests/ClipForge.Api.Tests/RouteRecord.cs"], {"api": [], "scripts": ["test_map_reads.py", "test_suite_map.py"]}),
     (["backend/tests/ClipForge.Api.Tests/Fixtures/outro.txt"], {"api": []}),
     # what a test of another module reads

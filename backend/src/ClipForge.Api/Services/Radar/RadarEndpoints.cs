@@ -88,8 +88,7 @@ public static class RadarEndpoints
 
     private static async Task<byte[]> ReadAsync(HttpRequest request, int limit, CancellationToken ct)
     {
-        if (!request.HasJsonContentType())
-            throw new BadHttpRequestException("Envie um objeto application/json.", StatusCodes.Status415UnsupportedMediaType);
+        ApiError.RequireJson(request);
         static Exception TooLarge() => new BadHttpRequestException("O arquivo excede o limite desta operação.", StatusCodes.Status413PayloadTooLarge);
         if (request.ContentLength > limit) throw TooLarge();
         return await OpportunityBody.ReadBoundedAsync(request.Body, limit, TooLarge, ct);
@@ -98,7 +97,7 @@ public static class RadarEndpoints
     private static async Task<IResult> Handle(Func<Task<IResult>> action, string missing = "radar_idea_not_found")
     {
         try { return await action(); }
-        catch (JsonException) { return ApiError.Invalid("JSON inválido ou incompatível com o contrato do Radar.", "invalid_json"); }
+        catch (JsonException ex) { return ApiError.InvalidJson(ex, "JSON inválido ou incompatível com o contrato do Radar."); }
         catch (InvalidDataException ex) { return ApiError.Invalid(ex.Message); }
         catch (KeyNotFoundException ex) { return ApiError.NotFound(ex, missing); }
         catch (RadarConflictException ex) { return ApiError.Conflict("radar_conflict", ex.Message); }

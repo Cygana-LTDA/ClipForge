@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
 
 namespace ClipForge.Api.Services.Base;
 
@@ -16,11 +17,14 @@ internal sealed record ApiErrorBody(string Code, string Error,
     [JsonExtensionData] public Dictionary<string, JsonElement>? More { get; init; }
 }
 
-internal static class ApiError
+internal static partial class ApiError
 {
+    /// <summary>The whole sentence of a 415 that <see cref="RequireJson"/> makes: also what who sends no body at all reads.</summary>
+    internal const string NeedsJson = "Este endereço precisa de um objeto JSON, com Content-Type application/json.";
+
     /// <param name="more">An anonymous object with the fields that only this answer has.</param>
     internal static IResult Result(int status, string code, string error, string? hint = null, object? issues = null, object? more = null) =>
-        Results.Json(new ApiErrorBody(code, error, hint, issues)
+        Results.Json(new ApiErrorBody(code, ParameterName().Replace(error, ""), hint, issues)
         {
             More = more is null ? null : JsonSerializer.SerializeToElement(more, JsonSerializerOptions.Web).EnumerateObject().ToDictionary(field => field.Name, field => field.Value),
         }, statusCode: status);
@@ -53,5 +57,24 @@ internal static class ApiError
 
     /// <summary>Without a Content-Type, <c>ReadFromJsonAsync</c> fails as a defect of the API would. This is the answer of any route that gets the wrong one.</summary>
     internal static HttpRequest RequireJson(HttpRequest request) => request.HasJsonContentType() ? request
-        : throw new BadHttpRequestException("Envie um objeto application/json.", StatusCodes.Status415UnsupportedMediaType);
+        : throw new BadHttpRequestException(NeedsJson, StatusCodes.Status415UnsupportedMediaType);
+
+    /// <summary>400 for a JSON that could not be read into what the route takes: the fields that are missing or the value that does not serve, when that is the problem.</summary>
+    /// <param name="otherwise">The sentence of the area, for when the text is not even a JSON.</param>
+    internal static IResult InvalidJson(JsonException? error, string otherwise, string code = "invalid_json") => Invalid(WhatIsWrong(error) ?? otherwise, code);
+
+    /// <summary>The message of the reader is in English and names C# types: only the names of the fields are taken from it. Null when it names none.</summary>
+    internal static string? WhatIsWrong(JsonException? error)
+    {
+        if (error?.Message.Split("required properties including:") is [_, var names] && Quoted().Matches(names) is { Count: > 0 } missing)
+            return $"Faltam campos no JSON enviado{(error.Path is null or "$" ? "" : $", em {error.Path}")}: {string.Join(", ", missing.Select(name => name.Groups[1].Value))}.";
+        return error?.Path is null or "$" or "" ? null : $"O JSON enviado tem um valor que não serve em {error.Path}.";
+    }
+
+    [GeneratedRegex(@"'([^']+)'")]
+    private static partial Regex Quoted();
+
+    /// <summary>What .NET adds, in English, to the message of an <see cref="ArgumentException"/> that names its parameter.</summary>
+    [GeneratedRegex(@" \(Parameter '\w+'\)$")]
+    private static partial Regex ParameterName();
 }

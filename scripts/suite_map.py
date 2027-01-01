@@ -243,27 +243,29 @@ RUNNER_ALWAYS = ["test_run_tests.py", "test_testrunner_parts.py", "test_check_sk
 RUNNER_TESTS = sorted({name for tests in RUNNER_PARTS.values() for name in tests or () if name.startswith("runner_")} | {"runner_common"})
 
 # Folders of the API that few others use, and the tests a change there can break, by class or by name: the ones that name a type of the folder, or of a file that uses
-# it (test_api_folders.py counts them again and fails when one is missing). Any other folder runs the whole suite, and --full runs it for all of them.
+# it (test_api_folders.py counts them again and fails when one is missing),
+# besides the list of the jobs, where the folder says the project of its own, and what its routes say of an empty body. Any other folder runs the whole suite, and --full runs it for all of them.
 # What holds for every folder goes with all of them, and only that: how the queue runs a kind, and the tests of the readers themselves (RouteRecord, ModuleBoundary), which no
 # folder can break, run with the whole suite.
 API_ALWAYS = ("ClipForgeServicesTests", "The_routes_and_the_shape_of_what_they_take", "Every_kind_that_somebody_schedules", "Each_kind_keeps_its_lane",
               "AudioBoundaryTests", "BaseBoundaryTests", "ColorBoundaryTests", "ApiPipelineTests")
 # Who reads Fixtures/api-routes.txt, the record of the routes (test_suite_map.py counts them).
-API_ROUTES_READERS = ("RouteRecordTests", "RouteListTests", "ApiPipelineTests")
+API_ROUTES_READERS = ("RouteRecordTests", "RouteListTests", "ApiPipelineTests", "ApiEmptyBodyTests")
 API_FOLDERS = {
     "Narration": ("NarrationServiceTests", "NarrationWorkerGpuTests", "MachineSchedulerProtocolTests", "MachineSchedulerHeavyWorkGateTests", "MachineSchedulerJobQueueTests", "TimelineServiceTests",
                   "AnimationAssetTests", "AnimationAudioEndToEndTests", "AnimationAudioMixerTests", "AnimationEndToEndTests", "AnimationExchangeTests", "AnimationLintEndToEndTests",
-                  "AnimationNarrationSourceTests", "AnimationProjectFormatTests", "AnimationTrackSourceTests", "HeavyMeasureLockTests", "SequenceGraphicsEndToEndTests"),
-    "Motion": ("MotionRenderingTests", "MotionStoreTests"),
+                  "AnimationNarrationSourceTests", "AnimationProjectFormatTests", "AnimationTrackSourceTests", "HeavyMeasureLockTests", "SequenceGraphicsEndToEndTests", "JobListTests",
+                  "ApiEmptyBodyTests.The_narration"),
+    "Motion": ("MotionRenderingTests", "MotionStoreTests", "JobListTests", "ApiEmptyBodyTests.The_carousel"),
     "Library": ("LibraryEndpointTests",),
-    "Opportunities": ("OpportunityServiceTests",),
-    "Radar": ("RadarStoreTests", "DownloadBatchServiceTests"),
+    "Opportunities": ("OpportunityServiceTests", "ApiEmptyBodyTests.The_opportunities"),
+    "Radar": ("RadarStoreTests", "DownloadBatchServiceTests", "ApiEmptyBodyTests.The_radar"),
     # the tests of these two are among the others of SequenceReviewTests, a class of 28 files
-    "Sources": ("AFileOfTheUserBecomesOneProject", "AReleaseNeverDeletesAFile", "AReleasedOriginalStillRenders", "TheRetentionMigrationOnlyAdds",
-                "TheMontageAndTheReviewSayWhichColour", "OnlyChosenColoursAreMeasured"),
-    "Timeline": ("TimelineServiceTests", "NarrativeRendererTests", "NarrativeParityTests", "PublicationArchiveTests"),
+    "Sources": ("AFileOfTheUserBecomesOneProject", "AReleaseNeverDeletesAFile", "AReleasedOriginalStillRenders", "ACopyOfTheSourceThatWasGivenUp", "TheRetentionMigrationOnlyAdds",
+                "TheMontageAndTheReviewSayWhichColour", "OnlyChosenColoursAreMeasured", "ApiEmptyBodyTests.The_source_of_a_project"),
+    "Timeline": ("TimelineServiceTests", "NarrativeRendererTests", "NarrativeParityTests", "PublicationArchiveTests", "JobListTests", "ApiEmptyBodyTests.The_timeline"),
     "Publication": ("PublicationArchiveTests", "AccountVariant", "StreamHashParser", "SequencePiecesStoreTests", "AStretchThatFailsEndsTheJob", "AnInterruptedExportDoesOnly",
-                    "CancellingOrRunningOutOfDisk", "EveryFrameAndEverySampleOfThePieces", "TheColorsOfAFullRangeOriginal", "TheCoverOfAHorizontalVariant"),
+                    "CancellingOrRunningOutOfDisk", "EveryFrameAndEverySampleOfThePieces", "TheColorsOfAFullRangeOriginal", "TheCoverOfAHorizontalVariant", "ApiEmptyBodyTests.The_publication"),
 }
 
 # (path pattern, {suite: None for the whole suite, or the focused args of a contract's other side}).

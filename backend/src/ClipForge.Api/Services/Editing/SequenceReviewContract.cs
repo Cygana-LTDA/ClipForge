@@ -38,9 +38,10 @@ public sealed record SequenceReviewRequest(
         try { return input.Deserialize<SequenceReviewRequest>(RequestJson) ?? throw new JsonException(); }
         catch (JsonException error)
         {
-            // The path is of the request itself, and is empty for a missing or repeated field: the parser names those only in English.
+            // The path is of the request itself, and is empty for a missing or repeated field.
             var field = error.Path is { Length: > 2 } path && path.StartsWith("$.", StringComparison.Ordinal) ? path[2..] : null;
-            throw new ArgumentException("O pedido de revisão tem campos inválidos ou repetidos." + (field is null ? "" : $" Confira «{field}»."));
+            throw new ArgumentException(field is null ? ApiError.WhatIsWrong(error) ?? "O pedido de revisão tem campos inválidos ou repetidos."
+                : $"O pedido de revisão tem campos inválidos ou repetidos. Confira «{field}».");
         }
     }
 

@@ -91,6 +91,7 @@ public sealed class EditRevisionService(IDbContextFactory<AppDbContext> factory)
         SelectEditRevisionRequest request,
         CancellationToken ct)
     {
+        if (request.RevisionId == Guid.Empty) throw new ArgumentException("Informe em revisionId a edição salva que deve virar a atual.");
         var gate = _locks.GetOrAdd(clipId, _ => new SemaphoreSlim(1, 1));
         await gate.WaitAsync(ct);
         try
@@ -126,6 +127,9 @@ public sealed class EditRevisionService(IDbContextFactory<AppDbContext> factory)
 
     public static void Validate(EditDocument document, double projectDuration)
     {
+        // A request may lack any of them, and the reader of the JSON leaves what is missing empty.
+        if (document is not { Layout: not null, Audio: not null, Captions.Cues: not null } || document.Captions.Cues.Any(cue => cue is null))
+            throw new ArgumentException("Envie em document a edição inteira: schemaVersion, startSeconds, endSeconds, layout, audio e captions, com a lista cues.");
         if (document.SchemaVersion != DocumentSchemaVersion)
             throw new ArgumentException("A versão do documento de edição não é suportada.");
         var intervalError = ProjectValidation.ValidateInterval(document.StartSeconds, document.EndSeconds, projectDuration);
